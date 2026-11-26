@@ -124,7 +124,7 @@ ${JSON.stringify(f, null, 2)}
 Its record is the one whose "promise" is "${f.promise}" in ${RUN}/documents.jsonl.
 
 - Read the document where the finding places it, in context, and the code the finding quotes, and follow the code to what it does. Confirm only if both sides say what the finding says: quote each with path:line in "reproduction". If only running shows what the code does, run it: a throwaway test outside the repository (under the session scratchpad) with ${B.product} itself and the tests' inputs (${B.fakes}); say what you ran and what it showed.
-- Refute it if the document is right on the reading a careful reader takes, if another sentence of the same document says what is missing, if it is only wording, if ${B.backlog} lists it as open, or if one of the checks the survey was told of already compares the two (it would fail on the drift).
+- Refute it if the document is right on the reading a careful reader takes, if another sentence of the same document says what is missing, if it is only wording, if ${B.backlog} lists it as open, or if a check already compares the two (it would fail on the drift). ${CHECKED}
 - Check "wrong": where a spec in ${B.specs} states the behaviour, the code is wrong when they differ. If the finding names the wrong side, refute it and say so in "reason".
 If uncertain, set confirmed to false.
 
