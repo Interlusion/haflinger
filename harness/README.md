@@ -1,0 +1,14 @@
+# Improvement pipeline
+
+Agents look at Haflinger through one lens at a time, between deterministic stages: scripts take an inventory, agents survey it and other agents try to refute each finding, scripts sort the confirmed findings into fixes, proposals and drops, and the maintainer decides. The pipeline never changes the specs, the ADRs, the agent rules, CI, the vendored files or its own files; a finding that needs such a change is a proposal. Only the docs lens is set up so far, and its fixes are made by hand.
+
+Haflinger's values are in `project.toml`, read by `project.py`: where the specs, code, tests and documents are, what the gate checks and lets through, and what the workflows' prompts say about Haflinger (`[brief]`). The other scripts and `lenses/` hold the method. The scripts work on the repository they are run from: run them from its root.
+
+## The docs lens
+
+A run lives in `runs/<date>-docs/`. The checks of CI that compare documents with the code (the brief's `docs_checked`) aren't repeated: the agents read only what a script can't compare.
+
+1. **Inventory:** `uv run python harness/documents.py harness/runs/<date>-docs [--since <commit>]` writes the records the lens surveys (`documents.jsonl`). The records are the lens's vocabulary, `documents.jsonl` here: each names its documents, what they are read against and what the survey asks. Every document in `[docs] scope` is in exactly one record, surveyed or left out with its reason (`out`); a document in no record or in two, a path that doesn't exist or a record that asks nothing stops the inventory. With `--since`, `since.json` names the files changed after that commit and the records they touch.
+2. **Survey and verify:** `uv run python harness/engine.py` writes the workflow `.claude/workflows/improve-docs.js`, which runs with `{run, brief, documents, patterns}`: `brief` is the output of `uv run python harness/project.py brief`, `documents` the records' names, `patterns` the records of `patterns.jsonl`. One agent per record looks for a drift: a document saying what the code doesn't do, naming what no longer exists, or leaving out what leads a reader wrong. Where a spec states the behaviour, the code is the wrong side; otherwise the document. One skeptic per finding tries to refute it. `uv run python harness/record.py harness/runs/<date>-docs <the workflow's output file>` writes the result, after scanning it for secrets with the gitleaks image CI pins.
+3. **Triage:** `uv run python harness/triage.py harness/runs/<date>-docs` sets aside what `suppressions.jsonl` lists, sorts the confirmed findings and writes `report.md`.
+4. **Fix:** by hand, from the report. A drift with the code wrong is a test and a fix like any other change; one that needs a spec or an ADR changed is a proposal for the maintainer.
