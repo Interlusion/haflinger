@@ -1,0 +1,137 @@
+# The improvement pipeline's values for this repository (harness/README.md): where its
+# contract, code and documents are, and what the gate checks and lets through. The scripts in
+# harness/ read them from here; they hold the method, this file and the lists beside it what
+# is Haflinger's.
+
+[sources]
+# The contract: specs whose requirements carry IDs and a Definition of Done
+specs = "docs/specs"
+spec_glob = "req-*.md"
+# Requirement IDs in full, as the specs index writes them; a requirement's heading is
+# "#### <ID>: <title>"
+requirement_id = 'REQ-\d{3}-(?:URS|PRS)-N?F\d{3}'
+# A Definition of Done here is bullets only, without closing lines
+dod_closing = []
+tests = "tests"
+tests_left_out = []
+# The code, and the package it holds; src/haflinger/artefacts/ is vendored and never changed
+code = "src/haflinger"
+package = "haflinger"
+# The backlog, whose open items keep a suppressed finding tracked
+backlog = "docs/backlog"
+
+[security]
+policy = "SECURITY.md"
+# Haflinger publishes no tool list: the API is what `__all__` lists (ADR-012), which
+# tests/unit/test_api.py pins. The security lens reads no snapshot here and doesn't run yet
+tool_snapshot = "none"
+
+[docs]
+# The documents that say what Haflinger does, each in one record of documents.jsonl
+scope = [
+  "README.md",
+  "SECURITY.md",
+  "CONTRIBUTING.md",
+  "docs/README.md",
+  "docs/guides/*.md",
+  "docs/specs/*.md",
+  "docs/arc42/*.md",
+  "docs/arc42/adr/*.md",
+  "src/haflinger/__init__.py",
+  "src/haflinger/pdf.py",
+]
+
+[code]
+# The code lens's hints (harness/modules.py); not used yet
+complexity = 8
+literal_length = 20
+number_size = 100
+
+[gate]
+base = "origin/main"
+remote = "origin"
+commit_types = ["feat", "fix", "docs", "ci", "chore", "refactor", "test"]
+allowed_besides = ["CHANGELOG.md"]
+# What only the maintainer changes: the contract, the agent rules, CI and the checks'
+# configuration, the pipeline's own files, and the vendored official files (ADR-008)
+forbidden = [
+  "docs/specs/",
+  "docs/arc42/adr/",
+  "AGENTS.md",
+  "CLAUDE.md",
+  ".github/",
+  "pyproject.toml",
+  "uv.lock",
+  ".python-version",
+  ".gitattributes",
+  "THIRD-PARTY-NOTICES",
+  "src/haflinger/artefacts/",
+  "tests/data/",
+  "typings/",
+  "harness/",
+  ".claude/",
+  "scripts/",
+  ".mdformat.toml",
+  "lychee.toml",
+]
+forbidden_names = [
+  "ruff.toml",
+  ".ruff.toml",
+  "pytest.ini",
+  ".pytest.ini",
+  "pytest.toml",
+  ".pytest.toml",
+  "tox.ini",
+  "setup.cfg",
+  "pyproject.toml",
+  "pyrightconfig.json",
+  ".mdformat.toml",
+  "lychee.toml",
+  ".lycheeignore",
+  "AGENTS.md",
+  "CLAUDE.md",
+]
+# gitleaks as CI runs it, from the image CI pins
+scanner_image_dir = ".github/gitleaks"
+scanner_image = "haflinger-gate-gitleaks"
+
+# Every check a branch must pass. The check named "tests" is the one whose results the gate
+# compares with main's. Not used until the fix stage runs here
+[gate.checks]
+ruff = ["uv", "run", "ruff", "check"]
+format = ["uv", "run", "ruff", "format", "--check"]
+types = ["uv", "run", "basedpyright"]
+markdown = ["uv", "run", "mdformat", "--check", "."]
+links = ["scripts/check-links.sh"]
+tests = ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "-rp"]
+
+# What the workflows' prompts say about this repository, each a phrase a prompt puts in its
+# place: the output of `uv run python harness/project.py brief`
+[brief]
+product = "Haflinger"
+backend = "the official files and tools (KoSIT's validator, veraPDF, phax's converter)"
+method = "harness/README.md"
+about = "Haflinger is a Python library that reads e-invoices (CII, UBL, ZUGFeRD PDFs) into one model of the EN 16931 business terms, validates them with the official rules, and writes CII and ZUGFeRD PDFs"
+threat = "invoices come from outside and anyone can send one, as XML or as a PDF (SECURITY.md says what is in and out of scope)"
+attackers = "By an invoice anyone can send, XML or PDF, by what a caller passes to the public API, or by what the official artefacts and the libraries Haflinger builds on do with such input."
+by_design = "what SECURITY.md lists as out of scope and the backlog marks as accepted"
+# Where a call enters the code
+entry = "src/haflinger/__init__.py, src/haflinger/pdf.py"
+backlog = "docs/backlog/backlog.md"
+# Where the tests live, what they run against, and how to run them
+fakes = "the official test files in tests/data/ and the fixtures in tests/conftest.py"
+helpers = "tests/conftest.py"
+e2e = "tests/conformance"
+test_homes = "under tests/unit/, one module per module of the code, or tests/conformance/ for a test over the official test files"
+run_tests = "uv run pytest ..."
+checks = "uv run pytest -q -p no:cacheprovider; uv run ruff check; uv run ruff format --check; uv run basedpyright; uv run mdformat --check ."
+# What only the maintainer changes: a finding that needs it is a proposal
+contract = "docs/specs/, docs/arc42/adr/, AGENTS.md, the vendored files under src/haflinger/artefacts/ and tests/data/"
+never = "the vendored files, or a file that configures a check or instructs an agent (such as a pytest.ini, ruff.toml, pyproject.toml, .mdformat.toml, AGENTS.md or CLAUDE.md) anywhere"
+# The docs lens: what CI already compares, the documents the pipeline may correct, and how a
+# finding names text in the code
+docs_checked = "CI already compares, on every change: in tests/unit/test_docs.py, the ADR index with each ADR's title, status and date and the specs index with each spec's status; in tests/unit/test_model.py, REQ-001-PRS-F001's table with the model's fields and REQ-002-PRS-F003's table with the profiles; in tests/unit/test_validate.py, REQ-002-PRS-F003's Factur-X spellings with the code's; in tests/unit/test_api.py, what haflinger and haflinger.pdf export and that the package docstring names the entry points; in tests/unit/test_vendoring.py, each vendored source's provenance README and the licences the package names; in tests/unit/test_release.py, the changelog's Unreleased section and the README's links; in scripts/check-links.sh, every relative link and #anchor, a requirement ID that is a link included. Don't report what those checks would catch."
+docs_fixable = "a guide in docs/guides/, docs/arc42/README.md, README.md (its links stay absolute), a docstring of src/haflinger/__init__.py or src/haflinger/pdf.py that its spec doesn't word"
+tool_location = "src/haflinger/<module>.py:<function or class>"
+# Who a drift misleads most: the docs lens reports theirs first
+readers = "a caller of the API"
