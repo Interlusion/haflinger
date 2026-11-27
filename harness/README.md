@@ -24,6 +24,7 @@ A run lives in `runs/<date>-code/`. What the linter, the type checker and the ot
 ### Runs and their records
 
 - **The records live apart:** `harness/runs/` is ignored here; after `record.py`, a run's directory is committed to the branch `pipeline-runs`, from a worktree of it, with its retrospective. An agent that searches the repository finds no earlier finding.
+- **A run surveys `main`:** the branch it runs on is rebased onto `main` first, as a run of a branch behind `main` reports what is already fixed there.
 - **A run from empty state** also leaves out the scratch files earlier verifiers left in the session's scratchpad, which quote the sentences a survey reads: they are packed into an archive before the run.
 - **One run is a sample:** a survey reports at most ten statements, and a verifier's verdict on the same question can turn between runs; a refuted finding isn't settled. Full runs are repeated, and stop when two in a row find nothing that would lead a caller wrong about behaviour; after fixes, a run takes the diff (`--since`).
 - **A run is read by its findings' weight**, not only their number: the tokens a confirmed finding cost, beside whether the findings are behaviour or wording.
