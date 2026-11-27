@@ -42,11 +42,11 @@ const READ_ONLY =
 // cover is not the code lens's.
 const CONCERNS = {
   'lost-on-the-way': {
-    means: 'an error path, a fallback or a conversion drops what the caller needs to act: a warning, the cause of a failure, a field the result promises, what was cut',
-    bar: 'a concrete input or state, the path it takes, and what the agent, the log or the reviewer then lacks',
+    means: 'an error path, a fallback or a conversion drops what the caller needs to act: a finding, the cause of a failure, a business term the result promises, what was left out without saying so',
+    bar: 'a concrete input or state, the path it takes, and what the caller then lacks',
   },
   'wrong-outcome': {
-    means: 'after a side effect took place (a write, a comment, a fetch that changed state), a later failure is reported as if nothing happened, or a success is reported for what did not take effect',
+    means: 'after a side effect took place (a stream or file written, a process started or stopped), a later failure is reported as if nothing happened, or a success is reported for what did not take effect (a check reported as passed that did not run)',
     bar: 'the side effect, the later failure or the missing effect, and what the caller is told instead of what happened',
   },
   'rule-twice': {
@@ -116,7 +116,7 @@ ${PATTERNS.map(p => `- ${p.pattern}: ${p.means}`).join('\n')}
 If refuted, "pattern" is null.`
   : '"pattern" is null.'
 
-const NOT_FINDINGS = `Not a finding: style, naming or wording; what the linter or the type checker would flag; a test that doesn't notice a change (the tests lens's); a way to break a promise of ${B.policy} (the security lens's); a document that says other than the code (the docs lens's); what ${B.backlog} lists as open; what an ADR in ${B.contract} chose on purpose; anything that is only "could be nicer". An empty list is a fine answer.`
+const NOT_FINDINGS = `Not a finding: style, naming or wording; what the linter or the type checker would flag; a test that doesn't notice a change (a question for the tests, not the code); a way to break a promise of ${B.policy} (the security lens's); a document that says other than the code (the docs lens's); what ${B.backlog} lists as open; what an ADR in ${B.contract} chose on purpose; anything that is only "could be nicer". An empty list is a fine answer.`
 
 const surveyPrompt = name => `You survey one record of the code for the code lens of ${B.product}'s improvement pipeline (${B.method}). ${B.about}; its specs in ${B.specs} are the contract, its ADRs the choices the code keeps.
 
@@ -127,9 +127,9 @@ ${SINCE ? `This run covers what changed since commit ${SINCE}; a run before it s
 ` : ''}The concerns this survey looks for:
 ${concernLines((RECORDS_CONCERNS[name] || Object.keys(CONCERNS)))}
 
-Follow the code as far as needed, from the entry (${B.entry}); the tests (${B.tests}) show the behaviour too, and the end-to-end tests (${B.e2e}/) what ${B.backend} does. ${NOT_FINDINGS}
+Follow the code as far as needed, from the entry (${B.entry}); the tests (${B.tests}) show the behaviour too, and the tests in ${B.e2e}/ what ${B.backend} say. ${NOT_FINDINGS}
 
-One finding per place. Report only what you would defend to a skeptic, quoting the code, the most consequential first (what an agent, a reviewer of a draft or a deployer would act on wrongly before what a maintainer would trip over), at most 10. ${READ_ONLY}`
+One finding per place. Report only what you would defend to a skeptic, quoting the code, the most consequential first (what ${B.readers} would act on wrongly before what a maintainer would trip over), at most 10. ${READ_ONLY}`
 
 const verifyPrompt = f => `You verify one finding of the code lens of ${B.product}'s improvement pipeline (${B.method}). Another agent made it; try to refute it.
 
@@ -139,11 +139,11 @@ ${JSON.stringify(f, null, 2)}
 Its record is the one whose "promise" is "${f.promise}" in ${RUN}/modules.jsonl. Its concern:
 ${concernLines([f.kind])}
 
-- Read the code the finding quotes, in context, and follow it to what it does. Confirm only if the concern's bar is met: quote both sides with path:line in "reproduction". Where only running shows it (a path's result, a lost warning), run it: a throwaway test outside the repository (under the session scratchpad) against the tests' fakes (${B.fakes}), or the local end-to-end site if only a real ${B.backend} shows it and it is up; say what you ran and what it showed.
+- Read the code the finding quotes, in context, and follow it to what it does. Confirm only if the concern's bar is met: quote both sides with path:line in "reproduction". Where only running shows it (a path's result, a lost warning), run it: a throwaway test outside the repository (under the session scratchpad) with ${B.product} itself and the tests' inputs (${B.fakes}); say what you ran and what it showed.
 - Refute it if the case can't happen (a check before it rules the input out), if what looks lost reaches the caller another way, if the two places of a rule are meant to differ or equal by chance, if the place that bypasses a helper has a reason the code or an ADR gives, or if it is one of these: ${NOT_FINDINGS}
 If uncertain, set confirmed to false.
 
-If confirmed, first ask what it is worth: who acts wrongly today because of it (an agent, a reviewer of a draft, a deployer: a write refused or let through wrongly, a warning or a cause lost, a wrong result, a wrong variable named), and what the change adds (a new mechanism, a parameter, indirection). Where nobody acts wrongly today, or the change adds more than it protects, it is a drop. Then "class" is:
+If confirmed, first ask what it is worth: who acts wrongly today because of it (${B.readers}: an invoice refused or let through wrongly, a finding or a cause lost, a wrong result), and what the change adds (a new mechanism, a parameter, indirection). Where nobody acts wrongly today, or the change adds more than it protects, it is a drop. Then "class" is:
 - fix: someone acts wrongly today, a test can show the code wrong (it fails on the code as it is), and a change to the code closes it, within the current specs and ADRs. A message that would only be more helpful, while the reader already has what they need to act, is no fix. Name in "test_files" where that test goes: the test module where tests of this behaviour live now (${B.test_homes}). The fix stage gives each test file to one branch (plan.py), so name what the fix will change;
 - proposal: closing it is a restructure no failing test shows, or it needs a change to ${B.contract}, ${B.policy} or a dependency; "test_files" is []. A rule written twice is a proposal only where no test ties its copies, such as a limit typed into a message beside its constant; copies the tests already hold equal are a drop. A restructure is made by hand with the operator in this lens's first runs;
 - drop: real but not worth a change: nobody acts wrongly today, or the change adds more than it protects (say which).

@@ -25,6 +25,7 @@ PATHS = ("specs", "tests", "code", "backlog")
 LISTS = {
     "sources": ("dod_closing", "tests_left_out"),
     "docs": ("scope",),
+    "code": ("coverage",),
     "gate": ("commit_types", "allowed_besides", "forbidden", "forbidden_names"),
 }
 # The code lens's hints: whole numbers above 0

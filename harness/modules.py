@@ -9,8 +9,8 @@ exist, a concern that isn't the lens's, or a record that doesn't say what it ask
 inventory: the vocabulary follows the code.
 
 The hints point the surveys at places, they decide nothing: per group, the functions above
-a stricter complexity than CI's, and the lines and branches the unit and integration tests
-never run; for the whole code, the literals two modules share. With `--since <commit>`,
+a stricter complexity than CI's, and the lines and branches the tests `[code] coverage`
+names never run; for the whole code, the literals two modules share. With `--since <commit>`,
 usually where the last run's records were committed, it also names the files changed since
 then and the records they touch: a group with a changed file, and the surveys across the
 code when any file of it changed. A run after the first surveys those. Read-only but for
@@ -210,18 +210,21 @@ def _ruff(files: list[str], root: Path) -> list[dict[str, Any]]:
 
 
 def _coverage(root: Path) -> dict[str, Any]:
-    """The unit and integration tests' coverage, as CI measures it; kept out of the run,
-    whose records take only the hints."""
-    tests = [project.SOURCES["tests"] + d for d in ("/unit", "/integration")]
+    """The coverage of the tests `[code] coverage` names, as CI measures it; kept out of the
+    run, whose records take only the hints. Where the tests' subprocesses are measured too,
+    each wrote a data file of its own, combined before the report."""
+    tests = cast("list[str]", project.CODE["coverage"])
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "coverage.json"
         data = Path(scratch) / ".coverage"
-        for command in (
-            ["uv", "run", "coverage", "run", f"--data-file={data}", "-m", "pytest", "-q",
-             "-p", "no:cacheprovider", *tests],
-            ["uv", "run", "coverage", "json", f"--data-file={data}", "-o", str(report)],
-        ):  # fmt: skip
-            subprocess.run(command, cwd=root, capture_output=True, check=True)  # noqa: S603
+        run = ["uv", "run", "coverage", "run", f"--data-file={data}", "-m", "pytest", "-q",
+               "-p", "no:cacheprovider", *tests]  # fmt: skip
+        subprocess.run(run, cwd=root, capture_output=True, check=True)  # noqa: S603
+        if any(Path(scratch).glob(".coverage.*")):
+            combine = ["uv", "run", "coverage", "combine", "-q", f"--data-file={data}"]
+            subprocess.run(combine, cwd=root, capture_output=True, check=True)  # noqa: S603
+        json_ = ["uv", "run", "coverage", "json", f"--data-file={data}", "-o", str(report)]
+        subprocess.run(json_, cwd=root, capture_output=True, check=True)  # noqa: S603
         return cast("dict[str, Any]", json.loads(report.read_text(encoding="utf-8")))
 
 

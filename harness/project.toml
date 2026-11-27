@@ -42,7 +42,11 @@ scope = [
 ]
 
 [code]
-# The code lens's hints (harness/modules.py); not used yet
+# The code lens's hints (harness/modules.py): functions above this complexity (CI checks
+# none), literals of at least this many characters, or numbers of at least this size, that
+# two modules share, and the lines the tests named here never run (the tests over the
+# official tools skip unless their variables are set)
+coverage = ["tests"]
 complexity = 8
 literal_length = 20
 number_size = 100

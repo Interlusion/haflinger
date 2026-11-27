@@ -1,6 +1,6 @@
 # Improvement pipeline
 
-Agents look at Haflinger through one lens at a time, between deterministic stages: scripts take an inventory, agents survey it and other agents try to refute each finding, scripts sort the confirmed findings into fixes, proposals and drops, and the maintainer decides. The pipeline never changes the specs, the ADRs, the agent rules, CI, the vendored files or its own files; a finding that needs such a change is a proposal. Only the docs lens is set up so far, and its fixes are made by hand.
+Agents look at Haflinger through one lens at a time, between deterministic stages: scripts take an inventory, agents survey it and other agents try to refute each finding, scripts sort the confirmed findings into fixes, proposals and drops, and the maintainer decides. The pipeline never changes the specs, the ADRs, the agent rules, CI, the vendored files or its own files; a finding that needs such a change is a proposal. The docs lens and the code lens are set up so far, and their fixes are made by hand.
 
 Haflinger's values are in `project.toml`, read by `project.py`: where the specs, code, tests and documents are, what the gate checks and lets through, and what the workflows' prompts say about Haflinger (`[brief]`). The other scripts and `lenses/` hold the method. The scripts work on the repository they are run from: run them from its root.
 
@@ -12,6 +12,14 @@ A run lives in `runs/<date>-docs/`. The checks of CI that compare documents with
 2. **Survey and verify:** `uv run python harness/engine.py` writes the workflow `.claude/workflows/improve-docs.js`, which runs with `{run, brief, documents, patterns}`: `brief` is the output of `uv run python harness/project.py brief`, `documents` the records' names, `patterns` the records of `patterns.jsonl`. One agent per record looks for a drift: a document saying what the code doesn't do, naming what no longer exists, or leaving out what leads a reader wrong. Where a spec states the behaviour, the code is the wrong side; otherwise the document. One skeptic per finding tries to refute it. `uv run python harness/record.py harness/runs/<date>-docs <the workflow's output file>` writes the result, after scanning it for secrets with the gitleaks image CI pins.
 3. **Triage:** `uv run python harness/triage.py harness/runs/<date>-docs` sets aside what `suppressions.jsonl` lists, sorts the confirmed findings and writes `report.md`.
 4. **Fix:** by hand, from the report. A drift with the code wrong is a test and a fix like any other change; one that needs a spec or an ADR changed is a proposal for the maintainer.
+
+## The code lens
+
+A run lives in `runs/<date>-code/`. What the linter, the type checker and the other lenses cover isn't the code lens's: it looks for four concerns, defined in `lenses/code.toml`. Within a group of modules: a path that loses what the caller needs (a finding, a cause, a business term), and a wrong outcome (a failure after a side effect reported as if nothing happened, or a check reported as passed that didn't run). Across the code: a rule written twice, and a helper one place bypasses.
+
+1. **Inventory:** `uv run python harness/modules.py harness/runs/<date>-code [--since <commit>]` writes the records the lens surveys (`modules.jsonl`), each with hints: per group, the functions above `[code] complexity`, and the lines and branches the tests in `[code] coverage` never run; for the surveys across the code, the literals two modules share. It runs those tests once, with coverage, which takes under two minutes. The records are the lens's vocabulary, `modules.jsonl` here: every Python file of the code is in exactly one group; a file in no group or in two, a path that doesn't exist or a record that asks nothing stops the inventory.
+2. **Survey and verify:** the workflow `.claude/workflows/improve-code.js` runs with `{run, brief, records, patterns}`, `records` the records' names. One agent per record surveys it; one skeptic per finding tries to refute it, and classes a confirmed one as a fix (a failing test can show it), a proposal (a restructure, or a change to the contract) or a drop. `record.py` writes the result, as for the docs lens.
+3. **Triage** and **fix** as for the docs lens.
 
 ### Runs and their records
 
