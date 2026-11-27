@@ -13,3 +13,6 @@ build/
 .env
 .env.*
 .idea/
+
+# The improvement pipeline's run records, kept on the branch pipeline-runs
+harness/runs/
