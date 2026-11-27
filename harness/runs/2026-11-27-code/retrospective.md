@@ -21,4 +21,4 @@ The fix and the proposal are on `fix/pdf-indirect-arrays`. About 910,000 tokens 
 - **The surveyed branch is rebased onto `main` first:** a run of a branch behind `main` reports what is already fixed there.
 - **The verifiers weigh realism themselves:** they dropped the far-off cases with the spec and the project's rule to weigh realism first, so the drops cost a reading, not a decision. The class `drop` with a reason is the severity field the docs lens lacks.
 - **A finding names one case; the fix looks for its neighbours:** as in the docs runs, the class of the defect (a value read without resolving a reference) was wider than the finding.
-- **The code is in good shape for this lens:** one behaviour defect in a rare input. The next code run is a `--since` run after the next change in substance, not a repeat.
+- **The code is in good shape for this lens, but one run is a sample:** one behaviour defect in a rare input. By the stop rule, a second full run follows the fix; the lens stops after two in a row that find nothing leading a caller wrong.
