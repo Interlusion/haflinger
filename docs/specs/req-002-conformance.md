@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.19 |
+| **Version** | 0.20 |
 | **Date** | 2026-11-28 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -211,14 +211,14 @@ A comment or a processing instruction inside BT-24, or an element, splits its te
 | :- | :- | :- | :- | :- |
 | `HAFL-PROFILE` | `warning` | `validate` | BT-24 names no profile for the invoice's syntax, or more than one, or is missing (REQ-002-PRS-F004) | BT-24's element, or the root; the text names BT-24's text, of each BT-24 element, and its pieces where a comment, a processing instruction or an element splits it (REQ-002-PRS-F003), each shortened to its start and its end and at most five, with how many more, and the rule sets it names where it names more than one, and says that the profile's own rules weren't run |
 | `HAFL-XSD` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | the document violates an XML Schema it must pass, or can't be parsed for the check (REQ-002-PRS-F011, REQ-004-PRS-F004) | the element the schema check names, or the line where it names none or one Haflinger can't tell from its siblings; a text of more than 500 characters shortened to its start and its end; the text names the schema |
-| `HAFL-RULES` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | the official rules fail on an invoice that passed the XML Schema, as when a value a stylesheet expects once occurs twice; KoSIT's validator reports this as a processing error and rejects the invoice (REQ-002-PRS-F001, REQ-002-PRS-F013) | the root element; the text names the rule set, for `check_german_vat` the German VAT check's rules, and the processor's message |
+| `HAFL-RULES` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | a stylesheet of the official rules fails on an invoice that passed the XML Schema, as when a value it expects once occurs twice: one finding for each stylesheet that fails, the findings of the rule set's other stylesheets kept; KoSIT's validator reports this as a processing error, runs the other stylesheets and rejects the invoice (REQ-002-PRS-F001, REQ-002-PRS-F013) | the root element; the text names the rule set, for `check_german_vat` the German VAT check's rules, and the processor's message |
 | `HAFL-DE-PROFILE` | `error` | `check_german_vat` | REQ-002-PRS-F003 chooses the rules of Factur-X MINIMUM or BASIC WL (REQ-002-PRS-F012) | the BT-24 element that names the profile; the text names the profile and says that it is no e-invoice under §14(1) UStG, that its XML lacks what §14(4) UStG asks for, such as the invoice lines, and that the check's rules weren't run |
 | `HAFL-VALUE` | `error` | `read_invoice` | a value isn't written as its business term requires, and is read as missing (REQ-003-PRS-F002) | the element; the text names the business term and the value |
 | `HAFL-DROPPED` | `warning` | `read_invoice` | a value the model has no place for: a repeat of a term the model holds once, a VAT total in a third currency (REQ-003-PRS-F002) | the element left out; the text names the business term |
 
 **Related URS**: REQ-002-URS-F001, REQ-002-URS-F003
 
-**Definition of Done**: each finding is tested in the requirement the table names; inspection that no other `HAFL-` rule exists.
+**Definition of Done**: each finding is tested in the requirement the table names; copies of KoSIT case 01.01a in CII and UBL that CEN's stylesheet fails on get `HAFL-RULES` and the findings of XRechnung's stylesheet, as KoSIT's validator gives (tests); inspection that no other `HAFL-` rule exists.
 
 #### REQ-002-PRS-F011: XML Schema first
 

@@ -533,8 +533,16 @@ def test_xrechnung_isnt_checked_against_factur_xs_schema(monkeypatch: pytest.Mon
             replace(INVOICE, totals=replace(TOTALS, amount_due=Decimal("1" * 1001))),
             "BT-115 has more than 1,000 digits",
         ),
+        (
+            replace(INVOICE, totals=replace(TOTALS, amount_due=Decimal("0." + "1" * 1000))),
+            "BT-115 has more than 1,000 digits",
+        ),
+        (
+            replace(INVOICE, totals=replace(TOTALS, amount_due=Decimal("0E-1000"))),
+            "BT-115 has more than 1,000 digits",
+        ),
     ],
-    ids=["empty-note", "huge-exponent", "long-number"],
+    ids=["empty-note", "huge-exponent", "long-number", "below-one", "zero-with-1000-places"],
 )
 def test_refuses_what_cant_be_written_sensibly(invoice: Any, reason: str) -> None:
     with pytest.raises(InvoiceWriteError, match=re.escape(reason)) as refusal:
@@ -1762,8 +1770,13 @@ def test_bt_111_with_its_own_value_reads_back() -> None:
 
 @pytest.mark.parametrize(
     ("value", "text"),
-    [(Decimal("9" * 1000), "9" * 1000), (Decimal("0E+2000"), "0"), (Decimal("0E-5"), "0.00000")],
-    ids=["1000-digits", "zero-with-a-large-exponent", "zero-with-places"],
+    [
+        (Decimal("9" * 1000), "9" * 1000),
+        (Decimal("0." + "9" * 999), "0." + "9" * 999),
+        (Decimal("0E+2000"), "0"),
+        (Decimal("0E-5"), "0.00000"),
+    ],
+    ids=["1000-digits", "below-one", "zero-with-a-large-exponent", "zero-with-places"],
 )
 def test_numbers_up_to_the_limit_are_written(value: Decimal, text: str) -> None:
     """REQ-004-PRS-F001: the limit is more than 1,000 digits in plain notation."""

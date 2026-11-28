@@ -1077,9 +1077,13 @@ def test_validates_input_as_large_as_max_size() -> None:
 def test_rules_that_fail_on_a_schema_valid_invoice_are_hafl_rules(
     path: Path, edit: tuple[str, str], xpath: Callable[[str], str]
 ) -> None:
-    """REQ-002-PRS-F010: as KoSIT's processing error, a fatal finding, not a refusal."""
+    """REQ-002-PRS-F010: as KoSIT's processing error, a fatal finding, not a refusal; the findings
+    of XRechnung's stylesheet, which runs, stay, as in KoSIT's validator."""
     findings = validate(edited(path, edit))
-    assert [(f.rule, f.flag) for f in findings] == [("HAFL-RULES", "fatal")]
+    assert [(f.rule, f.flag) for f in findings] == [
+        ("HAFL-RULES", "fatal"),
+        ("BR-DE-TMP-32", "information"),
+    ]
     assert findings[0].location == xpath(
         "/rsm:CrossIndustryInvoice" if path == CII else "/ubl:Invoice"
     )

@@ -1532,7 +1532,7 @@ def _put_amount(
     digits, exponent = len(value.as_tuple().digits), int(value.as_tuple().exponent)
     if value.is_zero():
         digits, exponent = 1, min(exponent, 0)  # 0E+2000 is written 0
-    if max(digits + exponent, digits, -exponent) > _MAX_DIGITS:
+    if max(digits + exponent, digits, 1 - exponent) > _MAX_DIGITS:  # 0.5 is written with its 0
         raise InvoiceWriteError(
             f"{term} has more than {_MAX_DIGITS:,} digits in plain notation: {quoted(value)}"
         )

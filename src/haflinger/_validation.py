@@ -376,11 +376,20 @@ def _run(
     timeout: float,
     started: float,
 ) -> list[Finding]:
-    """The findings of `stylesheets`, with KoSIT's `levels`; where they fail on the invoice,
-    `HAFL-RULES`, which names the rules as `name`."""
+    """The findings of `stylesheets`, with KoSIT's `levels`; for each that fails on the invoice,
+    `HAFL-RULES`, which names the rules as `name`, the others' findings kept, as KoSIT's validator
+    runs each as a step of its own (REQ-002-PRS-F010)."""
     try:
         reports = _saxon.transform(data, *stylesheets, timeout=timeout, started=started)
     except _saxon.TransformError as error:
+        if len(stylesheets) > 1:
+            kept: list[Finding] = []
+            for stylesheet in stylesheets:
+                for finding in _run(data, (stylesheet,), levels, name, opened, timeout, started):
+                    # A document Saxon can't parse fails each stylesheet alike: one finding.
+                    if finding.rule != "HAFL-RULES" or finding not in kept:
+                        kept.append(finding)
+            return kept
         return [
             Finding(
                 rule="HAFL-RULES",
