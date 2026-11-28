@@ -16,6 +16,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 - `validate`, and `write_cii` for XRechnung, keep the findings of XRechnung's rules where CEN's rules, which XRechnung's rule sets run too, fail on the invoice with a `HAFL-RULES` finding, and the other way round, as KoSIT's validator does. Before, such a rule set gave only `HAFL-RULES`.
 - `write_cii` refuses a number below 1 with 1,000 digits after the point, as it has more than 1,000 digits in plain notation, its leading `0` included. Before, it wrote it, and `validate` refused the invoice it wrote.
 - `haflinger.pdf.embed` refuses an XML whose BT-24 a comment or a processing instruction splits, such as `urn:cen.eu:en16931<!-- -->:2017`, as KoSIT's validator then chooses no scenario and rejects the invoice; the reason names BT-24's pieces. Before, it compared BT-24's text with the comment left out and handed out a ZUGFeRD PDF its recipient's validator refuses.
+- `write_cii` refuses a credit transfer (BG-17) that holds its provider (BT-86) but no account (BT-84, BT-85), as EN 16931 requires BT-84. Before, under a means code other than `30` and `58`, which CEN's `BR-50` checks, it wrote the provider alone, and the invoice read back without the credit transfer.
 
 ## [0.3.0] - 2026-11-26
 
