@@ -859,6 +859,14 @@ def test_embed_takes_bt_24_exactly_as_written() -> None:
         embed(PDFA, xml)
 
 
+def test_embed_quotes_a_long_bt_24_shortened() -> None:
+    """REQ-004-PRS-F007: as findings quote values."""
+    xml = XML.replace(b">urn:cen.eu:en16931:2017<", b">urn:" + b"x" * 1_000_000 + b"<", 1)
+    with pytest.raises(InvoiceWriteError, match="BT-24") as refusal:
+        embed(PDFA, xml)
+    assert len(str(refusal.value)) < 1_000
+
+
 @pytest.mark.parametrize("split", [b"<!--x-->", b"<?x y?>"], ids=["comment", "instruction"])
 def test_embed_takes_bt_24_as_kosits_scenarios_compare_it(split: bytes) -> None:
     """REQ-004-PRS-F007: in pieces, as KoSIT's validator, which then chooses no scenario."""

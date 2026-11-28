@@ -1276,6 +1276,14 @@ def _checked_instructions(payment: object) -> PaymentInstructions | None:
     if payment is None:
         return None
     _group(payment.credit_transfers, CreditTransfer, "BG-17", "a credit transfer")
+    # EN 16931 requires BT-84 in BG-17, which CEN's BR-50 checks only under the means codes 30
+    # and 58; without an account, BT-86 alone reads back as no credit transfer.
+    for transfer in payment.credit_transfers:
+        account = (transfer.account_id, transfer.account_name)
+        if transfer.provider_id is not None and account == (None, None):
+            raise InvoiceWriteError(
+                "BG-17 holds a credit transfer whose provider (BT-86) has no account (BT-84, BT-85)"
+            )
     card = cast(object, payment.card)
     if card is not None:
         if not isinstance(card, PaymentCard):

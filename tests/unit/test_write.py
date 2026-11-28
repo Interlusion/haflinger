@@ -594,6 +594,15 @@ def test_refuses_what_cant_be_written_sensibly(invoice: Any, reason: str) -> Non
             replace(
                 INVOICE,
                 payment_instructions=PaymentInstructions(
+                    means_code="42", credit_transfers=(CreditTransfer(provider_id="EXMPDEFFXXX"),)
+                ),
+            ),
+            "BG-17 holds a credit transfer whose provider (BT-86) has no account (BT-84, BT-85)",
+        ),
+        (
+            replace(
+                INVOICE,
+                payment_instructions=PaymentInstructions(
                     means_code="48", card=PaymentCard(holder_name="Max Muster")
                 ),
             ),
@@ -812,6 +821,7 @@ def test_refuses_what_cant_be_written_sensibly(invoice: Any, reason: str) -> Non
         "electronic-address-without-scheme",
         "empty-instructions",
         "empty-credit-transfer",
+        "provider-without-account",
         "card-without-number",
         "empty-direct-debit",
         "str-instructions",
