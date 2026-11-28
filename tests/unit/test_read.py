@@ -647,6 +647,24 @@ def test_a_lines_vat_information_comes_from_one_element() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-DROPPED", "BG-30")]
 
 
+def test_a_second_bg_30_is_left_out_alike_in_cii_and_ubl() -> None:
+    """REQ-003-PRS-F002: both readers keep the first group the model holds once."""
+    cii_exempt = (
+        b"<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode>"
+        b"<ram:CategoryCode>E</ram:CategoryCode></ram:ApplicableTradeTax>"
+    )
+    ubl_exempt = (
+        b"<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID>"
+        b"<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+    )
+    cii = read_invoice(CII.replace(CII_LINE_TAX, cii_exempt + CII_LINE_TAX, 1))
+    ubl_tax = b"<cac:ClassifiedTaxCategory>"
+    ubl = read_invoice(UBL.replace(ubl_tax, ubl_exempt + ubl_tax, 1))
+    assert cii.invoice.lines[0].vat_category_code == ubl.invoice.lines[0].vat_category_code == "E"
+    assert [f.text for f in cii.findings] == [f.text for f in ubl.findings]
+    assert [f.text for f in cii.findings] == ["BG-30 appears more than once; this one is left out"]
+
+
 def test_a_partys_legal_entity_comes_from_one_element() -> None:
     other = (
         b"<cac:PartyLegalEntity><cbc:RegistrationName>Other AG</cbc:RegistrationName>"
