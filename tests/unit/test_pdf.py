@@ -859,6 +859,14 @@ def test_embed_takes_bt_24_exactly_as_written() -> None:
         embed(PDFA, xml)
 
 
+@pytest.mark.parametrize("split", [b"<!--x-->", b"<?x y?>"], ids=["comment", "instruction"])
+def test_embed_takes_bt_24_as_kosits_scenarios_compare_it(split: bytes) -> None:
+    """REQ-004-PRS-F007: in pieces, as KoSIT's validator, which then chooses no scenario."""
+    xml = XML.replace(b">urn:cen.eu:en16931:2017<", b">urn:cen.eu:en16931" + split + b":2017<", 1)
+    with pytest.raises(InvoiceWriteError, match="names no profile"):
+        embed(PDFA, xml)
+
+
 def test_embed_runs_ferds_rules_of_the_profile() -> None:
     """REQ-004-PRS-F005: valid by CEN's rules, but Factur-X EN 16931 doesn't use a line's VAT
     exemption reason."""
