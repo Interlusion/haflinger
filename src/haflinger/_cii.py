@@ -650,10 +650,7 @@ def _line(line: Node) -> InvoiceLine:
         _allowance_charge,
         (LINE_ALLOWANCE, LINE_CHARGE),
     )
-    taxes = _vat_taxes(line, f"{settlement}/ram:ApplicableTradeTax", "BG-30")
-    for node in taxes[1:]:
-        node.drop("BG-30 appears more than once; this one is left out")
-    tax = taxes[0] if taxes else None
+    tax = first_group(_vat_taxes(line, f"{settlement}/ram:ApplicableTradeTax", "BG-30"), "BG-30")
     return InvoiceLine(
         id=line.text("ram:AssociatedDocumentLineDocument/ram:LineID", "BT-126"),
         note=line.text("ram:AssociatedDocumentLineDocument/ram:IncludedNote/ram:Content", "BT-127"),
