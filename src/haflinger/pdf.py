@@ -32,12 +32,13 @@ try:
 except ImportError as error:
     raise ImportError("haflinger.pdf needs the extra 'pdf': install haflinger[pdf]") from error
 
-from haflinger import _cii, _write
+from haflinger import _cii, _write, _xsd
 from haflinger._errors import InvoiceReadError, InvoiceWriteError
 from haflinger._input import open_invoice
 from haflinger._model import Invoice
+from haflinger._validation import CEN_ONLY, rule_set
 from haflinger._write import EN16931
-from haflinger._xml import MAX_SIZE, check_bytes, check_size, parse
+from haflinger._xml import MAX_SIZE, check_bytes, check_size, decode, parse
 
 __all__ = ["embed", "extract_xml"]
 
@@ -151,13 +152,16 @@ def embed(pdf: bytes, xml: bytes, *, timeout: float | None = None) -> bytes:
         opened = open_invoice(xml, MAX_SIZE, pdf="the XML is a PDF")
     except InvoiceReadError as error:
         raise InvoiceWriteError(f"the XML can't be read: {error}") from None
-    # BT-24 exactly as written, as a recipient's validator matches it (REQ-004-PRS-F007).
+    # BT-24 exactly as written, and in the pieces a comment or a processing instruction splits it
+    # into, as a recipient's validator matches it (REQ-004-PRS-F007, REQ-002-PRS-F003).
     specification_id = None if opened.specification is None else opened.specification.element.text
     profile = _EMBED_LEVELS.get(specification_id or "")
-    if opened.document != "cii" or profile is None:
+    _, no_profile = rule_set(opened, _xsd.tree(decode(xml)))
+    if opened.document != "cii" or profile is None or no_profile is not None:
         raise InvoiceWriteError(
             f"embed writes only CII invoices with BT-24 {', '.join(_EMBED_LEVELS)};"
             f" this is {opened.document} with BT-24 {specification_id!r}"
+            + ("" if no_profile is None else f": {no_profile.text.removesuffix(CEN_ONLY)}")
         )
     _check_pdf(pdf)
     _write.refuse_if_invalid(_write.check_written(xml, specification_id, limit), xml)

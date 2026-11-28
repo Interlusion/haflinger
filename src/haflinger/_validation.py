@@ -439,6 +439,10 @@ def _as_written(opened: Opened, tree: _Element | None) -> tuple[list[str], list[
     return pieces, ["".join(element.itertext()) for element in elements]
 
 
+# The end of a `HAFL-PROFILE` text, after what BT-24 names
+CEN_ONLY = "; checked with CEN's EN 16931 rules only, not the profile's own rules"
+
+
 def _no_profile(opened: Opened, pieces: list[str], wholes: list[str], names: list[str]) -> Finding:
     """`HAFL-PROFILE` (REQ-002-PRS-F004, REQ-002-PRS-F010): BT-24's whole text, of each element,
     and its pieces where they differ, and the rule sets it names where it names more than one.
@@ -474,7 +478,7 @@ def _no_profile(opened: Opened, pieces: list[str], wholes: list[str], names: lis
         rule="HAFL-PROFILE",
         flag="warning",
         location=location,
-        text=f"{text}; checked with CEN's EN 16931 rules only, not the profile's own rules",
+        text=text + CEN_ONLY,
     )
 
 
