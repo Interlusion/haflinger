@@ -2,8 +2,9 @@
 classed a drop, its own or refuted, from the lens's runs before this one in
 `harness/runs/<date>-<lens>[-n]/`, written to the run's `dropped.jsonl`. A survey then reports
 such a finding again only with what its reason didn't weigh, so that a verifier weighs each
-once, not in every run. Where runs dropped one place again, the latest run's reason stands; a
-place a later run classed otherwise is left out. Read-only but for the run directory.
+once, not in every run. Where runs dropped findings at one place again, the latest run's drops
+there stand. A fix or a proposal at a place leaves its drops in: one place holds several
+findings, and a fix of one settles no other. Read-only but for the run directory.
 
     uv run python harness/dropped.py harness/runs/<date>-code
 """
@@ -39,8 +40,9 @@ def earlier(run: Path) -> list[Path]:
 
 
 def dropped(directories: list[Path]) -> list[dict[str, Any]]:
-    """Per record and place, the latest verdict's drop: record, place, claim and reason."""
-    latest: dict[tuple[str, str], dict[str, Any] | None] = {}
+    """Per record and place, the drops of the latest run that dropped any there: record, place,
+    claim and reason."""
+    latest: dict[tuple[str, str], tuple[Path, list[dict[str, Any]]]] = {}
     for directory in directories:
         path = directory / "findings.jsonl"
         if not path.is_file():
@@ -48,18 +50,20 @@ def dropped(directories: list[Path]) -> list[dict[str, Any]]:
         for line in path.read_text(encoding="utf-8").splitlines():
             finding = cast("dict[str, Any]", json.loads(line))
             verdict = cast("dict[str, Any]", finding.get("verdict") or {})
-            if "class" not in verdict:
-                continue  # unverified: weighed by no one yet
+            if verdict.get("class") != "drop":
+                continue  # unverified, weighed by no one yet, or acted on
             place = (finding["promise"], finding["location"])
-            latest[place] = None
-            if verdict["class"] == "drop":
-                latest[place] = {
+            if place not in latest or latest[place][0] != directory:
+                latest[place] = (directory, [])
+            latest[place][1].append(
+                {
                     "promise": finding["promise"],
                     "location": finding["location"],
                     "claim": finding["claim"],
                     "reason": verdict.get("reason") or "",
                 }
-    return [d for d in latest.values() if d is not None]
+            )
+    return [drop for _, drops in latest.values() for drop in drops]
 
 
 def main() -> int:
