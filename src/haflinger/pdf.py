@@ -38,7 +38,7 @@ from haflinger._input import open_invoice
 from haflinger._model import Invoice
 from haflinger._validation import CEN_ONLY, rule_set
 from haflinger._write import EN16931
-from haflinger._xml import MAX_SIZE, check_bytes, check_size, decode, parse
+from haflinger._xml import MAX_SIZE, check_bytes, check_size, decode, parse, quoted
 
 __all__ = ["embed", "extract_xml"]
 
@@ -160,7 +160,7 @@ def embed(pdf: bytes, xml: bytes, *, timeout: float | None = None) -> bytes:
     if opened.document != "cii" or profile is None or no_profile is not None:
         raise InvoiceWriteError(
             f"embed writes only CII invoices with BT-24 {', '.join(_EMBED_LEVELS)};"
-            f" this is {opened.document} with BT-24 {specification_id!r}"
+            f" this is {opened.document} with BT-24 {quoted(specification_id)}"
             + ("" if no_profile is None else f": {no_profile.text.removesuffix(CEN_ONLY)}")
         )
     _check_pdf(pdf)
