@@ -115,7 +115,7 @@ tests = ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "-rp"]
 product = "Haflinger"
 backend = "the official files and tools (KoSIT's validator, veraPDF, phax's converter)"
 # How a verifier runs them, with Docker, as the conformance tests do
-tools_run = "scripts/kosit-validator.sh INVOICES REPORTS (KoSIT's validator with its XRechnung configuration: each XML file in the directory INVOICES, a report per file in REPORTS), scripts/verapdf.sh (veraPDF, the PDF on standard input) and scripts/cii2ubl.sh INVOICES OUTPUT (phax's converter, each CII file turned into UBL)"
+tools_run = "scripts/kosit-validator.sh INVOICES REPORTS (KoSIT's validator with its XRechnung configuration: each XML file in the directory INVOICES, a report per file in REPORTS), scripts/verapdf.sh (veraPDF, the PDF on standard input) and scripts/cii2ubl.sh INVOICES OUTPUT (phax's converter, each CII file turned into UBL); INVOICES, REPORTS and OUTPUT are directories under the session scratchpad, not the repository"
 method = "harness/README.md"
 about = "Haflinger is a Python library that reads e-invoices (CII, UBL, ZUGFeRD PDFs) into one model of the EN 16931 business terms, validates them with the official rules, and writes CII and ZUGFeRD PDFs"
 threat = "invoices come from outside and anyone can send one, as XML or as a PDF (SECURITY.md says what is in and out of scope)"
