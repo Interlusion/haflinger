@@ -115,25 +115,24 @@ def extract_xml(data: bytes, *, max_size: int = MAX_SIZE) -> bytes:
 @contextmanager
 def _deadline(seconds: float) -> Generator[None]:
     """Raise `_OutOfTime` in this thread's Python code once `seconds` have passed, by a profile
-    function, which Python calls on every call and return, of C functions too. It raises again a
-    quarter of a second later if the first was caught, so that cleanup on the way out runs. A
-    profiler the caller had set is paused meanwhile."""
+    function, which Python calls on every call and return, of C functions too, and unsets once it
+    raises. While the caller has a profiler set, it is left as it is, with no time limit: a C
+    profiler's object, which `sys.getprofile()` gives, can't be set again from Python
+    (REQ-003-PRS-F007)."""
+    if sys.getprofile() is not None:
+        yield
+        return
     end = time.monotonic() + seconds
-    raised = 0.0
 
     def check(frame: FrameType, event: str, arg: object) -> None:
-        nonlocal raised
-        now = time.monotonic()
-        if now > end and now > raised + 0.25:
-            raised = now
+        if time.monotonic() > end:
             raise _OutOfTime
 
-    previous = sys.getprofile()
     sys.setprofile(check)
     try:
         yield
     finally:
-        sys.setprofile(previous)
+        sys.setprofile(None)
 
 
 def embed(pdf: bytes, xml: bytes, *, timeout: float | None = None) -> bytes:
