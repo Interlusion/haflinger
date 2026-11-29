@@ -2,6 +2,7 @@
 REQ-003-PRS-NF001, REQ-003-PRS-NF003, REQ-004-PRS-F007)."""
 
 import contextlib
+import ctypes
 import io
 import os
 import random
@@ -728,6 +729,52 @@ def test_the_time_limit_refuses_a_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("haflinger.pdf._TIME_LIMIT", 0.0)
     with pytest.raises(InvoiceReadError, match="takes more than 0 s"):
         extract_xml(attached("factur-x.xml", XML))
+
+
+# A profile function in C, as profilers such as pyinstrument set one: `int (*)(PyObject *obj,
+# PyFrameObject *frame, int what, PyObject *arg)`, counting its calls.
+C_PROFILE_CALLS: list[int] = []
+C_PROFILE = ctypes.CFUNCTYPE(
+    ctypes.c_int, ctypes.py_object, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p
+)(lambda *_: C_PROFILE_CALLS.append(1) or 0)
+
+
+class ProfilerState:
+    """What `sys.getprofile()` gives while a C profiler is set: its own object, no function."""
+
+
+def test_extracts_while_a_c_profiler_is_set_and_leaves_it_set() -> None:
+    """REQ-003-PRS-F007: the time limit isn't applied while a profiler is set."""
+    data = attached("factur-x.xml", XML)
+    state = ProfilerState()
+    set_profile = ctypes.pythonapi.PyEval_SetProfile
+    set_profile.argtypes = [type(C_PROFILE), ctypes.py_object]
+    C_PROFILE_CALLS.clear()
+    set_profile(C_PROFILE, state)
+    try:
+        extracted = extract_xml(data)
+        calls = len(C_PROFILE_CALLS)
+        profiler = sys.getprofile()
+    finally:
+        sys.setprofile(None)
+    assert extracted == XML
+    assert profiler is state
+    assert calls > 0
+
+
+def test_extracts_while_a_profile_function_is_set_and_leaves_it_set() -> None:
+    """REQ-003-PRS-F007: the profile function keeps being called meanwhile, in pypdf too."""
+    data = attached("factur-x.xml", XML)
+    files: set[str] = set()
+    sys.setprofile(lambda frame, _event, _arg: files.add(frame.f_code.co_filename))
+    try:
+        extracted = extract_xml(data)
+        profiler = sys.getprofile()
+    finally:
+        sys.setprofile(None)
+    assert extracted == XML
+    assert profiler is not None
+    assert any(file.endswith(f"{os.sep}pypdf{os.sep}_reader.py") for file in files)
 
 
 @pytest.mark.parametrize(

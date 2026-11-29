@@ -1265,6 +1265,18 @@ def test_reads_a_byte_order_mark_that_agrees_with_the_declaration(declaration: b
     assert read_invoice(data).invoice.number == "123456XX"
 
 
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"], ids=["without-bom", "with-bom"])
+@pytest.mark.parametrize("name", [b"UTF8", b"utf_8"])
+def test_reads_utf_8_declared_by_another_name(name: bytes, bom: bytes) -> None:
+    """REQ-003-PRS-F006: expat reads an encoding it doesn't know by name one byte a character,
+    which misreads UTF-8; Python's codecs, and KoSIT's validator, read `UTF8` as UTF-8."""
+    utf_8 = edit(CII, b"[Seller name]", "Exämple GmbH".encode())
+    declaration = b'<?xml version="1.0" encoding="%s"?>' % name
+    data = bom + edit(utf_8, b'<?xml version="1.0" encoding="UTF-8"?>', declaration)
+    assert read_invoice(data) == read_invoice(utf_8)
+    assert validate(data) == validate(utf_8)
+
+
 # REQ-003-PRS-F002: the VAT point date and its code
 
 CII_HEADER = b"<ram:ApplicableHeaderTradeSettlement>"
