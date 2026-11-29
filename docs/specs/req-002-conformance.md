@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.20 |
-| **Date** | 2026-11-28 |
+| **Version** | 0.21 |
+| **Date** | 2026-11-29 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -104,7 +104,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 **Description**: `haflinger.validate(data: bytes, *, max_size: int = …, timeout: float = …) -> tuple[Finding, ...]` SHALL validate a CII or UBL invoice with the rule set of REQ-002-PRS-F003 and return its findings. It SHALL raise `haflinger.InvoiceReadError`, and no other exception, with a reason that names the problem, when the input:
 
 - isn't `bytes` (the reason names its type);
-- is not well-formed XML, which includes a byte order mark that contradicts the encoding declaration; for a PDF the reason says to extract its XML first (REQ-003-PRS-F007);
+- is not well-formed XML, which includes a byte order mark that contradicts the encoding declaration and an encoding Python doesn't know ([REQ-003-PRS-F006](req-003-incoming-invoices.md#req-003-prs-f006-refusals)); for a PDF the reason says to extract its XML first (REQ-003-PRS-F007);
 - contains a document type or entity declaration (REQ-001-PRS-NF001);
 - has a root element that is neither a CII invoice nor a UBL invoice or credit note;
 - follows an edition other than 2017 (REQ-002-PRS-F009);

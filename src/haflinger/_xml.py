@@ -44,10 +44,16 @@ def check_size(data: bytes, max_size: int) -> None:
 
 
 def parse(data: bytes) -> Element:
-    """Parse XML from outside: no DTDs, no entities, nothing fetched (REQ-001-PRS-NF001)."""
+    """Parse XML from outside: no DTDs, no entities, nothing fetched (REQ-001-PRS-NF001). An
+    encoding expat doesn't know by its name is read from the decoded text (REQ-003-PRS-F006)."""
     _check_byte_order_mark(data)
+    start = len(codecs.BOM_UTF8) if data.startswith(codecs.BOM_UTF8) else 0
+    declared = _DECLARED.match(data, start)
+    document = data
+    if declared and declared[1].decode("ascii").lower() not in _EXPAT_ENCODINGS:
+        document = decode(data)
     try:
-        return defusedxml.ElementTree.fromstring(data, forbid_dtd=True)
+        return defusedxml.ElementTree.fromstring(document, forbid_dtd=True)
     except DefusedXmlException:
         raise InvoiceReadError(
             "the input contains a document type declaration (DTD) or an entity declaration,"
@@ -64,6 +70,9 @@ _BOMS = (
     (codecs.BOM_UTF16_LE, "utf-16-le", {"utf-16", "utf-16-le"}),
     (codecs.BOM_UTF16_BE, "utf-16-be", {"utf-16", "utf-16-be"}),
 )
+# The encodings expat knows by their names; it reads any other through Python's codecs one byte a
+# character, which misreads UTF-8 under another name, such as `UTF8` (REQ-003-PRS-F006).
+_EXPAT_ENCODINGS = {"utf-8", "utf-16", "utf-16le", "utf-16be", "iso-8859-1", "us-ascii"}
 _DECLARED = re.compile(rb"""<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z][A-Za-z0-9._-]*)["']""")
 
 

@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.29 |
-| **Date** | 2026-11-27 |
+| **Version** | 0.30 |
+| **Date** | 2026-11-29 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -170,17 +170,19 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - is a PDF that `haflinger.pdf.extract_xml` refuses (REQ-003-PRS-F007), or a PDF while the `pdf` extra isn't installed (the reason says so);
 - is larger than `max_size` (REQ-001-PRS-NF003).
 
+The encoding an XML declaration names SHALL be read as Python's codecs read the name, as validation reads it ([REQ-002-PRS-F011](req-002-conformance.md#req-002-prs-f011-xml-schema-first)), so that `encoding="UTF8"` is UTF-8, as for KoSIT's validator; an invoice declaring a name Python doesn't know is not well-formed XML. The XML parser, expat, knows UTF-8, UTF-16, ISO-8859-1 and US-ASCII by their own names and reads any other through Python's codecs one byte a character, which misreads UTF-8 under another name: Haflinger reads such an invoice from its decoded text. An invoice in UTF-16 is read by its byte order mark or first bytes; one that names its encoding otherwise than expat does, and an invoice in UTF-32, which expat doesn't read, are refused, a limit, as none has been seen.
+
 **Related URS**: REQ-003-URS-F005
 
-**Definition of Done**: one test per case.
+**Definition of Done**: one test per case; a CII invoice with a non-ASCII character declaring `UTF8` or `utf_8`, with and without a UTF-8 byte order mark, reads to the model of the same invoice declaring `UTF-8`, and validates alike (tests).
 
 #### REQ-003-PRS-F007: ZUGFeRD PDFs
 
-**Description**: With the extra `pdf` installed, `read_invoice` SHALL read a PDF through its embedded invoice, and `haflinger.pdf.extract_xml(data: bytes, *, max_size: int = …) -> bytes` SHALL return the embedded invoice byte for byte, without parsing it. The embedded invoice is the embedded file named `factur-x.xml`, `zugferd-invoice.xml`, `xrechnung.xml` or, for ZUGFeRD 1.0, `ZUGFeRD-invoice.xml`; it is read whatever its syntax. A value on the way to it, in the tree of embedded files, the file specification or the stream, SHALL be read whether it is given directly or as a reference to an object, as the PDF format allows. `extract_xml` SHALL raise `InvoiceReadError` when the input isn't a readable PDF, holds none of these files, holds more than one of them (two files of the same name included), or the file exceeds `max_size`. It SHALL also raise it when looking for the invoice would take more than these limits allow, which no ZUGFeRD PDF seen comes near: a tree of embedded files of more than 100 entries; a stream on the way to the invoice (an object or cross-reference stream) that decodes to more than 2 MB; more than 3 s spent looking for the invoice. A ZUGFeRD PDF takes milliseconds; no limit on sizes or counts bounds the time every malformed PDF keeps the parser busy. `extract_xml` SHALL also raise it for an embedded invoice stored with another filter than FlateDecode, or with decode parameters other than none or a `/Predictor` of 1, which changes nothing, as Haflinger inflates the invoice itself so that inflating stops at `max_size`, and for a tree of embedded files nested deeper than 32 levels. Importing `haflinger.pdf` without the extra SHALL raise `ImportError` naming the extra.
+**Description**: With the extra `pdf` installed, `read_invoice` SHALL read a PDF through its embedded invoice, and `haflinger.pdf.extract_xml(data: bytes, *, max_size: int = …) -> bytes` SHALL return the embedded invoice byte for byte, without parsing it. The embedded invoice is the embedded file named `factur-x.xml`, `zugferd-invoice.xml`, `xrechnung.xml` or, for ZUGFeRD 1.0, `ZUGFeRD-invoice.xml`; it is read whatever its syntax. A value on the way to it, in the tree of embedded files, the file specification or the stream, SHALL be read whether it is given directly or as a reference to an object, as the PDF format allows. `extract_xml` SHALL raise `InvoiceReadError` when the input isn't a readable PDF, holds none of these files, holds more than one of them (two files of the same name included), or the file exceeds `max_size`. It SHALL also raise it when looking for the invoice would take more than these limits allow, which no ZUGFeRD PDF seen comes near: a tree of embedded files of more than 100 entries; a stream on the way to the invoice (an object or cross-reference stream) that decodes to more than 2 MB; more than 3 s spent looking for the invoice, except while the calling thread has a profiler set (`sys.setprofile`, or a C profiler such as pyinstrument's), which `extract_xml` leaves as it is, with no time limit then. A ZUGFeRD PDF takes milliseconds; no limit on sizes or counts bounds the time every malformed PDF keeps the parser busy. `extract_xml` SHALL also raise it for an embedded invoice stored with another filter than FlateDecode, or with decode parameters other than none or a `/Predictor` of 1, which changes nothing, as Haflinger inflates the invoice itself so that inflating stops at `max_size`, and for a tree of embedded files nested deeper than 32 levels. Importing `haflinger.pdf` without the extra SHALL raise `ImportError` naming the extra.
 
 **Related URS**: REQ-003-URS-F002
 
-**Definition of Done**: for the vendored ZUGFeRD PDFs (EN 16931, EXTENDED) and, where the maintainer's copy of FeRD's package is present, its PDFs of every profile, the model equals that of the embedded XML read on its own, and the extracted bytes equal the embedded file; a PDF with UBL embedded as `xrechnung.xml` reads; a PDF giving each of these values as a reference reads; one test per refusal (tests).
+**Definition of Done**: for the vendored ZUGFeRD PDFs (EN 16931, EXTENDED) and, where the maintainer's copy of FeRD's package is present, its PDFs of every profile, the model equals that of the embedded XML read on its own, and the extracted bytes equal the embedded file; a PDF with UBL embedded as `xrechnung.xml` reads; a PDF giving each of these values as a reference reads; one test per refusal; a PDF reads while a C profiler is set, which stays set (tests).
 
 #### REQ-003-PRS-F008: Findings on incoming invoices
 
@@ -237,7 +239,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 
 - A selection of the ZUGFeRD corpus (Apache-2.0) is vendored with the tests ([ADR-008](../arc42/adr/ADR-008-vendoring-official-files.md)): the Mustang project's PDFs, valid and broken, and broken invoices of other producers, FeRD's and FNFE-MPE's among them, which the corpus passes on under its licence; the samples of FeRD's own package aren't, as its rights of use don't name them ([ITEM-002](../backlog/item-002-official-test-material.md)).
 - The official test files include a UBL credit note (Peppol BIS or CEN examples).
-- The library bounds the time of looking for the invoice in a PDF, not the time of reading the XML, which grows with its size (REQ-003-PRS-NF002). The bound on PDFs works within the thread: pypdf is pure Python, and a profile function that Python calls on every function call raises once the time is up. A caller that reads outside input still runs it where a time limit applies, such as a background job with a timeout; validation has its own time limit ([REQ-002-PRS-NF004](req-002-conformance.md#req-002-prs-nf004-time-limit)).
+- The library bounds the time of looking for the invoice in a PDF, not the time of reading the XML, which grows with its size (REQ-003-PRS-NF002). The bound on PDFs works within the thread: pypdf is pure Python, and a profile function that Python calls on every function call raises once the time is up. Python has one profile function a thread, which a profiler holds; a profiler runs where performance is measured, not where outside input arrives. A caller that reads outside input still runs it where a time limit applies, such as a background job with a timeout; validation has its own time limit ([REQ-002-PRS-NF004](req-002-conformance.md#req-002-prs-nf004-time-limit)).
 
 ## Open Questions
 
