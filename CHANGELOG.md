@@ -20,6 +20,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 - `haflinger.pdf.embed` quotes BT-24 in its refusal of another profile shortened to its start and its end, as findings quote values. Before, the reason held a long BT-24 whole.
 - `read_invoice`, `validate`, `check_german_vat` and `haflinger.pdf.embed` read an invoice whose XML declaration names UTF-8 otherwise, such as `encoding="UTF8"`, as UTF-8, as validation's XML Schema check and KoSIT's validator do. Before, they refused it as not well-formed at its first character beyond ASCII, such as an umlaut.
 - `haflinger.pdf.extract_xml`, and `read_invoice` and `haflinger.pdf.embed` with a PDF, leave a profiler the calling thread has set as it is, and then apply no time limit. Before, a profiler set from C, as pyinstrument sets one, made them refuse every PDF as not readable and was unset.
+- `read_invoice` reports a value written only after an element within it, such as `<ram:Name><b/>Example GmbH</ram:Name>`, with a `HAFL-VALUE` finding and reads it as missing, as it does one written before the element. Before, it took the value's group for empty, so that a payee (BG-10), a document reference or another group was left out without a finding.
 
 ## [0.3.0] - 2026-11-26
 

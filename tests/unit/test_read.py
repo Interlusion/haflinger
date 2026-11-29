@@ -1002,6 +1002,28 @@ def test_every_value_holding_elements_is_malformed(
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", term)]
 
 
+@pytest.mark.parametrize(
+    ("syntax", "name"),
+    [("uncefact", b"ram:Name"), ("ubl", b"cbc:Name")],
+    ids=["cii", "ubl"],
+)
+def test_a_value_after_an_element_is_malformed(
+    syntax: str, name: bytes, selects: Callable[[bytes, str], Element]
+) -> None:
+    """BG-10 holding its name only after an element is a malformed value, not an empty group
+    (REQ-003-PRS-F002)."""
+    payee = b"VSB - Verlagsservice Braunschweig GmbH"
+    data = (STANDARD / f"01.02a-INVOICE_{syntax}.xml").read_bytes()
+    data = edit(
+        data, b"<%s>%s</%s>" % (name, payee, name), b"<%s><b/>%s</%s>" % (name, payee, name)
+    )
+    result = read_invoice(data)
+    assert result.invoice.payee is None
+    [finding] = result.findings
+    assert (finding.rule, finding.text.split()[0]) == ("HAFL-VALUE", "BT-59")
+    assert selects(data, finding.location).tag.endswith("}Name")
+
+
 def test_ubl_reads_the_first_tax_amount_holding_a_value() -> None:
     empty = b'<cbc:TaxAmount currencyID="EUR"/>'
     result = read_invoice(UBL.replace(UBL_TAX_AMOUNT, empty + UBL_TAX_AMOUNT, 1))

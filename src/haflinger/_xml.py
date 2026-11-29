@@ -251,10 +251,11 @@ class Node:
         return found
 
     def holds_value(self, *paths: str) -> bool:
-        """Whether the element or one below it holds text; with `paths`, one at any of them."""
+        """Whether the element holds text, also after an element within it; with `paths`, one at
+        any of them."""
         if paths:
             return any(node.holds_value() for path in paths for node in self.findall(path))
-        return any(_stripped(element.text) is not None for element in self.element.iter())
+        return any(_stripped(text) is not None for text in self.element.itertext())
 
     def group(self, path: str, group: str, *terms: str) -> Node | None:
         """The first element at `path` that holds a value, for a group the model holds once; each
