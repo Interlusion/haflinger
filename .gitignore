@@ -16,3 +16,5 @@ build/
 
 # The improvement pipeline's run records, kept on the branch pipeline-runs
 harness/runs/
+# mutmut's copy of the code with its mutants (harness/mutation.py)
+mutants/

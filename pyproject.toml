@@ -55,6 +55,11 @@ dev = [
     "types-lxml>=2026.2.16",
     "zizmor>=1.31.1",
 ]
+# The improvement pipeline's tools, on its spike branch only.
+harness = [
+    { include-group = "test" },
+    "mutmut>=3.3.0",
+]
 
 [tool.uv]
 # The one place uv's version is pinned: uv refuses another locally, and CI's setup-uv reads it.
@@ -97,3 +102,29 @@ source = ["haflinger"]
 # it from, which the test changes.
 patch = ["subprocess"]
 omit = ["*/path/haflinger/*"]
+
+# The tests lens's mutation step (harness/mutation.py), on the pipeline's spike branch only:
+# the modules it mutates and the tests that are to notice.
+[tool.mutmut]
+source_paths = ["src"]
+# Reading, the model and writing; not the rules' worker and Saxon (_saxon, _worker, _validation,
+# _kosit, _xsd), whose code runs in another process, where mutmut doesn't see a test.
+only_mutate = [
+    "src/haflinger/_[a-j]*.py",
+    "src/haflinger/_[l-r]*.py",
+    "src/haflinger/_ubl.py",
+    "src/haflinger/_write.py",
+    "src/haflinger/_xml.py",
+    "src/haflinger/pdf.py",
+]
+# The tests of the code; those of the repository's documents, scripts and vendored files aside.
+pytest_add_cli_args_test_selection = [
+    "tests/unit",
+    "--ignore=tests/unit/test_docs.py",
+    "--ignore=tests/unit/test_release.py",
+    "--ignore=tests/unit/test_scripts.py",
+    "--ignore=tests/unit/test_vendoring.py",
+]
+# test_model.py compares the model with REQ-001's table.
+also_copy = ["docs"]
+mutate_only_covered_lines = true

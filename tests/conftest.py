@@ -1,5 +1,6 @@
 """What every test shares."""
 
+import functools
 import re
 from collections.abc import Callable
 from dataclasses import replace
@@ -9,7 +10,7 @@ from xml.etree.ElementTree import Element
 import defusedxml.ElementTree
 import pytest
 
-from haflinger import Party, Totals, _cii, _saxon, _ubl, read_invoice
+from haflinger import Invoice, Party, Totals, _cii, _saxon, _ubl, read_invoice
 
 # The prefixes the tests spell locations with.
 PREFIXES = {**_cii.NAMESPACES, **_ubl.NAMESPACES, "ubl": _ubl.INVOICE, "cn": _ubl.CREDIT_NOTE}
@@ -88,89 +89,97 @@ def extended() -> Callable[..., bytes]:
     return _extended
 
 
-_MODEL = read_invoice(_CII.read_bytes()).invoice
-assert _MODEL.totals is not None
-assert _MODEL.seller is not None
-assert _MODEL.buyer is not None
-# KoSIT case 01.01a's model reduced to what MINIMUM, BASIC WL and BASIC hold, so that the invoice
-# passes their XML Schemas (REQ-002-PRS-F011); EN 16931 and EXTENDED take the whole model.
-_WITHOUT_LINES = replace(
-    _MODEL,
-    # Neither MINIMUM nor BASIC WL has a VAT point date.
-    vat_point_date=None,
-    notes=(),
-    lines=(),
-    buyer_reference=None,
-    supporting_documents=(),
-    # The parties' terms that every profile's XML Schema allows.
-    seller=Party(
-        name=_MODEL.seller.name,
-        legal_registration_id=_MODEL.seller.legal_registration_id,
-        vat_id=_MODEL.seller.vat_id,
-        country_code=_MODEL.seller.country_code,
-    ),
-    buyer=Party(name=_MODEL.buyer.name, country_code=_MODEL.buyer.country_code),
-    totals=Totals(
-        total_without_vat=_MODEL.totals.total_without_vat,
-        vat_total=_MODEL.totals.vat_total,
-        total_with_vat=_MODEL.totals.total_with_vat,
-        amount_due=_MODEL.totals.amount_due,
-    ),
-)
-_MINIMUM = replace(
-    _WITHOUT_LINES,
-    vat_point_date_code=None,
-    vat_breakdown=(),
-    buyer=Party(name=_MODEL.buyer.name),
-    payee=None,
-    tax_representative=None,
-    payment_terms=None,
-    payment_instructions=None,
-)
-# BASIC has no VAT point date, seller contact, additional legal information or supporting
-# documents, no line references, and of an item only its standard identifier and its name.
-_BASIC = replace(
-    _MODEL,
-    vat_point_date=None,
-    supporting_documents=(),
-    seller=replace(_MODEL.seller, contact=None, additional_legal_information=None),
-    lines=tuple(
-        replace(
-            line,
-            object_id=None,
-            purchase_order_line_reference=None,
-            buyer_accounting_reference=None,
-            item_description=None,
-            seller_item_id=None,
-            buyer_item_id=None,
-            item_classifications=(),
-            item_country_of_origin=None,
-            item_attributes=(),
-        )
-        for line in _MODEL.lines
-    ),
-)
-_BASIC_WL = replace(
-    _WITHOUT_LINES,
-    totals=replace(_WITHOUT_LINES.totals, line_net_total=_MODEL.totals.line_net_total),  # type: ignore[arg-type]
-)
+@functools.cache
+def _models() -> tuple[Invoice, Invoice, Invoice, Invoice, Invoice]:
+    """KoSIT case 01.01a's model, without lines, and for MINIMUM, BASIC and BASIC WL; read on
+    first use, not when pytest loads this module, so that a failing reader fails tests, not
+    the collection."""
+    whole = read_invoice(_CII.read_bytes()).invoice
+    assert whole.totals is not None
+    assert whole.seller is not None
+    assert whole.buyer is not None
+    # KoSIT case 01.01a's model reduced to what MINIMUM, BASIC WL and BASIC hold, so that the
+    # invoice passes their XML Schemas (REQ-002-PRS-F011); EN 16931 and EXTENDED take the whole
+    # model.
+    without_lines = replace(
+        whole,
+        # Neither MINIMUM nor BASIC WL has a VAT point date.
+        vat_point_date=None,
+        notes=(),
+        lines=(),
+        buyer_reference=None,
+        supporting_documents=(),
+        # The parties' terms that every profile's XML Schema allows.
+        seller=Party(
+            name=whole.seller.name,
+            legal_registration_id=whole.seller.legal_registration_id,
+            vat_id=whole.seller.vat_id,
+            country_code=whole.seller.country_code,
+        ),
+        buyer=Party(name=whole.buyer.name, country_code=whole.buyer.country_code),
+        totals=Totals(
+            total_without_vat=whole.totals.total_without_vat,
+            vat_total=whole.totals.vat_total,
+            total_with_vat=whole.totals.total_with_vat,
+            amount_due=whole.totals.amount_due,
+        ),
+    )
+    minimum = replace(
+        without_lines,
+        vat_point_date_code=None,
+        vat_breakdown=(),
+        buyer=Party(name=whole.buyer.name),
+        payee=None,
+        tax_representative=None,
+        payment_terms=None,
+        payment_instructions=None,
+    )
+    # BASIC has no VAT point date, seller contact, additional legal information or supporting
+    # documents, no line references, and of an item only its standard identifier and its name.
+    basic = replace(
+        whole,
+        vat_point_date=None,
+        supporting_documents=(),
+        seller=replace(whole.seller, contact=None, additional_legal_information=None),
+        lines=tuple(
+            replace(
+                line,
+                object_id=None,
+                purchase_order_line_reference=None,
+                buyer_accounting_reference=None,
+                item_description=None,
+                seller_item_id=None,
+                buyer_item_id=None,
+                item_classifications=(),
+                item_country_of_origin=None,
+                item_attributes=(),
+            )
+            for line in whole.lines
+        ),
+    )
+    basic_wl = replace(
+        without_lines,
+        totals=replace(without_lines.totals, line_net_total=whole.totals.line_net_total),  # type: ignore[arg-type]
+    )
+    return whole, without_lines, minimum, basic, basic_wl
 
 
 def _factur_x(specification_id: str, *edits: tuple[str, str], buyer_country: bool = False) -> bytes:
     """An invoice of the Factur-X profile `specification_id` names that passes its XML Schema;
     with `buyer_country`, its buyer has only the terms every profile's XML Schema allows, the
     buyer's country among them, which MINIMUM's own buyer lacks."""
+    whole, without_lines, minimum, basic, basic_wl = _models()
     model = (
-        _MINIMUM
+        minimum
         if "minimum" in specification_id
-        else _BASIC_WL
+        else basic_wl
         if "basicwl" in specification_id
-        else _BASIC
+        else basic
         if "basic" in specification_id
-        else _MODEL
+        else whole
     )
     if buyer_country:
-        model = replace(model, buyer=_WITHOUT_LINES.buyer)
+        model = replace(model, buyer=without_lines.buyer)
     text = _cii.write(replace(model, specification_id=specification_id)).decode()
     for old, new in edits:
         assert text.count(old) == 1, old
