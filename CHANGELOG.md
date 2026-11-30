@@ -4,6 +4,8 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-30
+
 ### Fixed
 
 - `read_invoice` leaves out a UBL seller's, buyer's or tax representative's `cac:PartyTaxScheme` whose `cac:TaxScheme` has no `cbc:ID` with a `HAFL-DROPPED` finding naming its `cbc:CompanyID`, as it does a CII tax registration without `schemeID`. Before, it dropped the VAT identifier (BT-31, BT-48, BT-63) or the seller's tax registration identifier (BT-32) without a finding; CEN's rules count such a tax scheme for neither.
@@ -75,4 +77,5 @@ The first release, an alpha; the README lists its known limits.
 [0.2.0]: https://github.com/Interlusion/haflinger/compare/v0.1.0...v0.2.0
 [0.2.1]: https://github.com/Interlusion/haflinger/compare/v0.2.0...v0.2.1
 [0.3.0]: https://github.com/Interlusion/haflinger/compare/v0.2.1...v0.3.0
-[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.3.0...HEAD
+[0.3.1]: https://github.com/Interlusion/haflinger/compare/v0.3.0...v0.3.1
+[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.3.1...HEAD
