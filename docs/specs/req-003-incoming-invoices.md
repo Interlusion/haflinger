@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.31 |
-| **Date** | 2026-12-01 |
+| **Version** | 0.32 |
+| **Date** | 2026-12-02 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
