@@ -316,6 +316,17 @@ def test_a_refusal_within_a_line_names_the_line(line_id: str | None, named: str)
 # REQ-004-PRS-F002
 
 
+def test_a_no_break_space_around_a_text_is_written() -> None:
+    """Whitespace around a text is XML whitespace, which reading removes; a no-break space is
+    kept, as reading keeps it."""
+    invoice = replace(
+        INVOICE,
+        number="\N{NO-BREAK SPACE}123456XX",
+        seller=replace(SELLER, name="Example GmbH\N{NO-BREAK SPACE}"),
+    )
+    assert read_invoice(write_cii(invoice)).invoice == invoice
+
+
 def test_target_profiles_are_those_written() -> None:
     assert TARGET_PROFILES == (EN16931, XRECHNUNG)
     for profile in TARGET_PROFILES:
@@ -478,6 +489,7 @@ def test_a_document_validation_refuses_is_refused_after_writing(
     with pytest.raises(InvoiceWriteError, match="larger than max_size") as refusal:
         write_cii(INVOICE)
     assert refusal.value.document is not None
+    assert refusal.value.findings == ()
 
 
 def test_bt_111_in_the_invoice_currency_reads_back() -> None:
@@ -952,11 +964,15 @@ def test_writes_payment_terms_and_instructions_and_reads_them_back() -> None:
 
 
 def test_xrechnungs_discount_terms_end_with_a_line_feed() -> None:
-    """KoSIT case 01.10a's discount terms, whose line feed at the end reading removes."""
+    """KoSIT case 01.10a's discount terms, whose line feed at the end reading removes; a line
+    starting with `#`, after spaces too, ends them, and a `#…#` run alone doesn't."""
     for terms, line_feed in (
         ("#SKONTO#TAGE=7#PROZENT=2.00#\n#SKONTO#TAGE=14#PROZENT=1.00#", "\n"),
         ("#SKONTO#TAGE=7#PROZENT=2.00#\nZahlbar netto gemaess #AGB#", "\n"),
         ("#SKONTO#TAGE=7#PROZENT=2.00#\nZahlbar netto", ""),
+        ("Zahlbar sofort\n#SKONTO#TAGE=14#PROZENT=2.00#", "\n"),
+        ("Zahlbar sofort\n  #SKONTO#TAGE=14#PROZENT=2.00#", "\n"),
+        ("Zahlbar netto gemaess #AGB#", ""),
     ):
         invoice = replace(INVOICE, specification_id=XRECHNUNG, payment_terms=terms)
         document = write_cii(invoice)

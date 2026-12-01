@@ -485,6 +485,11 @@ LOCATED = {
         "HAFL-XSD",
         "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:Unknown",
     ),
+    "cii-schema-no-namespace": (
+        edited(CII, ("<ram:IssueDateTime>", '<Unknown xmlns=""/><ram:IssueDateTime>')),
+        "HAFL-XSD",
+        "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/Q{}Unknown[1]",
+    ),
     "ubl-schema": (
         edited(UBL, ("<cbc:IssueDate>", "<cbc:Unknown/><cbc:IssueDate>")),
         "HAFL-XSD",
