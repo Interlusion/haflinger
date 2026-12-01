@@ -257,7 +257,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Related URS**: REQ-001-URS-F001
 
-**Definition of Done**: a test compares the CII and UBL models of one invoice as equal while their `syntax` differs; a model built in code has `syntax` `None`; two models that differ only in `10.50` and `10.5` compare equal; two attachments compare by their bytes, and an attachment's `repr` holds its size, media type and file name but not its content (tests).
+**Definition of Done**: a test compares the CII and UBL models of one invoice as equal while their `syntax` differs; a model built in code has `syntax` `None`; two models that differ only in `10.50` and `10.5` compare equal; two attachments compare by their bytes, and an attachment's `repr` holds its size, media type and file name but not its content, and of content other than bytes its type (tests).
 
 #### REQ-001-PRS-F003: Edition
 
