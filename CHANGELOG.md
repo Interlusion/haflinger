@@ -4,6 +4,10 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Fixed
+
+- `haflinger.pdf.embed`'s refusal of a CII invoice without BT-24 says "this is cii without BT-24". Before, it read "this is cii with BT-24 None".
+
 ## [0.3.1] - 2026-11-30
 
 ### Fixed
