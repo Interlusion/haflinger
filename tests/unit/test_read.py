@@ -727,12 +727,17 @@ def test_ubl_vat_totals_without_document_totals() -> None:
 
 
 def test_ubl_vat_totals_in_two_currencies_without_document_totals() -> None:
-    result = read_invoice(without_document_totals(UBL_02))
+    data = edit(
+        UBL_02,
+        b'<cbc:TaxAmount currencyID="GBP">2048.44<',
+        b'<cbc:TaxAmount currencyID="GBP">1750.00<',
+    )
+    result = read_invoice(without_document_totals(data))
     assert result.invoice.totals is not None
     totals = result.invoice.totals
     assert (totals.vat_total, totals.vat_total_in_tax_currency) == (
         Decimal("2048.44"),
-        Decimal("2048.44"),
+        Decimal("1750.00"),
     )
     assert result.findings == ()
 
@@ -748,11 +753,12 @@ def test_ubl_breakdown_without_a_vat_total_after_the_tax_currencys() -> None:
     assert found is not None
     data = UBL_02[: found.start()] + UBL_02[found.end() :]
     data = edit(data, UBL_TAX_TOTAL_START, found.group().strip() + UBL_TAX_TOTAL_START)
-    data = data.replace(
-        b'<cbc:TaxAmount currencyID="EUR">2048.44</cbc:TaxAmount>',
-        b'<cbc:TaxAmount currencyID="EUR"> </cbc:TaxAmount>',
-        1,
+    data, count = re.subn(
+        rb'<cbc:TaxAmount currencyID="EUR">2048.44</cbc:TaxAmount>(\s*<cac:TaxSubtotal>)',
+        rb'<cbc:TaxAmount currencyID="EUR"> </cbc:TaxAmount>\1',
+        data,
     )
+    assert count == 1
     result = read_invoice(without_document_totals(data))
     assert result.invoice.totals is not None
     totals = result.invoice.totals
@@ -2501,16 +2507,16 @@ def test_allowances_and_charges() -> None:
 
 def test_the_charge_indicator_takes_the_values_of_xs_boolean() -> None:
     """`1` is a charge, `0` an allowance; any other value makes neither, which is left out, and
-    the ones after it are read."""
+    the ones before and after it are read."""
     cii, ubl = with_allowances_and_charges(
         [
-            cii_allowance_charge(b"yes", b"2.00"),
             cii_allowance_charge(b"1", b"4.50"),
+            cii_allowance_charge(b"yes", b"2.00"),
             cii_allowance_charge(b" 0 ", b"1.00"),
         ],
         [
-            ubl_allowance_charge(b"yes", b"2.00"),
             ubl_allowance_charge(b"1", b"4.50"),
+            ubl_allowance_charge(b"yes", b"2.00"),
             ubl_allowance_charge(b" 0 ", b"1.00"),
         ],
     )

@@ -313,9 +313,6 @@ def test_a_refusal_within_a_line_names_the_line(line_id: str | None, named: str)
     assert refusal.value.document is None
 
 
-# REQ-004-PRS-F002
-
-
 def test_a_no_break_space_around_a_text_is_written() -> None:
     """Whitespace around a text is XML whitespace, which reading removes; a no-break space is
     kept, as reading keeps it."""
@@ -325,6 +322,9 @@ def test_a_no_break_space_around_a_text_is_written() -> None:
         seller=replace(SELLER, name="Example GmbH\N{NO-BREAK SPACE}"),
     )
     assert read_invoice(write_cii(invoice)).invoice == invoice
+
+
+# REQ-004-PRS-F002
 
 
 def test_target_profiles_are_those_written() -> None:
