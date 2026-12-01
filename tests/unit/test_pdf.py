@@ -478,7 +478,7 @@ def test_verapdf_finds_the_pdfa_2_input_not_pdfa_3() -> None:
                 b"</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter>",
                 b"",
             ),
-            "BT-24 is missing",
+            "this is cii without BT-24: BT-24 is missing",
         ),
     ],
     ids=["unreadable-pdf", "not-pdfa", "xrechnung", "ubl", "not-xml", "no-bt-24"],
