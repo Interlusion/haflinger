@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.29 |
-| **Date** | 2026-11-30 |
+| **Version** | 0.30 |
+| **Date** | 2026-12-01 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -281,7 +281,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Related URS**: REQ-001-URS-NF002
 
-**Definition of Done**: a test reads an invoice with a malformed BT-9 and finds `BT-9` in the finding's text (REQ-003); a test writes a model with a float in BT-112 and finds `BT-112` in the refusal's reason, and one whose second line has BT-130 without BT-129 finds `BT-130`, the line's position and its BT-126 there, or the position alone for a line without BT-126 (REQ-004); for every file of the KoSIT suite's standard cases, every value that is read, as other text in its element reads otherwise, gets a `HAFL-VALUE` finding once it holds an element after its text, naming a term REQ-001-PRS-F001's table gives the fields its text gives or that the findings on the other text name, the codes that select VAT and give no term aside; and every field and every entry of a tuple of the model read from it, given a value of no type the model takes, gets a refusal naming its term, or the term holding it for an identifier's value or scheme, and for a line's term starting with the line (tests); the findings tests of REQ-002 check the rule IDs.
+**Definition of Done**: a test reads an invoice with a malformed BT-9 and finds `BT-9` in the finding's text (REQ-003); a test writes a model with a float in BT-112 and finds `BT-112` in the refusal's reason, and one whose second line has BT-130 without BT-129 finds `BT-130`, the line's position and its BT-126 there, or the position alone for a line without BT-126 (REQ-004); for every file of the KoSIT suite's standard cases, every value that is read, as other text in its element reads otherwise, gets a `HAFL-VALUE` finding once it holds an element after its text, naming a term REQ-001-PRS-F001's table gives the fields its text gives or that the findings on the other text name, the codes that select VAT and give no term aside, and the `HAFL-VALUE` finding it gets written as `x`, which is no number or date, names such a term too; every element that gives a value, in the first file holding one at its path, followed by a copy of it whose values other than codes read otherwise, changes the model or gets a `HAFL-DROPPED` finding naming a term of the fields it gives, a group holding them, or a group the model holds as another's fields, as the seller's postal address (BG-5); and every field and every entry of a tuple of the model read from it, given a value of no type the model takes, gets a refusal naming its term, or the term holding it for an identifier's value or scheme, and for a line's term starting with the line (tests); the findings tests of REQ-002 check the rule IDs.
 
 #### REQ-001-PRS-F006: The public interface
 

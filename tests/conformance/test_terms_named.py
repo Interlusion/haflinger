@@ -2,16 +2,26 @@
 (REQ-001-PRS-F005): the terms are those REQ-001-PRS-F001's table gives the model's fields."""
 
 import dataclasses
+import functools
 import re
 import typing
 from collections.abc import Iterator
+from copy import deepcopy
 from pathlib import Path
 from typing import cast
 
 import pytest
 from lxml import etree
 
-from haflinger import TARGET_PROFILES, Invoice, InvoiceWriteError, _model, read_invoice, write_cii
+from haflinger import (
+    TARGET_PROFILES,
+    Invoice,
+    InvoiceReadError,
+    InvoiceWriteError,
+    _model,
+    read_invoice,
+    write_cii,
+)
 from haflinger._xml import XML_WHITESPACE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -148,51 +158,183 @@ def _named(text: str) -> set[str]:
 
 
 def _read(tree: etree._Element) -> tuple[Invoice, set[str], set[str]]:  # pyright: ignore[reportPrivateUsage]
-    """The model read from the tree, the terms its `HAFL-VALUE` findings name, and every term
-    any of its findings names."""
+    """The model read from the tree, the texts of its `HAFL-VALUE` findings, and every term any
+    of its findings names."""
     result = read_invoice(etree.tostring(tree, xml_declaration=True, encoding="UTF-8"))
-    named = {
-        term
-        for finding in result.findings
-        if finding.rule == "HAFL-VALUE"
-        for term in _named(finding.text)
-    }
-    return result.invoice, named, {term for f in result.findings for term in TERM.findall(f.text)}
+    values = {finding.text for finding in result.findings if finding.rule == "HAFL-VALUE"}
+    return result.invoice, values, {term for f in result.findings for term in TERM.findall(f.text)}
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
-def test_a_value_holding_an_element_names_its_term(path: Path) -> None:
-    """Each value that is read, as other text in its element reads otherwise, gets a
-    `HAFL-VALUE` finding naming a term of the fields its text gives, once it holds an element
-    after its text (REQ-003-PRS-F002); the same value may still come from another element."""
+def _selecting(element: etree._Element) -> bool:  # pyright: ignore[reportPrivateUsage]
+    parent = element.getparent()
+    return (
+        parent is not None
+        and (etree.QName(parent).localname, etree.QName(element).localname) in SELECTING
+    )
+
+
+@functools.cache
+def _given(path: Path) -> tuple[tuple[int, frozenset[Chain], frozenset[str]], ...]:
+    """Each element of the file holding a value that is read, as other text in it reads
+    otherwise, by its position in the tree's order, with the fields the text gives and the terms
+    the findings on the other text name, as for a second payment means, whose code (BT-81)
+    decides where its account goes."""
     tree = etree.fromstring(path.read_bytes())
-    before, named_before, mentioned_before = _read(tree)
-    checked = 0
-    unnamed: list[str] = []
-    for element in tree.iter():
+    before, _, mentioned_before = _read(tree)
+    found: list[tuple[int, frozenset[Chain], frozenset[str]]] = []
+    for position, element in enumerate(tree.iter()):
         text = element.text or ""
         if not isinstance(element.tag, str) or len(element) or not text.strip(XML_WHITESPACE):
             continue
-        parent = element.getparent()
-        assert parent is not None
-        if (etree.QName(parent).localname, etree.QName(element).localname) in SELECTING:
+        if _selecting(element):
             continue
         element.text = f"{text}1"
         other, _, mentioned = _read(tree)
         element.text = text
-        gives = _changed(before, other)
-        if not gives:
-            continue
+        if gives := _changed(before, other):
+            found.append((position, frozenset(gives), frozenset(mentioned - mentioned_before)))
+    return tuple(found)
+
+
+def _values(
+    path: Path,
+    tree: etree._Element,  # pyright: ignore[reportPrivateUsage]
+) -> Iterator[tuple[etree._Element, str, frozenset[Chain], frozenset[str]]]:  # pyright: ignore[reportPrivateUsage]
+    """The elements of `_given` in the tree read from the file, each with its text."""
+    elements = list(tree.iter())
+    for position, gives, mentioned in _given(path):
+        yield elements[position], elements[position].text or "", gives, mentioned
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
+def test_a_value_holding_an_element_names_its_term(path: Path) -> None:
+    """Each value that is read gets a `HAFL-VALUE` finding naming a term of the fields its text
+    gives, once it holds an element after its text (REQ-003-PRS-F002); the same value may still
+    come from another element."""
+    tree = etree.fromstring(path.read_bytes())
+    before, values_before, _ = _read(tree)
+    checked = 0
+    unnamed: list[str] = []
+    for element, _, gives, mentioned in _values(path, tree):
         checked += 1
         element.append(etree.Element("b"))
-        after, named, _ = _read(tree)
+        after, values, _ = _read(tree)
         element.remove(element[-1])
-        # The terms of the fields the text gives, and those the findings on the other text
-        # name, as for a second payment means, whose code (BT-81) decides where its account goes.
+        named = {term for found in values - values_before for term in _named(found)}
         expected = {term for chain in gives | _changed(before, after) for term in _terms(chain)}
-        expected |= mentioned - mentioned_before
-        if not (named - named_before) & expected:
-            unnamed.append(f"{tree.getroottree().getpath(element)}: {sorted(named)}")
+        if not named & (expected | mentioned):
+            unnamed.append(f"{tree.getroottree().getpath(element)}: {sorted(values)}")
+    assert checked > 0
+    assert unnamed == []
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
+def test_a_value_not_of_its_type_names_its_term(path: Path) -> None:
+    """Each value that is read, written as `x`, which is no number or date, and getting a
+    `HAFL-VALUE` finding for it, gets one naming a term of the fields its text gives
+    (REQ-003-PRS-F002)."""
+    tree = etree.fromstring(path.read_bytes())
+    before, values_before, _ = _read(tree)
+    checked = 0
+    unnamed: list[str] = []
+    for element, text, gives, mentioned in _values(path, tree):
+        element.text = "x"
+        after, values, _ = _read(tree)
+        element.text = text
+        if not values - values_before:
+            continue
+        checked += 1
+        named = {term for found in values - values_before for term in _named(found)}
+        expected = {term for chain in gives | _changed(before, after) for term in _terms(chain)}
+        if not named & (expected | mentioned):
+            unnamed.append(f"{tree.getroottree().getpath(element)}: {sorted(values)}")
+    assert checked > 0
+    assert unnamed == []
+
+
+# The terms the table gives fields; a group it gives none the model holds as fields of
+# another, as the seller's postal address (BG-5) the seller's.
+GIVEN = {term for terms in (*ROWS.values(), *INLINE.values()) for term in terms}
+
+
+def _groups(chain: Chain) -> set[str]:
+    """The groups the rows of the fields from the invoice down to one name, as BG-12 the
+    tax representative's postal address."""
+    return {term for field in chain for term in ROWS.get(field, ()) if term.startswith("BG-")}
+
+
+def _left_out(tree: etree._Element) -> tuple[Invoice, set[str]]:  # pyright: ignore[reportPrivateUsage]
+    """The model read from the tree, and the texts of its `HAFL-DROPPED` findings."""
+    result = read_invoice(etree.tostring(tree))
+    return result.invoice, {f.text for f in result.findings if f.rule == "HAFL-DROPPED"}
+
+
+def _first_elements() -> dict[Path, set[int]]:
+    """By file, the positions of the elements whose path, without the positions in it, no
+    earlier file holds: the same element in another file gives the same terms."""
+    seen: set[str] = set()
+    first: dict[Path, set[int]] = {}
+    for path in FILES:
+        tree = etree.fromstring(path.read_bytes()).getroottree()
+        for position, element in enumerate(tree.iter()):
+            where = re.sub(r"\[\d+\]", "", tree.getpath(element))
+            if isinstance(element.tag, str) and where not in seen:
+                seen.add(where)
+                first.setdefault(path, set()).add(position)
+    return first
+
+
+FIRST_ELEMENTS = _first_elements()
+
+
+@pytest.mark.parametrize("path", sorted(FIRST_ELEMENTS), ids=lambda path: path.name)
+def test_a_further_value_left_out_names_its_term(path: Path) -> None:
+    """Each element that gives a value, followed by a copy of it whose texts read otherwise,
+    leaves the model as it was where the model holds the value once, with a `HAFL-DROPPED`
+    finding naming a term of the fields the element gives, or the group the model holds as
+    another's fields (REQ-003-PRS-F002). The codes within the copy stay, as they select what
+    it is; each element is taken in the first file holding one at its path."""
+    tree = etree.fromstring(path.read_bytes())
+    before, dropped_before = _left_out(tree)
+    checked = 0
+    unnamed: list[str] = []
+    for position, element in enumerate(list(tree.iter())):
+        parent = element.getparent()
+        if position not in FIRST_ELEMENTS[path] or parent is None or _selecting(element):
+            continue
+        index = parent.index(element)
+        parent.remove(element)
+        try:
+            gives = _changed(before, read_invoice(etree.tostring(tree)).invoice)
+        except InvoiceReadError:
+            gives = set[Chain]()
+        parent.insert(index, element)
+        if not gives:
+            continue
+        copy = deepcopy(element)
+        values = [
+            node
+            for node in copy.iter()
+            if isinstance(node.tag, str)
+            and (node.text or "").strip(XML_WHITESPACE)
+            and (node is copy or not etree.QName(node).localname.endswith("Code"))
+            and not _selecting(node)
+        ]
+        if not values:
+            continue
+        for node in values:
+            node.text = f"{node.text}1"
+        parent.insert(index + 1, copy)
+        after, dropped = _left_out(tree)
+        parent.remove(copy)
+        if after != before:
+            continue
+        checked += 1
+        named = {term for found in dropped - dropped_before for term in _named(found)}
+        expected = {term for chain in gives for term in _terms(chain) | _groups(chain)}
+        expected |= {term for term in named - GIVEN if term.startswith("BG-")}
+        if not named & expected:
+            unnamed.append(f"{tree.getroottree().getpath(element)}: {sorted(dropped)}")
     assert checked > 0
     assert unnamed == []
 
