@@ -330,7 +330,7 @@ class Node:
                 return date(*(int(group) for group in match.groups()))
             except ValueError:
                 pass
-        self.malformed(term, f"a date as {form}", value)
+        self.malformed(term, f"a date in the form {form}", value)
         return None
 
     def malformed(self, term: str, kind: str, value: str) -> None:
