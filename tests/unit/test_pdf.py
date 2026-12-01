@@ -12,6 +12,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import tracemalloc
 import zlib
@@ -1233,10 +1234,10 @@ def tree_of_leaves(leaves: int, invoice: int) -> bytes:
     )
 
 
-@pytest.mark.parametrize("invoice", [0, 97], ids=["file-last", "node-last"])
+@pytest.mark.parametrize("invoice", [0, 97], ids=["invoice-in-first-leaf", "invoice-in-last-leaf"])
 def test_a_tree_of_100_entries_is_read_and_101_refused(invoice: int) -> None:
-    """REQ-003-PRS-F007: nodes count as entries, and the 100th is read, whether a node or the
-    invoice."""
+    """REQ-003-PRS-F007: nodes count as entries; the invoice in the first leaf and in the last
+    makes the 100th entry read the invoice in one case and a node in the other."""
     assert extract_xml(tree_of_leaves(98, invoice)) == XML
     with pytest.raises(InvoiceReadError, match="more than 100 entries"):
         extract_xml(tree_of_leaves(99, invoice))
@@ -1244,15 +1245,22 @@ def test_a_tree_of_100_entries_is_read_and_101_refused(invoice: int) -> None:
 
 @pytest.mark.parametrize("part", [b"1", b"2", b"3"])
 def test_embed_takes_each_pdfa_part(part: bytes) -> None:
+    assert PDFA.count(b'pdfaid:part="2"') == 1
     pdf = PDFA.replace(b'pdfaid:part="2"', b'pdfaid:part="%s"' % part)
     assert extract_xml(embed(pdf, XML)) == XML
 
 
 def test_embed_leaves_no_file_behind(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """REQ-001-PRS-NF001: factur-x works in a private temporary directory, not the working one."""
-    monkeypatch.chdir(tmp_path)
+    """REQ-001-PRS-NF001: factur-x works in a private temporary directory, not the working one,
+    which is removed afterwards."""
+    work, temporary = tmp_path / "work", tmp_path / "temporary"
+    work.mkdir()
+    temporary.mkdir()
+    monkeypatch.chdir(work)
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
     embed(PDFA, XML)
-    assert list(tmp_path.iterdir()) == []
+    assert list(work.iterdir()) == []
+    assert list(temporary.iterdir()) == []
 
 
 def test_embed_opens_no_network_connection(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1266,7 +1274,13 @@ def test_embed_opens_no_network_connection(monkeypatch: pytest.MonkeyPatch) -> N
         addresses.append(address)
         raise ConnectionRefusedError(address)
 
+    def unresolved(host: Any, *args: Any, **kwargs: Any) -> list[Any]:
+        addresses.append(host)
+        raise socket.gaierror(host)
+
     monkeypatch.setattr(socket.socket, "connect", refused)
+    monkeypatch.setattr(socket.socket, "connect_ex", refused)
+    monkeypatch.setattr(socket, "getaddrinfo", unresolved)
     assert extract_xml(embed(PDFA, XML)) == XML
     assert addresses == []
 
