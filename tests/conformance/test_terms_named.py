@@ -255,14 +255,6 @@ def test_a_value_not_of_its_type_names_its_term(path: Path) -> None:
 # The terms the table gives fields; a group it gives none the model holds as fields of
 # another, as the seller's postal address (BG-5) the seller's.
 GIVEN = {term for terms in (*ROWS.values(), *INLINE.values()) for term in terms}
-# The terms of elements that give nothing of their own, as their value is another's, by the
-# file and the element's path.
-OWN_TERMS = {
-    ("03.07a-INVOICE_ubl.xml", "/*/cac:PaymentMeans[1]/cbc:PaymentMeansCode"): {
-        # The second payment means, for a second account, repeats the code, which gives it.
-        "BT-81"
-    },
-}
 
 
 def _groups(chain: Chain) -> set[str]:
@@ -277,20 +269,38 @@ def _left_out(tree: etree._Element) -> tuple[Invoice, set[str]]:  # pyright: ign
     return result.invoice, {f.text for f in result.findings if f.rule == "HAFL-DROPPED"}
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
+def _first_elements() -> dict[Path, set[int]]:
+    """By file, the positions of the elements whose path, without the positions in it, no
+    earlier file holds: the same element in another file gives the same terms."""
+    seen: set[str] = set()
+    first: dict[Path, set[int]] = {}
+    for path in FILES:
+        tree = etree.fromstring(path.read_bytes()).getroottree()
+        for position, element in enumerate(tree.iter()):
+            where = re.sub(r"\[\d+\]", "", tree.getpath(element))
+            if isinstance(element.tag, str) and where not in seen:
+                seen.add(where)
+                first.setdefault(path, set()).add(position)
+    return first
+
+
+FIRST_ELEMENTS = _first_elements()
+
+
+@pytest.mark.parametrize("path", sorted(FIRST_ELEMENTS), ids=lambda path: path.name)
 def test_a_further_value_left_out_names_its_term(path: Path) -> None:
     """Each element that gives a value, followed by a copy of it whose texts read otherwise,
     leaves the model as it was where the model holds the value once, with a `HAFL-DROPPED`
     finding naming a term of the fields the element gives, or the group the model holds as
     another's fields (REQ-003-PRS-F002). The codes within the copy stay, as they select what
-    it is."""
+    it is; each element is taken in the first file holding one at its path."""
     tree = etree.fromstring(path.read_bytes())
     before, dropped_before = _left_out(tree)
     checked = 0
     unnamed: list[str] = []
-    for element in list(tree.iter()):
+    for position, element in enumerate(list(tree.iter())):
         parent = element.getparent()
-        if not isinstance(element.tag, str) or parent is None or _selecting(element):
+        if position not in FIRST_ELEMENTS[path] or parent is None or _selecting(element):
             continue
         index = parent.index(element)
         parent.remove(element)
@@ -323,9 +333,8 @@ def test_a_further_value_left_out_names_its_term(path: Path) -> None:
         named = {term for found in dropped - dropped_before for term in _named(found)}
         expected = {term for chain in gives for term in _terms(chain) | _groups(chain)}
         expected |= {term for term in named - GIVEN if term.startswith("BG-")}
-        where = tree.getroottree().getpath(element)
-        if not named & (expected | OWN_TERMS.get((path.name, where), set())):
-            unnamed.append(f"{where}: {sorted(dropped)}")
+        if not named & expected:
+            unnamed.append(f"{tree.getroottree().getpath(element)}: {sorted(dropped)}")
     assert checked > 0
     assert unnamed == []
 
