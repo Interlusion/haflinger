@@ -304,7 +304,7 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 
 **Related URS**: REQ-001-URS-NF003
 
-**Definition of Done**: tests with an internal DTD, an entity expansion and an external entity each get a refusal, from reading and from validation; a PDF whose embedded XML declares an external entity gets a refusal from reading; a PDF whose file specification points to a file outside it reads without that file being opened (tests); Saxon opens only local files, so that a stylesheet can't fetch a URL (test); `haflinger.pdf.embed` leaves no file in the working directory and opens no network connection (tests); no reference in an input is fetched, reading and validation create no file and write nothing from an input, and no input value reaches a path, URL or command, and no attached document is opened (inspection).
+**Definition of Done**: tests with an internal DTD, an entity expansion and an external entity each get a refusal, from reading and from validation; a PDF whose embedded XML declares an external entity gets a refusal from reading; a PDF whose file specification points to a file outside it reads without that file being opened (tests); Saxon opens only local files, so that a stylesheet can't fetch a URL (test); `haflinger.pdf.embed` leaves no file in the working directory or the temporary one and opens no network connection (tests); no reference in an input is fetched, reading and validation create no file and write nothing from an input, and no input value reaches a path, URL or command, and no attached document is opened (inspection).
 
 #### REQ-001-PRS-NF002: No Frappe
 
