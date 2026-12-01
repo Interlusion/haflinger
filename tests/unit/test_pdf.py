@@ -8,9 +8,11 @@ import os
 import random
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import tracemalloc
 import zlib
@@ -470,8 +472,17 @@ def test_verapdf_finds_the_pdfa_2_input_not_pdfa_3() -> None:
         (PDFA, CII, "embed writes only CII invoices with BT-24 urn:cen.eu:en16931:2017"),
         (PDFA, UBL, "this is ubl-invoice"),
         (PDFA, b"<Invoice", "the XML can't be read"),
+        (
+            PDFA,
+            XML.replace(
+                b"<ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017"
+                b"</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter>",
+                b"",
+            ),
+            "this is cii without BT-24: BT-24 is missing",
+        ),
     ],
-    ids=["unreadable-pdf", "not-pdfa", "xrechnung", "ubl", "not-xml"],
+    ids=["unreadable-pdf", "not-pdfa", "xrechnung", "ubl", "not-xml", "no-bt-24"],
 )
 def test_embed_refusals(pdf: bytes, xml: bytes, reason: str) -> None:
     with pytest.raises(InvoiceWriteError, match=re.escape(reason)):
@@ -534,7 +545,7 @@ def incrementally_updated(base: bytes) -> bytes:
 
 def test_embed_replaces_the_document_information() -> None:
     """REQ-004-PRS-F007: none of the input's document information is left, neither its producer
-    nor a key of its own; the title, subject and author are the invoice's."""
+    nor a key of its own; the title, subject, keywords and author are the invoice's."""
     writer = PdfWriter(io.BytesIO(PDFA), incremental=True)
     writer.add_metadata({"/Producer": "Example ERP", "/ExampleKey": "internal"})
     pdf = io.BytesIO()
@@ -545,6 +556,7 @@ def test_embed_replaces_the_document_information() -> None:
     assert info.get("/Producer") != "Example ERP"
     assert info["/Title"] == "[Seller name]: Invoice 123456XX"
     assert info["/Subject"] == "Invoice 123456XX dated 2016-04-04 issued by [Seller name]"
+    assert info["/Keywords"] == "Invoice, Factur-X"
     assert info["/Author"] == "[Seller name]"
 
 
@@ -667,7 +679,9 @@ def test_read_invoice_hands_max_size_to_the_pdf() -> None:
     bomb = zlib.compressobj(9)
     stream = b"".join(bomb.compress(bytes(1024 * 1024)) for _ in range(8)) + bomb.flush()
     data = with_embedded_stream(b"factur-x.xml", stream, b"/Filter /FlateDecode ")
-    with pytest.raises(InvoiceReadError, match="larger than max_size"):
+    with pytest.raises(
+        InvoiceReadError, match=re.escape("the PDF's factur-x.xml is larger than max_size")
+    ):
         read_invoice(data, max_size=1024 * 1024)
 
 
@@ -1153,3 +1167,174 @@ def test_extract_reads_input_as_large_as_max_size() -> None:
     pdf = with_embedded_stream(b"factur-x.xml", zlib.compress(XML), b"/Filter /FlateDecode ")
     assert extract_xml(pdf, max_size=len(XML)) == XML
     assert extract_xml(attached("factur-x.xml", XML), max_size=len(XML) + 10**6) == XML
+
+
+# The mutation run of 2026-12-01
+
+
+@pytest.mark.parametrize(
+    ("data", "found"),
+    [
+        (PDFA, "none"),
+        (
+            with_catalogue_entry(
+                PDFA,
+                "/Names",
+                DictionaryObject(
+                    {
+                        NameObject("/JavaScript"): DictionaryObject(
+                            {NameObject("/Names"): ArrayObject()}
+                        )
+                    }
+                ),
+            ),
+            "none",
+        ),
+        (attached("b.pdf", b"b", base=attached("a.pdf", b"a")), "a.pdf, b.pdf"),
+    ],
+    ids=["no-names", "no-embedded-files", "other-files"],
+)
+def test_extract_names_the_embedded_files_when_none_is_the_invoice(data: bytes, found: str) -> None:
+    """REQ-003-PRS-F007: a PDF without attachments is the commonest wrong input."""
+    reason = (
+        "the PDF holds no invoice under the names ZUGFeRD-invoice.xml, factur-x.xml,"
+        f" xrechnung.xml, zugferd-invoice.xml; its embedded files: {found}"
+    )
+    with pytest.raises(InvoiceReadError, match=re.escape(reason)):
+        extract_xml(data)
+
+
+def test_extracts_the_invoice_among_other_embedded_files() -> None:
+    data = attached("factur-x.xml", XML, base=attached("b.pdf", b"b", base=attached("a.pdf", b"a")))
+    assert extract_xml(data) == XML
+
+
+def test_the_file_specification_names_the_invoice_not_the_trees_key() -> None:
+    data = raw_pdf(CATALOGUE, PAGES, b"<< /Names [(Attachment 1) 4 0 R] >>", FILESPEC % 5, STREAM)
+    assert extract_xml(data) == XML
+
+
+def tree_of_leaves(leaves: int, invoice: int) -> bytes:
+    """A tree of embedded files whose root has `leaves` leaves, all empty but the one at
+    position `invoice`, which holds the invoice: `leaves + 2` entries, nodes and the file."""
+    file = 4 + leaves
+    kids = b" ".join(b"%d 0 R" % (4 + leaf) for leaf in range(leaves))
+    return raw_pdf(
+        CATALOGUE,
+        PAGES,
+        b"<< /Kids [" + kids + b"] >>",
+        *(
+            b"<< /Names [(factur-x.xml) %d 0 R] >>" % file
+            if leaf == invoice
+            else b"<< /Names [] >>"
+            for leaf in range(leaves)
+        ),
+        FILESPEC % (file + 1),
+        STREAM,
+    )
+
+
+@pytest.mark.parametrize("invoice", [0, 97], ids=["invoice-in-first-leaf", "invoice-in-last-leaf"])
+def test_a_tree_of_100_entries_is_read_and_101_refused(invoice: int) -> None:
+    """REQ-003-PRS-F007: nodes count as entries; the invoice in the first leaf and in the last
+    makes the 100th entry read the invoice in one case and a node in the other."""
+    assert extract_xml(tree_of_leaves(98, invoice)) == XML
+    with pytest.raises(InvoiceReadError, match="more than 100 entries"):
+        extract_xml(tree_of_leaves(99, invoice))
+
+
+@pytest.mark.parametrize("part", [b"1", b"2", b"3"])
+def test_embed_takes_each_pdfa_part(part: bytes) -> None:
+    assert PDFA.count(b'pdfaid:part="2"') == 1
+    pdf = PDFA.replace(b'pdfaid:part="2"', b'pdfaid:part="%s"' % part)
+    assert extract_xml(embed(pdf, XML)) == XML
+
+
+def test_embed_leaves_no_file_behind(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """REQ-001-PRS-NF001: factur-x works in a private temporary directory, not the working one,
+    which is removed afterwards."""
+    work, temporary = tmp_path / "work", tmp_path / "temporary"
+    work.mkdir()
+    temporary.mkdir()
+    monkeypatch.chdir(work)
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    embed(PDFA, XML)
+    assert list(work.iterdir()) == []
+    assert list(temporary.iterdir()) == []
+
+
+def test_embed_opens_no_network_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-001-PRS-NF001: factur-x's check against a Saxon server would only log its failure."""
+    addresses: list[object] = []
+    connect = socket.socket.connect
+
+    def refused(self: socket.socket, address: Any) -> None:
+        if self.family not in (socket.AF_INET, socket.AF_INET6):
+            return connect(self, address)
+        addresses.append(address)
+        raise ConnectionRefusedError(address)
+
+    def unresolved(host: Any, *args: Any, **kwargs: Any) -> list[Any]:
+        addresses.append(host)
+        raise socket.gaierror(host)
+
+    monkeypatch.setattr(socket.socket, "connect", refused)
+    monkeypatch.setattr(socket.socket, "connect_ex", refused)
+    monkeypatch.setattr(socket, "getaddrinfo", unresolved)
+    assert extract_xml(embed(PDFA, XML)) == XML
+    assert addresses == []
+
+
+@pytest.mark.parametrize(
+    ("code", "kind"), [("380", "Invoice"), ("381", "Refund"), ("384", "Invoice")]
+)
+def test_embed_names_the_document_by_its_type_code(code: str, kind: str) -> None:
+    """REQ-004-PRS-F007: as factur-x names it, `Refund` for a credit note and `Invoice` else."""
+    xml = XML.replace(b"<ram:TypeCode>380<", f"<ram:TypeCode>{code}<".encode(), 1)
+    info = PdfReader(io.BytesIO(embed(PDFA, xml))).metadata
+    assert info is not None
+    assert info["/Title"] == f"[Seller name]: {kind} 123456XX"
+    assert info["/Subject"] == f"{kind} 123456XX dated 2016-04-04 issued by [Seller name]"
+    assert info["/Keywords"] == f"{kind}, Factur-X"
+
+
+def shifted(pdf: bytes) -> bytes:
+    """`pdf` with a comment after its header, so that every offset of its cross-reference table
+    is off, which a lenient reader repairs."""
+    end = pdf.index(b"\n") + 1
+    return pdf[:end] + b"% shifted\n" + pdf[end:]
+
+
+def test_embed_refuses_a_result_a_strict_reader_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+    factur_x_writing(monkeypatch, shifted)
+    with pytest.raises(InvoiceWriteError, match="can't be read back"):
+        embed(PDFA, XML)
+
+
+def with_another_file(pdf: bytes) -> bytes:
+    return attached("readme.txt", b"x", base=pdf)
+
+
+def with_invoice_written_otherwise(pdf: bytes) -> bytes:
+    """`pdf` whose embedded invoice is the same XML with line breaks between its elements."""
+    writer = PdfWriter(clone_from=io.BytesIO(pdf))
+    tree = cast(DictionaryObject, writer.root_object["/Names"])["/EmbeddedFiles"]
+    names = cast(ArrayObject, cast(DictionaryObject, tree.get_object())["/Names"])
+    files = cast(DictionaryObject, cast(DictionaryObject, names[1].get_object())["/EF"])
+    cast(StreamObject, files["/F"].get_object()).set_data(XML.replace(b"><", b">\n<"))
+    output = io.BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [with_another_file, with_invoice_written_otherwise],
+    ids=["another-file", "xml-written-otherwise"],
+)
+def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
+    monkeypatch: pytest.MonkeyPatch, change: Callable[[bytes], bytes]
+) -> None:
+    factur_x_writing(monkeypatch, change)
+    with pytest.raises(InvoiceWriteError, match="doesn't carry the invoice as given"):
+        embed(PDFA, XML)

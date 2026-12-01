@@ -157,9 +157,14 @@ def embed(pdf: bytes, xml: bytes, *, timeout: float | None = None) -> bytes:
     profile = _EMBED_LEVELS.get(specification_id or "")
     _, no_profile = rule_set(opened, _xsd.tree(decode(xml)))
     if opened.document != "cii" or profile is None or no_profile is not None:
+        named = (
+            "without BT-24"
+            if specification_id is None
+            else f"with BT-24 {quoted(specification_id)}"
+        )
         raise InvoiceWriteError(
             f"embed writes only CII invoices with BT-24 {', '.join(_EMBED_LEVELS)};"
-            f" this is {opened.document} with BT-24 {quoted(specification_id)}"
+            f" this is {opened.document} {named}"
             + ("" if no_profile is None else f": {no_profile.text.removesuffix(CEN_ONLY)}")
         )
     _check_pdf(pdf)
