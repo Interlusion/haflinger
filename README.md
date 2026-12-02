@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/Interlusion/haflinger/main/docs/assets/logo.png" alt="Haflinger's logo: a Haflinger horse with a blond mane, a visor and a gold chain reading EN 16931" width="160"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Interlusion/haflinger/main/docs/assets/logo.png" alt="Haflinger's logo: a Haflinger horse with a blond mane, a visor and a gold tooth" width="160"></p>
 
 <h1 align="center">Haflinger</h1>
 
