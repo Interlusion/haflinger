@@ -107,10 +107,10 @@ omit = ["*/path/haflinger/*"]
 # the modules it mutates and the tests that are to notice.
 [tool.mutmut]
 source_paths = ["src"]
-# Reading, the model and writing; not the rules' worker and Saxon (_saxon, _worker, _validation,
-# _kosit, _xsd), whose code runs in another process, where mutmut doesn't see a test.
+# Reading, the model and writing; not the rules' worker and Saxon (_saxon, _worker, _frames,
+# _validation, _kosit, _xsd), whose code runs in another process, where mutmut doesn't see a test.
 only_mutate = [
-    "src/haflinger/_[a-j]*.py",
+    "src/haflinger/_[a-eg-j]*.py",
     "src/haflinger/_[l-r]*.py",
     "src/haflinger/_ubl.py",
     "src/haflinger/_write.py",
