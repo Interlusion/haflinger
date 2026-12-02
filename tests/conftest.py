@@ -36,15 +36,21 @@ def _xpath(prefixed: str) -> str:
     return re.sub(r"(\w+):(\w+)(?:\[([0-9]+)\])?", step, prefixed)
 
 
+def _tag(namespace: str, name: str) -> str:
+    """An element's tag as ElementTree gives it."""
+    return f"{{{namespace}}}{name}" if namespace else name
+
+
 def _selects(document: bytes, location: str) -> Element:
-    """The one element `location` selects in `document`, each step in the form findings give."""
+    """The one element `location` selects in `document`, each step in the form findings give; a
+    step `Q{}name` is an element in no namespace."""
     steps = _STEP.findall(location)
     assert "".join(f"/Q{{{ns}}}{name}[{position}]" for ns, name, position in steps) == location
     element = defusedxml.ElementTree.fromstring(document)
     (ns, name, position), *below = steps
-    assert (element.tag, position) == (f"{{{ns}}}{name}", "1"), location
+    assert (element.tag, position) == (_tag(ns, name), "1"), location
     for ns, name, position in below:
-        children = [child for child in element if child.tag == f"{{{ns}}}{name}"]
+        children = [child for child in element if child.tag == _tag(ns, name)]
         assert len(children) >= int(position), location
         element = children[int(position) - 1]
     return element

@@ -6,6 +6,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ### Fixed
 
+- `read_invoice`'s `HAFL-VALUE` finding for a date that isn't one in its form reads "is not written as a date in the form YYYYMMDD" (CII) or "… YYYY-MM-DD" (UBL). Before, it read "as a date as YYYYMMDD".
 - `haflinger.pdf.embed`'s refusal of a CII invoice without BT-24 says "this is cii without BT-24". Before, it read "this is cii with BT-24 None".
 
 ## [0.3.1] - 2026-11-30

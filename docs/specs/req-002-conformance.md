@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.21 |
-| **Date** | 2026-11-29 |
+| **Version** | 0.22 |
+| **Date** | 2026-12-01 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -126,7 +126,7 @@ A value the rules find wrong is a finding, not a refusal, and so is a failure of
 
 **Related URS**: REQ-002-URS-F003 | **Rationale**: Each caller would otherwise write the rule again ([ADR-012](../arc42/adr/ADR-012-public-api.md)).
 
-**Definition of Done**: a test changes BT-112 of KoSIT case 01.01a by one cent and gets findings `BR-CO-15` and `BR-CO-16` with flag `fatal`, a location and the rules' texts, which `is_valid` calls invalid; in a CII and a UBL invoice, the location of a rule's finding and of each of Haflinger's own (REQ-002-PRS-F010) selects the element it names, and only that one; `is_valid` calls findings valid that hold only warnings and information, or none, and invalid that hold one `fatal` or `error`, given as a tuple, a list or a generator (tests).
+**Definition of Done**: a test changes BT-112 of KoSIT case 01.01a by one cent and gets findings `BR-CO-15` and `BR-CO-16` with flag `fatal`, a location and the rules' texts, which `is_valid` calls invalid; in a CII and a UBL invoice, the location of a rule's finding and of each of Haflinger's own (REQ-002-PRS-F010) selects the element it names, and only that one, an element in no namespace too; `is_valid` calls findings valid that hold only warnings and information, or none, and invalid that hold one `fatal` or `error`, given as a tuple, a list or a generator (tests).
 
 #### REQ-002-PRS-F003: Rule sets
 

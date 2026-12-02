@@ -108,6 +108,9 @@ def test_an_attachment_compares_by_its_bytes_and_shows_no_content() -> None:
     )
     assert "%PDF" not in repr(SupportingDocument(reference="A-1", attachment=attachment))
     assert repr(Attachment()) == "Attachment(content=None, mime_code=None, filename=None)"
+    # A caller's mistake, which writing refuses (REQ-004-PRS-F001): its type, not its content.
+    text = Attachment(content="JVBERi0x")  # pyright: ignore[reportArgumentType]
+    assert repr(text) == "Attachment(content=<str>, mime_code=None, filename=None)"
 
 
 def test_a_model_built_in_code_has_no_syntax() -> None:
