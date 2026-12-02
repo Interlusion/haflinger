@@ -2,5 +2,8 @@
 offline = true
 include_fragments = "full"
 # The README's links are absolute, as PyPI shows it too; they are checked as the local files,
-# below /w, where scripts/check-links.sh mounts the repository.
-remap = ["^https://github\\.com/Interlusion/haflinger/(blob|tree)/main/(.*)$ file:///w/$2"]
+# below /w, where scripts/check-links.sh mounts the repository; so is its logo's image.
+remap = [
+  "^https://github\\.com/Interlusion/haflinger/(blob|tree)/main/(.*)$ file:///w/$2",
+  "^https://raw\\.githubusercontent\\.com/Interlusion/haflinger/main/(.*)$ file:///w/$1",
+]
