@@ -1978,7 +1978,8 @@ def ubl_means(code: str, account: str) -> bytes:
 
 
 def test_a_payment_means_repeated_for_another_account_is_one() -> None:
-    """One with another means code is left out with what it holds."""
+    """One with another means code is left out with what it holds, and one after it with the
+    first code is read."""
     cii = edit(
         CII,
         CII_MEANS_CODE,
@@ -1991,13 +1992,17 @@ def test_a_payment_means_repeated_for_another_account_is_one() -> None:
         CII_MEANS_END,
         CII_MEANS_END
         + cii_means("58", b"<ram:ProprietaryID>12345678</ram:ProprietaryID>")
-        + cii_means("30", b"<ram:IBANID>" + OTHER_IBAN.encode() + b"</ram:IBANID>"),
+        + cii_means("30", b"<ram:IBANID>" + OTHER_IBAN.encode() + b"</ram:IBANID>")
+        + cii_means("58", b"<ram:ProprietaryID>87654321</ram:ProprietaryID>"),
     )
     ubl = edit(UBL, UBL_MEANS_CODE, b'<cbc:PaymentMeansCode name="SEPA">58</cbc:PaymentMeansCode>')
     ubl = edit(
         ubl,
         UBL_MEANS_END,
-        UBL_MEANS_END + ubl_means("58", "12345678") + ubl_means("30", OTHER_IBAN),
+        UBL_MEANS_END
+        + ubl_means("58", "12345678")
+        + ubl_means("30", OTHER_IBAN)
+        + ubl_means("58", "87654321"),
     )
     for data in (cii, ubl):
         result = read_invoice(data)
@@ -2007,6 +2012,7 @@ def test_a_payment_means_repeated_for_another_account_is_one() -> None:
             credit_transfers=(
                 CreditTransfer(account_id=IBAN),
                 CreditTransfer(account_id="12345678"),
+                CreditTransfer(account_id="87654321"),
             ),
         )
         assert dropped(result) == ["BG-16"]
@@ -3597,6 +3603,19 @@ def test_a_cii_gross_price_without_a_discount() -> None:
     result = read_invoice(cii_gross_price(b"<ram:ChargeAmount>288.79</ram:ChargeAmount>"))
     line = result.invoice.lines[0]
     assert (line.gross_price, line.price_discount) == (Decimal("288.79"), None)
+    assert result.findings == ()
+
+
+def test_a_ubl_price_discount_without_a_gross_price() -> None:
+    """The allowance's `cbc:Amount` alone gives the discount (BT-147)."""
+    result = read_invoice(
+        ubl_price(
+            b"<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator>"
+            b'<cbc:Amount currencyID="EUR">11.21</cbc:Amount></cac:AllowanceCharge>'
+        )
+    )
+    line = result.invoice.lines[0]
+    assert (line.price_discount, line.gross_price) == (Decimal("11.21"), None)
     assert result.findings == ()
 
 
