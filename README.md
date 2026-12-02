@@ -1,4 +1,6 @@
-# Haflinger
+<p align="center"><img src="https://raw.githubusercontent.com/Interlusion/haflinger/main/docs/assets/logo.png" alt="Haflinger's logo: a Haflinger horse with a blond mane, a visor and a gold chain reading EN 16931" width="160"></p>
+
+<h1 align="center">Haflinger</h1>
 
 E-invoicing in Python: ZUGFeRD, XRechnung and Peppol, on one model of the EN 16931 business terms. Built for ERPNext first. *Das Zugpferd für ZUGFeRD und XRechnung.*
 
