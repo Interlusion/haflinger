@@ -1,7 +1,9 @@
 """What every test shares."""
 
 import functools
+import os
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -25,6 +27,22 @@ def pytest_sessionfinish() -> None:
     """Stop the rules' worker before pytest ends: under coverage, it writes its data only when
     it ends, which `coverage combine` reads right after (development guide, CI)."""
     _saxon.clear_caches()
+
+
+@pytest.fixture(autouse=True)
+def _uncached() -> None:
+    """Under mutmut, each test calls the code itself: a result that a test's helper cached
+    from an earlier test, or in the process mutmut forks a mutant's run from, would come from
+    code other than the mutant's, and while mutmut gathers its stats would link the test to
+    none of the functions it calls."""
+    if not os.environ.get("MUTANT_UNDER_TEST"):
+        return
+    tests = str(Path(__file__).parent)
+    for module in list(sys.modules.values()):
+        if str(getattr(module, "__file__", None) or "").startswith(tests):
+            for value in list(vars(module).values()):
+                if callable(clear := getattr(value, "cache_clear", None)):
+                    clear()
 
 
 def _xpath(prefixed: str) -> str:
