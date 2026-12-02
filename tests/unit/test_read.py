@@ -4596,3 +4596,188 @@ def test_a_ubl_tax_representatives_tax_scheme_vat_in_any_case_gives_its_vat_iden
     result = read_invoice(edit(UBL, UBL_CUSTOMER_END, UBL_CUSTOMER_END + representative))
     assert result.invoice.tax_representative == TAX_REPRESENTATIVE
     assert result.findings == ()
+
+
+# REQ-001-PRS-F005: findings the KoSIT suite's files give no case of
+
+CREDIT_NOTE = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
+
+
+def credit_note(*documents: bytes) -> bytes:
+    """CEN's credit note with these additional document references before its seller."""
+    return edit(CREDIT_NOTE, UBL_SUPPLIER, b"".join(documents) + UBL_SUPPLIER)
+
+
+def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
+    """The rule and text of each finding on `data` that `base`, which it changes, doesn't get."""
+    before = read_invoice(base).findings
+    return [(f.rule, f.text) for f in read_invoice(data).findings if f not in before]
+
+
+@pytest.mark.parametrize(
+    ("data", "base", "text"),
+    [
+        pytest.param(
+            edit(
+                CII,
+                CII_BUYER_END,
+                CII_BUYER_END + cii_document(b"50", b"T-17", b"<ram:Name>Los 3</ram:Name>"),
+            ),
+            CII,
+            "BT-123 in BT-17's additional document (type code 50) is left out: 'Los 3'",
+            id="cii-bt-17",
+        ),
+        pytest.param(
+            edit(
+                CII,
+                CII_BUYER_END,
+                CII_BUYER_END + cii_document(b"130", b"O-18", b"<ram:Name>Meter 7</ram:Name>"),
+            ),
+            CII,
+            "BT-123 in BT-18's additional document (type code 130) is left out: 'Meter 7'",
+            id="cii-bt-18",
+        ),
+        pytest.param(
+            edit(
+                UBL,
+                UBL_SUPPLIER,
+                ubl_document(
+                    b"130",
+                    b"<cbc:ID>O-18</cbc:ID><cbc:DocumentDescription>Meter 7"
+                    b"</cbc:DocumentDescription>",
+                )
+                + UBL_SUPPLIER,
+            ),
+            UBL,
+            "BT-123 in BT-18's additional document (type code 130) is left out: 'Meter 7'",
+            id="ubl-bt-18",
+        ),
+        pytest.param(
+            credit_note(
+                ubl_document(
+                    b"50",
+                    b"<cbc:ID>P-11</cbc:ID><cbc:DocumentDescription>Neubau</cbc:DocumentDescription>",
+                )
+            ),
+            CREDIT_NOTE,
+            "BT-123 in BT-11's additional document (type code 50) is left out: 'Neubau'",
+            id="ubl-credit-note-bt-11",
+        ),
+    ],
+)
+def test_a_supporting_documents_term_in_another_reference_names_both(
+    data: bytes, base: bytes, text: str
+) -> None:
+    """The additional document of BT-11, BT-17 or BT-18 holds only the identifier: a description
+    (BT-123) in it is left out with a finding naming the term and the reference."""
+    assert added(data, base) == [("HAFL-DROPPED", text)]
+
+
+@pytest.mark.parametrize(
+    "documents",
+    [
+        (
+            ubl_document(b"50", b"<cbc:ID>P-11</cbc:ID>"),
+            ubl_document(b"50", b"<cbc:ID>P-12</cbc:ID>"),
+        ),
+        (ubl_document(b"50", b"<cbc:ID>P-11</cbc:ID><cbc:ID>P-12</cbc:ID>"),),
+    ],
+    ids=["two-documents", "two-identifiers"],
+)
+def test_a_credit_notes_second_project_reference_names_bt_11(documents: tuple[bytes, ...]) -> None:
+    data = credit_note(*documents)
+    assert read_invoice(data).invoice.project_reference == "P-11"
+    assert added(data, CREDIT_NOTE) == [
+        ("HAFL-DROPPED", "BT-11 appears more than once; this one is left out: 'P-12'")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("data", "base", "terms"),
+    [
+        (
+            edit(UBL, UBL_SUPPLIER, ubl_document(b"916<b/>", b"") + UBL_SUPPLIER),
+            UBL,
+            "BG-24, BT-18",
+        ),
+        (credit_note(ubl_document(b"916<b/>", b"")), CREDIT_NOTE, "BG-24, BT-11, BT-18"),
+    ],
+    ids=["invoice", "credit-note"],
+)
+def test_an_additional_documents_type_code_names_what_it_selects(
+    data: bytes, base: bytes, terms: str
+) -> None:
+    """The type code of a UBL additional document selects BT-18 or a supporting document (BG-24),
+    and in a credit note also BT-11."""
+    assert added(data, base) == [
+        (
+            "HAFL-VALUE",
+            f"{terms} (cbc:DocumentTypeCode) is not written as text alone, without elements:"
+            " '916'; read as missing",
+        )
+    ]
+
+
+def test_a_ubl_payees_second_legal_registration_identifier_names_bt_61() -> None:
+    payee = edit(
+        UBL_PAYEE,
+        b"</cbc:CompanyID>",
+        b"</cbc:CompanyID><cbc:CompanyID>HRB 67890</cbc:CompanyID>",
+    )
+    data = edit(UBL, UBL_CUSTOMER_END, UBL_CUSTOMER_END + payee)
+    assert read_invoice(data).invoice.payee == PAYEE
+    assert added(data, UBL) == [
+        ("HAFL-DROPPED", "BT-61 appears more than once; this one is left out: 'HRB 67890'")
+    ]
+
+
+def test_a_ubl_payment_means_text_given_otherwise_names_bt_82() -> None:
+    code = b"<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>"
+    data = edit(
+        UBL,
+        code,
+        b'<cbc:PaymentMeansCode name="SEPA credit transfer">58</cbc:PaymentMeansCode>',
+    )
+    data = edit(
+        data,
+        b"</cac:PaymentMeans>",
+        b'</cac:PaymentMeans><cac:PaymentMeans><cbc:PaymentMeansCode name="Credit transfer">58'
+        b"</cbc:PaymentMeansCode></cac:PaymentMeans>",
+    )
+    result = read_invoice(data)
+    assert result.invoice.payment_instructions is not None
+    assert result.invoice.payment_instructions.means_text == "SEPA credit transfer"
+    assert added(data, UBL) == [
+        (
+            "HAFL-DROPPED",
+            "BT-82 appears again with another value; this one is left out: 'Credit transfer'",
+        )
+    ]
+
+
+def test_a_ubl_vat_entrys_second_tax_category_names_its_terms() -> None:
+    data = edit(
+        UBL,
+        b"</cac:TaxSubtotal>",
+        b"<cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent></cac:TaxCategory>"
+        b"</cac:TaxSubtotal>",
+    )
+    assert read_invoice(data).invoice.vat_breakdown == read_invoice(UBL).invoice.vat_breakdown
+    assert added(data, UBL) == [
+        (
+            "HAFL-DROPPED",
+            "BT-118 to BT-121 (cac:TaxCategory) appears more than once; this one is left out",
+        )
+    ]
+
+
+def test_a_cii_vat_point_date_code_holding_an_element_names_bt_8() -> None:
+    basis = b"<ram:BasisAmount>314.86</ram:BasisAmount>"
+    data = edit(CII, basis, basis + b"<ram:DueDateTypeCode>5<ram:Code/></ram:DueDateTypeCode>")
+    assert read_invoice(data).invoice.vat_point_date_code is None
+    assert added(data, CII) == [
+        (
+            "HAFL-VALUE",
+            "BT-8 is not written as text alone, without elements: '5'; read as missing",
+        )
+    ]
