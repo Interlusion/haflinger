@@ -120,7 +120,7 @@ only_mutate = [
 # The tests of the code; those of the repository's documents, scripts and vendored files aside.
 pytest_add_cli_args_test_selection = [
     "tests/unit",
-    "tests/conformance/test_terms_named.py",
+    "tests/conformance",
     "--ignore=tests/unit/test_docs.py",
     "--ignore=tests/unit/test_release.py",
     "--ignore=tests/unit/test_scripts.py",
