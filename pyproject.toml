@@ -128,4 +128,6 @@ pytest_add_cli_args_test_selection = [
 ]
 # test_model.py compares the model with REQ-001's table.
 also_copy = ["docs"]
-mutate_only_covered_lines = true
+# Every line: the coverage mutmut gathers stops partway through the conformance tests, and a
+# mutant of a line no test reaches costs nothing, as mutmut runs the tests of its function.
+mutate_only_covered_lines = false
