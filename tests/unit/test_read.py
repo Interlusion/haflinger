@@ -4600,12 +4600,14 @@ def test_a_ubl_tax_representatives_tax_scheme_vat_in_any_case_gives_its_vat_iden
 
 # REQ-001-PRS-F005: findings the KoSIT suite's files give no case of
 
-CREDIT_NOTE = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
+UBL_CREDIT_NOTE = (
+    ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml"
+).read_bytes()
 
 
 def credit_note(*documents: bytes) -> bytes:
     """CEN's credit note with these additional document references before its seller."""
-    return edit(CREDIT_NOTE, UBL_SUPPLIER, b"".join(documents) + UBL_SUPPLIER)
+    return edit(UBL_CREDIT_NOTE, UBL_SUPPLIER, b"".join(documents) + UBL_SUPPLIER)
 
 
 def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
@@ -4615,7 +4617,7 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
 
 
 @pytest.mark.parametrize(
-    ("data", "base", "text"),
+    ("data", "base", "field", "value", "text"),
     [
         pytest.param(
             edit(
@@ -4624,6 +4626,8 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
                 CII_BUYER_END + cii_document(b"50", b"T-17", b"<ram:Name>Los 3</ram:Name>"),
             ),
             CII,
+            "tender_or_lot_reference",
+            "T-17",
             "BT-123 in BT-17's additional document (type code 50) is left out: 'Los 3'",
             id="cii-bt-17",
         ),
@@ -4634,6 +4638,8 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
                 CII_BUYER_END + cii_document(b"130", b"O-18", b"<ram:Name>Meter 7</ram:Name>"),
             ),
             CII,
+            "invoiced_object_id",
+            Identifier(value="O-18"),
             "BT-123 in BT-18's additional document (type code 130) is left out: 'Meter 7'",
             id="cii-bt-18",
         ),
@@ -4649,6 +4655,8 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
                 + UBL_SUPPLIER,
             ),
             UBL,
+            "invoiced_object_id",
+            Identifier(value="O-18"),
             "BT-123 in BT-18's additional document (type code 130) is left out: 'Meter 7'",
             id="ubl-bt-18",
         ),
@@ -4659,17 +4667,20 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
                     b"<cbc:ID>P-11</cbc:ID><cbc:DocumentDescription>Neubau</cbc:DocumentDescription>",
                 )
             ),
-            CREDIT_NOTE,
+            UBL_CREDIT_NOTE,
+            "project_reference",
+            "P-11",
             "BT-123 in BT-11's additional document (type code 50) is left out: 'Neubau'",
             id="ubl-credit-note-bt-11",
         ),
     ],
 )
 def test_a_supporting_documents_term_in_another_reference_names_both(
-    data: bytes, base: bytes, text: str
+    data: bytes, base: bytes, field: str, value: object, text: str
 ) -> None:
     """The additional document of BT-11, BT-17 or BT-18 holds only the identifier: a description
     (BT-123) in it is left out with a finding naming the term and the reference."""
+    assert getattr(read_invoice(data).invoice, field) == value
     assert added(data, base) == [("HAFL-DROPPED", text)]
 
 
@@ -4687,7 +4698,7 @@ def test_a_supporting_documents_term_in_another_reference_names_both(
 def test_a_credit_notes_second_project_reference_names_bt_11(documents: tuple[bytes, ...]) -> None:
     data = credit_note(*documents)
     assert read_invoice(data).invoice.project_reference == "P-11"
-    assert added(data, CREDIT_NOTE) == [
+    assert added(data, UBL_CREDIT_NOTE) == [
         ("HAFL-DROPPED", "BT-11 appears more than once; this one is left out: 'P-12'")
     ]
 
@@ -4696,11 +4707,17 @@ def test_a_credit_notes_second_project_reference_names_bt_11(documents: tuple[by
     ("data", "base", "terms"),
     [
         (
-            edit(UBL, UBL_SUPPLIER, ubl_document(b"916<b/>", b"") + UBL_SUPPLIER),
+            edit(
+                UBL, UBL_SUPPLIER, ubl_document(b"916<b/>", b"<cbc:ID>D-1</cbc:ID>") + UBL_SUPPLIER
+            ),
             UBL,
             "BG-24, BT-18",
         ),
-        (credit_note(ubl_document(b"916<b/>", b"")), CREDIT_NOTE, "BG-24, BT-11, BT-18"),
+        (
+            credit_note(ubl_document(b"916<b/>", b"<cbc:ID>D-1</cbc:ID>")),
+            UBL_CREDIT_NOTE,
+            "BG-24, BT-11, BT-18",
+        ),
     ],
     ids=["invoice", "credit-note"],
 )
@@ -4772,8 +4789,10 @@ def test_a_ubl_vat_entrys_second_tax_category_names_its_terms() -> None:
 
 
 def test_a_cii_vat_point_date_code_holding_an_element_names_bt_8() -> None:
-    basis = b"<ram:BasisAmount>314.86</ram:BasisAmount>"
-    data = edit(CII, basis, basis + b"<ram:DueDateTypeCode>5<ram:Code/></ram:DueDateTypeCode>")
+    # In the VAT breakdown, after the category code, where CII's XML Schema has it.
+    category = b"</ram:CategoryCode>"
+    end = CII.index(category, CII.index(b"<ram:BasisAmount>314.86")) + len(category)
+    data = CII[:end] + b"<ram:DueDateTypeCode>5<ram:Code/></ram:DueDateTypeCode>" + CII[end:]
     assert read_invoice(data).invoice.vat_point_date_code is None
     assert added(data, CII) == [
         (
