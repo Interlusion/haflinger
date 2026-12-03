@@ -4,6 +4,8 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - `is_credit_note(type_code)` says whether an invoice is a credit note, by its type code (BT-3): `True` for the codes CEN's rule `BR-CL-01` allows in a UBL credit note, in the official rules Haflinger bundles (81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503 and 532), `False` for any other and for `None`.
@@ -89,4 +91,5 @@ The first release, an alpha; the README lists its known limits.
 [0.2.1]: https://github.com/Interlusion/haflinger/compare/v0.2.0...v0.2.1
 [0.3.0]: https://github.com/Interlusion/haflinger/compare/v0.2.1...v0.3.0
 [0.3.1]: https://github.com/Interlusion/haflinger/compare/v0.3.0...v0.3.1
-[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.3.1...HEAD
+[0.4.0]: https://github.com/Interlusion/haflinger/compare/v0.3.1...v0.4.0
+[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.4.0...HEAD
