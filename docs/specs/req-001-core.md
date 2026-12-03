@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.33 |
-| **Date** | 2026-12-02 |
+| **Version** | 0.34 |
+| **Date** | 2026-12-03 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -47,6 +47,7 @@ Key constraints: few runtime dependencies, installable next to the versions its 
 - REQ-001-P2-1. As the maintainer, I need behaviour checked against the official test files and rules, so that I can adopt a new release of them and see what changed.
 - REQ-001-P3-1. As the integrator, I need each value named by its EN 16931 business term, so that I can map it to my own system without reading CII or UBL.
 - REQ-001-P3-2. As the integrator, I need to know which of the library's names I can build on, so that an update doesn't break my software through a name I couldn't tell was internal.
+- REQ-001-P3-3. As the integrator, I need to know whether an invoice is a credit note, so that I can book it as one without keeping my own list of type codes.
 
 ## Requirement Rules
 
@@ -95,6 +96,12 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 **Description**: The model SHALL record which EN 16931 edition an invoice follows.
 
 **Related User Stories**: REQ-001-P1-2 | **Rationale**: Both editions are in use until March 2029; an invoice read as the wrong one is misread ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)).
+
+#### REQ-001-URS-F004: Credit notes known
+
+**Description**: The library SHALL tell whether an invoice is a credit note, by the official rules.
+
+**Related User Stories**: REQ-001-P3-3 | **Rationale**: Which type codes are a credit note's is part of the official rules and changes with them; a caller's own copy of the list would fall behind.
 
 ## URS — Non-Functional
 
@@ -287,7 +294,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Description**: `haflinger` and `haflinger.pdf` SHALL be the library's only public modules; the name of every other module of the package SHALL start with an underscore. The public names SHALL be those their `__all__` lists, each importable from its module:
 
-- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError` and `InvoiceWriteError`.
+- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError` and `InvoiceWriteError`.
 - `haflinger.pdf`, with the extra `pdf`: `extract_xml` (REQ-003-PRS-F007) and `embed` (REQ-004-PRS-F007).
 
 The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. Every other name, and every name in a module whose name starts with an underscore, is internal.
@@ -295,6 +302,14 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 **Related URS**: REQ-001-URS-NF005 | **Rationale**: [ADR-012](../arc42/adr/ADR-012-public-api.md). `haflinger.pdf` is a module of its own because it needs the extra; importing `haflinger` doesn't.
 
 **Definition of Done**: tests that the package's modules other than `haflinger` and `haflinger.pdf` start with an underscore, that the two `__all__` list exactly these names, that each resolves, and that the docstring of `haflinger` names the six entry points.
+
+#### REQ-001-PRS-F007: Credit notes
+
+**Description**: `is_credit_note(type_code)` SHALL return `True` for an invoice type code (BT-3) that CEN's rule `BR-CL-01`, in the release Haflinger bundles, allows in a UBL credit note's `cbc:CreditNoteTypeCode`, and `False` for any other value, `None` included. In the release bundled now these are 81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503 and 532. A code is compared as written, as the model holds it.
+
+**Related URS**: REQ-001-URS-F004 | **Rationale**: A function beside the model, of the type code alone, so that it answers alike for an invoice read and one a caller builds, and the model keeps to EN 16931's business terms ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); no business term says whether an invoice is a credit note. Code 81, a credit note related to goods or services in UNTDID 1001, is on both of `BR-CL-01`'s lists, as UBL allows it in an invoice too; it is a credit note by its name and its list. A UBL `CreditNote` whose type code is an invoice's is no credit note by its code; `BR-CL-01` reports it. The codes are written out in the code, and a test compares them with the bundled rules, so that an update of CEN's rules that changes the list fails it; a release runs the tests against its wheel, so none ships with a list the rules don't give.
+
+**Definition of Done**: each of the codes above gives `True`; `380`, `384`, `389`, `" 381"` and `None` give `False`; the codes equal the list of `cbc:CreditNoteTypeCode` in `BR-CL-01` of the bundled CEN UBL stylesheet; the type code of CEN's example UBL credit note, read, gives `True`, and of the KoSIT suite's case 01.01a `False` (tests).
 
 ## PRS — Non-Functional
 
@@ -330,6 +345,7 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 - Every refusal names its business term where there is one, every finding its rule where the rule set gives one.
 - The library loads no Frappe or ERPNext module.
 - The public names are those of `haflinger` and `haflinger.pdf`; every other module is private.
+- `is_credit_note` tells a credit note by its type code, as the bundled official rules list them.
 
 ## Assumptions
 
