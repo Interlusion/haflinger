@@ -1,6 +1,6 @@
 """The model of EN 16931 business terms.
 
-REQ-001-PRS-F001 to REQ-001-PRS-F003.
+REQ-001-PRS-F001 to REQ-001-PRS-F003, and credit notes (REQ-001-PRS-F007).
 """
 
 import dataclasses
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from haflinger import _model
+from haflinger import _model, is_credit_note, read_invoice
 from haflinger._model import Attachment, Invoice, Party, SupportingDocument, Totals
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -157,3 +157,45 @@ def test_every_kosit_test_file_names_2017(path: Path) -> None:
     element = root.find(CII_BT_24 if path.stem.endswith("uncefact") else UBL_BT_24)
     assert element is not None
     assert Invoice(specification_id=(element.text or "").strip()).edition == "2017"
+
+
+# REQ-001-PRS-F007: credit notes, by the type code
+
+CREDIT_NOTE_CODES = (
+    *("81", "83", "261", "262", "296", "308", "381"),
+    *("396", "420", "458", "502", "503", "532"),
+)
+CEN_UBL_RULES = (
+    ROOT / "src/haflinger/artefacts/kosit-validator-xrechnung/resources/ubl/2.1/xsl"
+    "/EN16931-UBL-validation.xsl"
+)
+
+
+@pytest.mark.parametrize("code", CREDIT_NOTE_CODES)
+def test_a_credit_notes_type_code_is_one(code: str) -> None:
+    assert is_credit_note(code)
+
+
+@pytest.mark.parametrize("code", ["380", "384", "389", " 381", "", None])
+def test_any_other_type_code_is_none(code: str | None) -> None:
+    assert not is_credit_note(code)
+
+
+def test_the_codes_are_the_bundled_rules() -> None:
+    """BR-CL-01's list for a UBL credit note's type code is the one `is_credit_note` uses and
+    this test's, in any order, so that an update of CEN's rules that changes it fails here."""
+    listed = re.findall(
+        r"self::cbc:CreditNoteTypeCode and \(\(not\(contains\(normalize-space\(\.\), ' '\)\)"
+        r" and contains\('([ 0-9]+)'",
+        CEN_UBL_RULES.read_text(encoding="utf-8"),
+    )
+    assert listed
+    assert {frozenset(codes.split()) for codes in listed} == {_model.CREDIT_NOTE_CODES}
+    assert frozenset(CREDIT_NOTE_CODES) == _model.CREDIT_NOTE_CODES
+
+
+def test_a_credit_note_read_is_one_and_an_invoice_isnt() -> None:
+    note = ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml"
+    invoice = KOSIT_SUITE / "standard/01.01a-INVOICE_uncefact.xml"
+    assert is_credit_note(read_invoice(note.read_bytes()).invoice.type_code)
+    assert not is_credit_note(read_invoice(invoice.read_bytes()).invoice.type_code)

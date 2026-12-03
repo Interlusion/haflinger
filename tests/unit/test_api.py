@@ -49,6 +49,7 @@ PUBLIC = MODEL | {
     "Flag",
     "is_valid",
     "TARGET_PROFILES",
+    "is_credit_note",
     "InvoiceReadError",
     "InvoiceWriteError",
 }
