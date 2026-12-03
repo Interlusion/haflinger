@@ -201,7 +201,7 @@ def _text(node: Node, *terms: str) -> str | None:
 
 def _identifier(node: Node, *terms: str) -> Identifier | None:
     """An identifier with its scheme, which KoSIT's stylesheets give as `scheme_identifier`."""
-    return identifier(node.first(_term(*terms), terms[-1]), "scheme_identifier")
+    return identifier(node.first(_term(*terms), terms[-1]), terms[-1], "scheme_identifier")
 
 
 def _tax_point_code(invoice: Node, syntax: Syntax) -> str | None:

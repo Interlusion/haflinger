@@ -8,6 +8,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 - `is_credit_note(type_code)` says whether an invoice is a credit note, by its type code (BT-3): `True` for the codes CEN's rule `BR-CL-01` allows in a UBL credit note, in the official rules Haflinger bundles (81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503 and 532), `False` for any other and for `None`.
 - `Skonto`, `skonto_terms(*skontos)` and `read_skonto(payment_terms)` write early-payment discounts into the payment terms (BT-20) and read them from it, as lines such as `#SKONTO#TAGE=14#PROZENT=2.00#`, in the form XRechnung's rule `BR-DE-18` checks. `skonto_terms` refuses with `InvoiceWriteError` a value it would have to round; `read_skonto` leaves out lines of any other form.
+- `Finding.terms`: the business terms a finding concerns, such as `("BT-3",)` for `BR-CL-01` on an invoice type code, so that a caller can show it beside its field for that term. They are the terms the finding's text names, or else the fields read from the element at its location, a unit code (BT-130) or a scheme (`BT-29-1`) in its attributes included; `()` where none is known. The findings of `validate`, `check_german_vat`, `read_invoice` and `InvoiceWriteError` carry them; `Finding` takes `terms` as an optional keyword. The `HAFL-DROPPED` text for a UBL VAT entry's second `cac:TaxCategory` lists BT-118, BT-119, BT-120 and BT-121 instead of "BT-118 to BT-121".
 
 ### Fixed
 

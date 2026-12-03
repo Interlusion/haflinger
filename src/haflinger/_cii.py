@@ -331,7 +331,8 @@ def _party(party: Node | None, terms: PartyTerms) -> Party | None:
         if terms.additional_legal_information is None
         else party.text("ram:Description", terms.additional_legal_information),
         electronic_address=identifier(
-            party.first("ram:URIUniversalCommunication/ram:URIID", terms.electronic_address)
+            party.first("ram:URIUniversalCommunication/ram:URIID", terms.electronic_address),
+            terms.electronic_address,
         ),
         **_address(address, terms.address),
         contact=None if contact_element is None else _contact(contact_element, terms),
@@ -369,7 +370,7 @@ def _tax_representative(party: Node | None) -> TaxRepresentative | None:
 def _legal_registration(organization: Node | None, term: str) -> Identifier | None:
     """The legal registration identifier (BT-30, BT-47, BT-61) of a ram:SpecifiedLegalOrganization,
     with its scheme."""
-    return None if organization is None else identifier(organization.first("ram:ID", term))
+    return None if organization is None else identifier(organization.first("ram:ID", term), term)
 
 
 def _identifier_nodes(party: Node, term: str) -> list[Node]:
@@ -378,7 +379,9 @@ def _identifier_nodes(party: Node, term: str) -> list[Node]:
     nodes = party.holding(term, "ram:ID")
     for node in party.holding(term, "ram:GlobalID"):
         if node.attribute("schemeID") is None:
-            node.drop(f"{term} in a ram:GlobalID without schemeID is left out: {node.value!r}")
+            node.drop(
+                f"{term} in a ram:GlobalID without schemeID is left out: {node.value!r}", term
+            )
         else:
             nodes.append(node)
     return nodes
@@ -471,7 +474,8 @@ def _registrations(
                 else f"with schemeID {quoted(scheme)}, {schemes},"
             )
             node.drop(
-                f"{label} in a ram:SpecifiedTaxRegistration {how} is left out: {quoted(content)}"
+                f"{label} in a ram:SpecifiedTaxRegistration {how} is left out: {quoted(content)}",
+                label,
             )
     first = {scheme: first_of(nodes, terms[scheme]) for scheme, nodes in found.items()}
     return {scheme: None if node is None else node.value for scheme, node in first.items()}
@@ -504,7 +508,7 @@ def _payment_instructions(root: Node) -> PaymentInstructions | None:
         ]
         bic = node.first("ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID", "BT-86")
         if bic is not None and not accounts:
-            bic.drop(f"BT-86 without an account (BT-84) is left out: {bic.value!r}")
+            bic.drop(f"BT-86 without an account (BT-84) is left out: {bic.value!r}", "BT-86")
         transfers += [
             CreditTransfer(
                 account_id=account.text("ram:IBANID", "BT-84", "ram:ProprietaryID"),
@@ -656,7 +660,7 @@ def _line(line: Node) -> InvoiceLine:
         note=line.text("ram:AssociatedDocumentLineDocument/ram:IncludedNote/ram:Content", "BT-127"),
         object_id=_object_identifier(line_object, "BT-128"),
         quantity=None if quantity is None else quantity.as_decimal("BT-129"),
-        unit_code=None if unit is None else unit.attribute("unitCode"),
+        unit_code=None if unit is None else unit.attribute("unitCode", "BT-130"),
         net_amount=line.decimal(
             f"{settlement}/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount",
             "BT-131",
@@ -687,7 +691,7 @@ def _line(line: Node) -> InvoiceLine:
         buyer_item_id=_text(product, "ram:BuyerAssignedID", "BT-156"),
         standard_item_id=None
         if product is None
-        else identifier(product.first("ram:GlobalID", "BT-157")),
+        else identifier(product.first("ram:GlobalID", "BT-157"), "BT-157"),
         item_classifications=()
         if product is None
         else classifications(
@@ -715,9 +719,9 @@ def _base_quantity(price: Node | None) -> tuple[Decimal | None, str | None]:
     gross, gross_value, gross_unit = _basis_quantity(price, _GROSS_PRICE)
     differs = "of the gross price differs from the net price's; it is left out"
     if gross is not None and net_value is not None and gross_value not in (None, net_value):
-        gross.drop(f"BT-149 {differs}: {gross.value!r}")
+        gross.drop(f"BT-149 {differs}: {gross.value!r}", "BT-149")
     if gross is not None and net_unit is not None and gross_unit not in (None, net_unit):
-        gross.drop(f"BT-150 {differs}: {gross_unit!r}")
+        gross.drop(f"BT-150 {differs}: {gross_unit!r}", "BT-150")
     return (gross_value if net_value is None else net_value), net_unit or gross_unit
 
 
@@ -729,7 +733,7 @@ def _basis_quantity(price: Node, path: str) -> tuple[Node | None, Decimal | None
     return (
         element,
         None if quantity is None else quantity.as_decimal("BT-149"),
-        None if element is None else element.attribute("unitCode"),
+        None if element is None else element.attribute("unitCode", "BT-150"),
     )
 
 
@@ -740,11 +744,12 @@ def _object_identifier(document: Node | None, term: str) -> Identifier | None:
         return None
     identifier = document.first("ram:IssuerAssignedID", term)
     code = document.first("ram:ReferenceTypeCode", f"{term}-1")
-    attribute = None if identifier is None else identifier.attribute("schemeID")
+    attribute = None if identifier is None else identifier.attribute("schemeID", f"{term}-1")
     if identifier is not None and code is not None and attribute not in (None, code.value):
         identifier.drop(
             f"{term}-1 as the schemeID differs from the ram:ReferenceTypeCode; it is left out:"
-            f" {attribute!r}"
+            f" {attribute!r}",
+            f"{term}-1",
         )
     return Identifier(
         value=None if identifier is None else identifier.value,

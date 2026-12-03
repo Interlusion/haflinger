@@ -8,6 +8,8 @@ further value of a term the model holds once is left out, with a `HAFL-DROPPED` 
 import codecs
 import re
 import reprlib
+from collections.abc import Iterable
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from xml.etree.ElementTree import Element, ParseError
@@ -16,7 +18,7 @@ import defusedxml.ElementTree
 from defusedxml import DefusedXmlException
 
 from haflinger._errors import InvoiceReadError
-from haflinger._findings import Finding, Flag
+from haflinger._findings import TERM, Finding, Flag, named_terms
 
 MAX_SIZE = 100 * 1024 * 1024  # REQ-001-PRS-NF003
 
@@ -28,6 +30,8 @@ _NAME = re.compile(r"[\w.-]+:[\w.-]+")
 # A value a finding or a reason quotes, of at most about 200 characters: the start and the end of
 # a longer one, so that a file name, a text or a model holding a file stays readable.
 _QUOTED = reprlib.Repr(maxstring=200, maxother=200)
+# A step of a location that selects an element (REQ-002-PRS-F002).
+_STEP = re.compile(r"/Q\{([^}]*)\}([^/\[]+)\[([0-9]+)\]")
 
 
 def check_bytes(data: object) -> None:
@@ -141,11 +145,15 @@ def choose_vat_totals[T](
         ]
         if declared is None and not terms:
             terms = ["BT-110"]  # without `currencyID` it is BT-110, also without BT-5
+        for term in terms or ("BT-110", "BT-111"):
+            amount.reading.mark(amount.element, term)
         if not terms:
             amount.drop(
                 f"BT-110 or BT-111: a VAT total in {currency or 'no currency'}, neither the"
                 f" invoice currency ({currency_code or 'none'}) nor the VAT accounting currency"
-                f" ({tax_currency_code or 'none'}), is left out: {amount.value!r}"
+                f" ({tax_currency_code or 'none'}), is left out: {amount.value!r}",
+                "BT-110",
+                "BT-111",
             )
             continue
         free = [term for term in terms if term not in chosen]
@@ -153,7 +161,8 @@ def choose_vat_totals[T](
             chosen[free[0]] = candidate
         else:
             amount.drop(
-                f"{terms[-1]} appears more than once; this one is left out: {amount.value!r}"
+                f"{terms[-1]} appears more than once; this one is left out: {amount.value!r}",
+                terms[-1],
             )
     return chosen.get("BT-110"), chosen.get("BT-111")
 
@@ -177,11 +186,68 @@ class Reading:
         self._findings: list[tuple[Element, Finding]] = []
         # By parent's `id`: each child's position among its children of its name, by its `id`.
         self._positions: dict[int, dict[int, int]] = {}
+        # By element's `id`: the terms read from it (REQ-002-PRS-F016).
+        self._terms: dict[int, tuple[str, ...]] = {}
+        # By parent's `id`: its children by tag, each in document order.
+        self._children: dict[int, dict[str, list[Element]]] = {}
 
-    def report(self, node: Node, rule: str, flag: Flag, text: str) -> None:
-        self._findings.append(
-            (node.element, Finding(rule=rule, flag=flag, location=node.path, text=text))
+    def mark(self, element: Element, term: str) -> None:
+        """Note `term` as read from `element` where it is a field's ID (`BT-…`); a label such as
+        `BG-24, BT-17, BT-18 (ram:TypeCode)`, for a code that only selects a group, notes none."""
+        if term.startswith("BT-") and TERM.fullmatch(term):
+            known = self._terms.get(id(element), ())
+            if term not in known:
+                self._terms[id(element)] = (*known, term)
+
+    def with_terms(self, findings: Iterable[Finding]) -> tuple[Finding, ...]:
+        """`findings`, each with the terms it concerns (REQ-002-PRS-F016): those it was made
+        with, or for a rule's finding those its text names, or else the fields read from the
+        element its location selects. The text of Haflinger's own findings quotes the invoice's
+        values, so it gives none."""
+        return tuple(
+            finding
+            if finding.terms
+            else replace(
+                finding,
+                terms=(() if finding.rule.startswith("HAFL-") else named_terms(finding.text))
+                or self._terms_at(finding.location),
+            )
+            for finding in findings
         )
+
+    def _terms_at(self, location: str) -> tuple[str, ...]:
+        """The fields read from the element `location` selects, by its steps
+        `/Q{namespace}name[position]` from the root; at an attribute, its element's. A location
+        that selects no element gives none."""
+        element: Element | None = None
+        index = 0
+        while (match := _STEP.match(location, index)) is not None:
+            namespace, name, position = match.groups()
+            tag = f"{{{namespace}}}{name}" if namespace else name
+            if element is None:
+                found = [self.root.element] if self.root.element.tag == tag else []
+            else:
+                found = self._children_of(element).get(tag, [])
+            if not 1 <= int(position) <= len(found):
+                return ()
+            element = found[int(position) - 1]
+            index = match.end()
+        rest = location[index:]
+        if element is None or (rest and not rest.startswith("/@")):
+            return ()
+        return self._terms.get(id(element), ())
+
+    def _children_of(self, parent: Element) -> dict[str, list[Element]]:
+        children = self._children.get(id(parent))
+        if children is None:
+            children = self._children[id(parent)] = {}
+            for child in parent:
+                children.setdefault(child.tag, []).append(child)
+        return children
+
+    def report(self, node: Node, rule: str, flag: Flag, text: str, terms: tuple[str, ...]) -> None:
+        finding = Finding(rule=rule, flag=flag, location=node.path, text=text, terms=terms)
+        self._findings.append((node.element, finding))
 
     def position(self, parent: Element, child: Element) -> int:
         """`child`'s position among `parent`'s children of its name."""
@@ -194,12 +260,12 @@ class Reading:
         return positions[id(child)]
 
     def findings(self) -> tuple[Finding, ...]:
-        """The findings in document order."""
+        """The findings in document order, each with the terms it concerns."""
         if not self._findings:
             return ()
         order = {id(element): index for index, element in enumerate(self.root.element.iter())}
         ranked = sorted(self._findings, key=lambda item: order[id(item[0])])
-        return tuple(finding for _, finding in ranked)
+        return self.with_terms(finding for _, finding in ranked)
 
 
 class Node:
@@ -266,8 +332,13 @@ class Node:
             group,
         )
 
-    def attribute(self, name: str) -> str | None:
-        return _stripped(self.element.get(name))
+    def attribute(self, name: str, term: str = "") -> str | None:
+        """The attribute's value; with `term`, the term it gives, which a finding at its element
+        then names (REQ-002-PRS-F016)."""
+        value = self.element.get(name)
+        if term and value is not None:
+            self.reading.mark(self.element, term)
+        return _stripped(value)
 
     @property
     def value(self) -> str | None:
@@ -283,6 +354,7 @@ class Node:
     def plain(self, term: str) -> str | None:
         """The value of `term`; missing, with a finding, when the element holds elements
         (REQ-003-PRS-F002)."""
+        self.reading.mark(self.element, term)
         if len(self.element):
             self.malformed(term, "text alone, without elements", self.content or "")
             return None
@@ -299,8 +371,11 @@ class Node:
         further one is left out with a finding, since the model holds the term once."""
         return first_of(self.holding(term, path, *also), term)
 
-    def drop(self, text: str) -> None:
-        self.reading.report(self, "HAFL-DROPPED", "warning", text)
+    def drop(self, text: str, *named: str) -> None:
+        """Leave the element out with a finding of `text`, whose terms are those `named` names:
+        the terms or labels it is made for, never a value the text quotes (REQ-002-PRS-F016)."""
+        terms = named_terms(" ".join(named))
+        self.reading.report(self, "HAFL-DROPPED", "warning", text, terms)
 
     def text(self, path: str, term: str, *also: str) -> str | None:
         node = self.first(path, term, *also)
@@ -339,6 +414,7 @@ class Node:
             "HAFL-VALUE",
             "error",
             f"{term} is not written as {kind}: {shown(self, term, value)}; read as missing",
+            named_terms(term),
         )
 
 
@@ -367,7 +443,7 @@ def first_group(nodes: list[Node], group: str) -> Node | None:
     holding a value is left out with a finding."""
     nodes = [node for node in nodes if node.holds_value()]
     for node in nodes[1:]:
-        node.drop(f"{group} appears more than once; this one is left out")
+        node.drop(f"{group} appears more than once; this one is left out", group)
     return nodes[0] if nodes else None
 
 
@@ -389,7 +465,7 @@ def vat_only(nodes: list[Node], kind: str, group: str, also: str = "") -> list[N
         if value is None or is_vat(value):
             taxes.append(node)
         else:
-            node.drop(f"{group} of a tax other than VAT ({value}) is left out{also}")
+            node.drop(f"{group} of a tax other than VAT ({value}) is left out{also}", group)
     return taxes
 
 
@@ -411,7 +487,7 @@ def identifier_only(documents: list[Node], terms: tuple[tuple[str, str], ...], l
     for document in documents:
         for path, term in terms:
             for node in document.holding(term, path):
-                node.drop(f"{term} in {label} is left out: {shown(node, term)}")
+                node.drop(f"{term} in {label} is left out: {shown(node, term)}", term)
 
 
 def of_code(
@@ -428,7 +504,8 @@ def of_code(
                 node.drop(
                     f"{label} without a type code is left out"
                     if other is None
-                    else f"{label} of the type code {other!r}, not {code}, is left out"
+                    else f"{label} of the type code {other!r}, not {code}, is left out",
+                    label,
                 )
     return documents.get(code, [])
 
@@ -445,10 +522,10 @@ def first_reference(
         if document.holds_value(path):
             found.append(document)
         elif scheme is not None and document.holds_value(scheme):
-            document.drop(f"{term}-1 without its identifier ({term}) is left out")
+            document.drop(f"{term}-1 without its identifier ({term}) is left out", f"{term}-1")
     for document in found[1:]:
         value = next((node.value for node in document.findall(path) if node.holds_value()), None)
-        document.drop(f"{term} appears more than once; this one is left out: {value!r}")
+        document.drop(f"{term} appears more than once; this one is left out: {value!r}", term)
     return found[0] if found else None
 
 
@@ -456,7 +533,7 @@ def first_of(nodes: list[Node], term: str) -> Node | None:
     """The first of `nodes`, which hold values of `term`; each further one is left out with a
     finding."""
     for node in nodes[1:]:
-        node.drop(f"{term} appears more than once; this one is left out: {shown(node, term)}")
+        node.drop(f"{term} appears more than once; this one is left out: {shown(node, term)}", term)
     return nodes[0] if nodes else None
 
 
@@ -467,7 +544,9 @@ def one_value(values: list[tuple[Node, str]], term: str) -> str | None:
     first = values[0][1] if values else None
     for node, value in values[1:]:
         if value != first:
-            node.drop(f"{term} appears again with another value; this one is left out: {value!r}")
+            node.drop(
+                f"{term} appears again with another value; this one is left out: {value!r}", term
+            )
     return first
 
 

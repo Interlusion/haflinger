@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.22 |
-| **Date** | 2026-12-01 |
+| **Version** | 0.23 |
+| **Date** | 2026-12-03 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -26,6 +26,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - REQ-002-P2-1. As the maintainer, I need to adopt a new release of the rules or test files in one step and see from the tests what changed.
 - REQ-002-P3-1. As the integrator, I need each failed rule reported with its ID and text, so that I can show it to a person or act on it.
 - REQ-002-P3-2. As the integrator, I need validation to end within a time I set and to leave my process alone, so that a hostile invoice can't hold or crash the host that validates it.
+- REQ-002-P3-3. As the integrator, I need each finding to name the business terms it concerns, so that I can show it beside my own field for that term without knowing CII's and UBL's paths.
 
 ## Requirement Rules
 
@@ -64,6 +65,12 @@ The personas are [REQ-001's](req-001-core.md#personas).
 **Description**: On the caller's request, Haflinger SHALL check an invoice that German invoicing law governs for what §14(4) UStG asks of it beyond the rules of its profile, with the official rules that check it, and SHALL state what the check doesn't cover.
 
 **Related User Stories**: REQ-002-P1-2 | **Rationale**: [ADR-014](../arc42/adr/ADR-014-german-vat-checks.md). KoSIT's German rules run in validation only where BT-24 names XRechnung, so an invoice between businesses gets none; input VAT is deductible only from an invoice that holds what §14 UStG asks (§15(1) no. 1 UStG). Which state's invoicing law governs an invoice follows the place of supply, which the invoice doesn't show; the caller knows.
+
+#### REQ-002-URS-F006: Findings by term
+
+**Description**: Each finding SHALL name the business terms it concerns, where Haflinger can tell them.
+
+**Related User Stories**: REQ-002-P3-3 | **Rationale**: Which element of CII or UBL gives which term is format knowledge, which belongs in the library ([ADR-001](../arc42/adr/ADR-001-library-and-app.md)); a caller that shows findings beside its own fields would otherwise need both syntaxes' paths.
 
 ## URS — Non-Functional
 
@@ -122,7 +129,7 @@ A value the rules find wrong is a finding, not a refusal, and so is a failure of
 
 #### REQ-002-PRS-F002: Findings
 
-**Description**: A `Finding` SHALL carry `rule` (the rule's ID, e.g. `BR-CO-15`; empty where the rule set gives none, as FeRD's reports of elements a profile doesn't use), `flag` (`fatal`, `error`, `warning` or `information`; `error` where the rule set gives none or another), `location` (where in the invoice: an XPath from the document's root that selects the element, each step written as XPath 3.0's `Q{namespace}name[position]`, as the official rules give it, so that it needs no prefixes declared; `line n` where the XML Schema check names no element, or one Haflinger can't tell from its siblings) and `text` (the rule's text); `haflinger.Flag` SHALL be the type of `flag`. An invoice SHALL count as valid when no finding has the flag `fatal` or `error`, and `haflinger.is_valid(findings: Iterable[Finding]) -> bool` SHALL apply this rule to the findings of `validate`. It judges the rules that ran: a `HAFL-PROFILE` warning (REQ-002-PRS-F004) says the profile's own rules didn't, and the invoice counts as valid against CEN's EN 16931 rules alone. Reading's findings are no verdict (REQ-003-PRS-F008), and an `InvoiceWriteError` is a refusal whatever findings it holds (REQ-004-PRS-F001).
+**Description**: A `Finding` SHALL carry `rule` (the rule's ID, e.g. `BR-CO-15`; empty where the rule set gives none, as FeRD's reports of elements a profile doesn't use), `flag` (`fatal`, `error`, `warning` or `information`; `error` where the rule set gives none or another), `location` (where in the invoice: an XPath from the document's root that selects the element, each step written as XPath 3.0's `Q{namespace}name[position]`, as the official rules give it, so that it needs no prefixes declared; `line n` where the XML Schema check names no element, or one Haflinger can't tell from its siblings), `text` (the rule's text) and `terms` (the business terms it concerns, REQ-002-PRS-F016); `haflinger.Flag` SHALL be the type of `flag`. An invoice SHALL count as valid when no finding has the flag `fatal` or `error`, and `haflinger.is_valid(findings: Iterable[Finding]) -> bool` SHALL apply this rule to the findings of `validate`. It judges the rules that ran: a `HAFL-PROFILE` warning (REQ-002-PRS-F004) says the profile's own rules didn't, and the invoice counts as valid against CEN's EN 16931 rules alone. Reading's findings are no verdict (REQ-003-PRS-F008), and an `InvoiceWriteError` is a refusal whatever findings it holds (REQ-004-PRS-F001).
 
 **Related URS**: REQ-002-URS-F003 | **Rationale**: Each caller would otherwise write the rule again ([ADR-012](../arc42/adr/ADR-012-public-api.md)).
 
@@ -281,6 +288,20 @@ Where a value an exception judges by isn't read (BT-3; for small invoices BT-112
 
 **Definition of Done**: inspection of the docstring against this list.
 
+#### REQ-002-PRS-F016: The terms of a finding
+
+**Description**: A `Finding` SHALL carry `terms`, the IDs of the business terms it concerns (`BT-…`, `BG-…`, also a scheme's, as `BT-29-1`), in order and each once; empty where none is known, and for a `Finding` made without them. They SHALL be:
+
+- for a finding of Haflinger's own (REQ-002-PRS-F010), the terms it is made for: BT-24 for `HAFL-PROFILE` and `HAFL-DE-PROFILE`, the term `HAFL-VALUE` and `HAFL-DROPPED` name, the group's where a whole group is left out; never those of a value its text quotes;
+- for a rule's finding, the terms its text names, where it names any;
+- otherwise the fields (`BT-…`) reading takes from the element its location selects, from its attributes too, such as a quantity's unit code (BT-130); none where the location selects no element, as `line n`, or one reading takes no field from, as the root.
+
+The findings of `validate`, `check_german_vat` and `read_invoice`, and those of an `InvoiceWriteError` from `write_cii` and `haflinger.pdf.embed`, SHALL carry them; a written invoice too large to read again keeps its XML Schema findings without them. Validation SHALL read the model for this only where there are findings, after the rules and outside their time limit (REQ-002-PRS-NF004), in time that grows with the invoice and its findings as reading's does.
+
+**Related URS**: REQ-002-URS-F006 | **Rationale**: The official rules locate a finding at the element a rule's context selects, often a group's or the root, and the texts of most business rules name their terms; each of Haflinger's own findings names its term (REQ-001-PRS-F005). Of the 806 rules of CEN's CII stylesheet as bundled, 211 name a term in their text; most of the others check elements outside EN 16931 (`CII-SR-…`, 471), which no term names, and the rules of code lists and data types (`BR-CL-…`, `CII-DT-…`, `UBL-DT-…`) point at the element they check. A table per rule would have several hundred entries to keep for each release of the rules; reading notes which element gives which term as it reads, so the terms follow the readers. The location gives fields only: in UBL, several groups have no element of their own, and KoSIT's reading stylesheet locates BG-1, BG-2 and BG-16 at the root; a group comes from a text that names it. At an attribute's element, the official rules locate a rule on the attribute.
+
+**Definition of Done**: copies of KoSIT case 01.01a give: `BR-CO-16` naming BT-115, BT-112, BT-113 and BT-114, from its text; `BR-CL-01` for a type code of `999` naming BT-3, in CII and UBL; `BR-CL-23` for a unit code of `QQQ` naming BT-129 and BT-130; `HAFL-XSD` for an issue date of `x` naming BT-2, and for an element outside EN 16931 none; `read_invoice`'s `HAFL-VALUE` for an amount of `x` naming BT-109; `check_german_vat`'s `BR-DE-TMP-32` naming BT-72, BG-14 and BG-26; `write_cii`'s refusal for a currency code of `QQQ` holding `BR-CL-04` naming BT-5; an issue date of `BT-5` gives `HAFL-XSD` naming BT-2, and an amount of `BT-8 x` gives `HAFL-VALUE` naming BT-109 alone; a second delivery gives `HAFL-DROPPED` naming BG-13, and a UBL VAT entry's second `cac:TaxCategory` one naming BT-118, BT-119, BT-120 and BT-121; a finding at a supporting document's type code, which only selects the document, names none; 20,000 lines with a finding each get their terms in under 6 s, where a walk from the root over every sibling took 14 s; a `Finding` made without `terms` has none (tests). Over the KoSIT suite, CEN's UBL credit note and the ZUGFeRD corpus's PDFs that read, a finding at each element KoSIT's reading stylesheet records as the source of a field, or at an attribute's element, names that field (test). The test records its exceptions with their reasons: where KoSIT names another element than reading takes the field from (BT-23 and BT-24 in UBL, at the root; BT-9 in CII, at `ram:DueDateDateTime` instead of its `udt:DateTimeString`); where it reads more than reading does (BT-122 in UBL, for BT-18's document, which it reads as a supporting document too, REQ-003-PRS-F005); and the extension's sub-lines, which the model doesn't hold.
+
 ## PRS — Non-Functional
 
 #### REQ-002-PRS-NF001: No network
@@ -331,6 +352,7 @@ Where a value an exception judges by isn't read (BT-3; for small invoices BT-112
 - KoSIT's rule levels apply; the rules judge the document as received.
 - Only EN 16931-1:2017 is handled; other editions are refused.
 - Haflinger's own findings are the six of REQ-002-PRS-F010.
+- Each finding names the business terms it concerns, from its text or else from the fields of the element at its location.
 - The German VAT check returns only the findings of its five rules and Haflinger's, with the exceptions of German law, on any profile but Factur-X MINIMUM and BASIC WL, which get `HAFL-DE-PROFILE`.
 - Validation works offline and within the speed limits.
 - Validation ends within its time limit, and the rules run in a worker process, never in the caller's.

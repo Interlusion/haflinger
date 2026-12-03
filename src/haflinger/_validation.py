@@ -172,8 +172,8 @@ def validate(
     opened, name, no_profile, schema = _schema_checked(data, max_size, "validate")
     findings = [] if no_profile is None else [no_profile]
     if schema:
-        return (*findings, *schema)
-    return (*findings, *_rules(data, name, opened, limit, time.monotonic()))
+        return with_terms(opened, [*findings, *schema])
+    return with_terms(opened, [*findings, *_rules(data, name, opened, limit, time.monotonic())])
 
 
 def check_german_vat(
@@ -201,21 +201,33 @@ def check_german_vat(
     limit = _saxon.time_limit(timeout)
     opened, name, _, schema = _schema_checked(data, max_size, "check")
     if schema:
-        return tuple(schema)
+        return with_terms(opened, schema)
     if name in _NO_E_INVOICES:
-        return (_no_e_invoice(opened, name),)
+        return with_terms(opened, [_no_e_invoice(opened, name)])
     stylesheet, levels = _german_vat_rules(opened.document)
     findings = _run(
         data, (stylesheet,), levels, "the German VAT check", opened, limit, time.monotonic()
     )
     found = {finding.rule for finding in findings}
     dropped = _needs_not(opened) if found & _SMALL_NEEDS_NOT else frozenset[str]()
-    return tuple(
-        finding
-        for finding in findings
-        if finding.rule == "HAFL-RULES"
-        or (finding.rule in GERMAN_VAT_RULES and finding.rule not in dropped)
+    return with_terms(
+        opened,
+        [
+            finding
+            for finding in findings
+            if finding.rule == "HAFL-RULES"
+            or (finding.rule in GERMAN_VAT_RULES and finding.rule not in dropped)
+        ],
     )
+
+
+def with_terms(opened: Opened, findings: list[Finding]) -> tuple[Finding, ...]:
+    """`findings`, each with the terms it concerns (REQ-002-PRS-F016); the model is read only for
+    this, where there are findings, so that the readers note which element gives which term."""
+    if all(finding.terms for finding in findings):
+        return tuple(findings)
+    _read.model(opened)
+    return opened.reading.with_terms(findings)
 
 
 def _schema_checked(
@@ -265,6 +277,7 @@ def _no_e_invoice(opened: Opened, name: str) -> Finding:
         location=(opened.specification or opened.reading.root).path,
         text=f"{name} is no e-invoice under §14(1) UStG: its XML lacks what §14(4) UStG asks"
         " for, such as the invoice lines; the German VAT check's rules weren't run",
+        terms=("BT-24",),
     )
 
 
@@ -356,7 +369,7 @@ def check_rules(data: bytes, *also: str, timeout: float | None = None) -> tuple[
     findings = [] if no_profile is None else [no_profile]
     for each in (name, *also):
         findings.extend(_rules(data, each, opened, limit, started))
-    return tuple(findings)
+    return with_terms(opened, findings)
 
 
 def _rules(data: bytes, name: str, opened: Opened, timeout: float, started: float) -> list[Finding]:
@@ -479,6 +492,7 @@ def _no_profile(opened: Opened, pieces: list[str], wholes: list[str], names: lis
         flag="warning",
         location=location,
         text=text + CEN_ONLY,
+        terms=("BT-24",),
     )
 
 

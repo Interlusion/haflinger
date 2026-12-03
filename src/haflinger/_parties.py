@@ -153,7 +153,9 @@ def identifiers(
     if one:
         first = first_of(sorted(nodes, key=lambda node: node.attribute(scheme) is None), term)
         nodes = [] if first is None else [first]
-    return tuple(Identifier(value=node.value, scheme=node.attribute(scheme)) for node in nodes)
+    return tuple(
+        Identifier(value=node.value, scheme=node.attribute(scheme, f"{term}-1")) for node in nodes
+    )
 
 
 def one_identifier(nodes: list[Node], term: str, scheme: str = "schemeID") -> Identifier | None:
@@ -163,10 +165,12 @@ def one_identifier(nodes: list[Node], term: str, scheme: str = "schemeID") -> Id
     return found[0] if found else None
 
 
-def identifier(node: Node | None, scheme: str = "schemeID") -> Identifier | None:
-    """The identifier `node` holds, such as an electronic address, with its scheme in the
-    attribute `scheme`."""
-    return None if node is None else Identifier(value=node.value, scheme=node.attribute(scheme))
+def identifier(node: Node | None, term: str, scheme: str = "schemeID") -> Identifier | None:
+    """The identifier of `term` `node` holds, such as an electronic address, with its scheme
+    (`term`-1) in the attribute `scheme`."""
+    if node is None:
+        return None
+    return Identifier(value=node.value, scheme=node.attribute(scheme, f"{term}-1"))
 
 
 def contact(point: str | None, telephone: str | None, email: str | None) -> Contact | None:
