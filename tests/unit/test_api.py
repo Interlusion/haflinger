@@ -50,6 +50,9 @@ PUBLIC = MODEL | {
     "is_valid",
     "TARGET_PROFILES",
     "is_credit_note",
+    "Skonto",
+    "skonto_terms",
+    "read_skonto",
     "InvoiceReadError",
     "InvoiceWriteError",
 }

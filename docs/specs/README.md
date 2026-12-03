@@ -20,7 +20,7 @@ Why the specs are cut this way: [ADR-004](../arc42/adr/ADR-004-specs-by-directio
 
 | Spec | Main subjects |
 | :- | :- |
-| REQ-001 Core | Business terms and the model; exact values and their only exceptions; outside input in general, its size limit included; refusals and findings as concepts |
+| REQ-001 Core | Business terms and the model; exact values and their only exceptions; outside input in general, its size limit included; refusals and findings as concepts; what the model's terms say beyond themselves, such as a credit note's type codes and XRechnung's Skonto lines in BT-20 |
 | REQ-002 Conformance | Official artefacts; official test files and differences found in them; profiles, versions and editions supported; choosing and running the rule set; findings, Haflinger's own included; the German VAT check |
 | REQ-003 Incoming invoices | An invoice received: CII, UBL and PDF input, the choices made in reading, what is read, reported and refused, embedded files |
 | REQ-004 Outgoing invoices | An invoice Haflinger produces: target profiles, the choices made in writing, the XML Schema check, ZUGFeRD PDFs, what is handed out and what is refused |

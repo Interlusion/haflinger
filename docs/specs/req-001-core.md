@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.34 |
+| **Version** | 0.35 |
 | **Date** | 2026-12-03 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -48,6 +48,7 @@ Key constraints: few runtime dependencies, installable next to the versions its 
 - REQ-001-P3-1. As the integrator, I need each value named by its EN 16931 business term, so that I can map it to my own system without reading CII or UBL.
 - REQ-001-P3-2. As the integrator, I need to know which of the library's names I can build on, so that an update doesn't break my software through a name I couldn't tell was internal.
 - REQ-001-P3-3. As the integrator, I need to know whether an invoice is a credit note, so that I can book it as one without keeping my own list of type codes.
+- REQ-001-P3-4. As the integrator, I need to state an early-payment discount (Skonto) on an invoice I send and to know the ones on an invoice I receive, so that I don't have to know how XRechnung writes them.
 
 ## Requirement Rules
 
@@ -102,6 +103,12 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 **Description**: The library SHALL tell whether an invoice is a credit note, by the official rules.
 
 **Related User Stories**: REQ-001-P3-3 | **Rationale**: Which type codes are a credit note's is part of the official rules and changes with them; a caller's own copy of the list would fall behind.
+
+#### REQ-001-URS-F005: Skonto
+
+**Description**: The library SHALL write and read early-payment discounts (Skonto) in the payment terms (BT-20) as XRechnung's rules state them.
+
+**Related User Stories**: REQ-001-P3-4 | **Rationale**: EN 16931:2017 has no business term for Skonto; XRechnung states it in BT-20 as a text convention, which its rule `BR-DE-18` checks. Format knowledge belongs in the library ([ADR-001](../arc42/adr/ADR-001-library-and-app.md)).
 
 ## URS — Non-Functional
 
@@ -294,7 +301,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Description**: `haflinger` and `haflinger.pdf` SHALL be the library's only public modules; the name of every other module of the package SHALL start with an underscore. The public names SHALL be those their `__all__` lists, each importable from its module:
 
-- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError` and `InvoiceWriteError`.
+- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError` and `InvoiceWriteError`.
 - `haflinger.pdf`, with the extra `pdf`: `extract_xml` (REQ-003-PRS-F007) and `embed` (REQ-004-PRS-F007).
 
 The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. Every other name, and every name in a module whose name starts with an underscore, is internal.
@@ -310,6 +317,14 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 **Related URS**: REQ-001-URS-F004 | **Rationale**: A function beside the model, of the type code alone, so that it answers alike for an invoice read and one a caller builds, and the model keeps to EN 16931's business terms ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); no business term says whether an invoice is a credit note. Code 81, a credit note related to goods or services in UNTDID 1001, is on both of `BR-CL-01`'s lists, as UBL allows it in an invoice too; it is a credit note by its name and its list. A UBL `CreditNote` whose type code is an invoice's is no credit note by its code; `BR-CL-01` reports it. The codes are written out in the code, and a test compares them with the bundled rules, so that an update of CEN's rules that changes the list fails it; a release runs the tests against its wheel, so none ships with a list the rules don't give.
 
 **Definition of Done**: each of the codes above gives `True`; `380`, `384`, `389`, `" 381"` and `None` give `False`; the codes equal the list of `cbc:CreditNoteTypeCode` in `BR-CL-01` of the bundled CEN UBL stylesheet; the type code of CEN's example UBL credit note, read, gives `True`, and of the KoSIT suite's case 01.01a `False` (tests).
+
+#### REQ-001-PRS-F008: Skonto
+
+**Description**: A `Skonto` SHALL hold one discount for early payment: `days` (`TAGE`), an `int`; `percent` (`PROZENT`), a `Decimal`; and `base_amount` (`BASISBETRAG`), a `Decimal` or `None`, given only where the discount applies to less than the amount due (BT-115). `skonto_terms(*skontos)` SHALL return their lines for BT-20 in XRechnung's form, `#SKONTO#TAGE=n#PROZENT=p#` with `BASISBETRAG=b#` after the percentage where there is a base amount, in the order given and joined by a line feed, the percentage and the base amount with two decimal places, and `None` for no `Skonto`, as a missing BT-20 is; it SHALL raise `InvoiceWriteError` naming BT-20 for a value that isn't a `Skonto`, for days that aren't an `int` from 0 to 999,999,999, for a percentage that isn't a finite `Decimal` without a minus sign, for a base amount that isn't a finite `Decimal`, and for a percentage or base amount it would have to round to two decimal places. `read_skonto(payment_terms)` SHALL return a `Skonto` for each line of BT-20 that, without surrounding whitespace, has that form, in order, its days as a number and its percentage and base amount as written, and `()` for `None`; a line of any other form is not read, and a `TAGE` of more than nine digits isn't either.
+
+**Related URS**: REQ-001-URS-F005 | **Rationale**: The form is the one XRechnung's rule `BR-DE-18` checks in the release Haflinger bundles: capitals, no whitespace within a line, two decimal places, a base amount that may be negative, and a line feed after the last line, which `write_cii` adds (REQ-004). Functions beside the model keep BT-20 as text, which may hold other payment terms beside the discounts ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); the caller puts the lines into BT-20. Neither XRechnung's rule nor its message says from which date the days count, and Haflinger doesn't interpret them. A line read is no finding: its text stays in BT-20, and for an XRechnung invoice `BR-DE-18` reports one of another form. Nine digits keep reading outside input from converting a number without bound (REQ-001-PRS-NF001).
+
+**Definition of Done**: `skonto_terms` writes KoSIT's case 01.10a's three lines from their values, a line with a base amount, `2` as `2.00` and `-5.5` as a base amount as `-5.50`, and `None` for no `Skonto`; it refuses a percentage of `2.125`, a negative, negative zero or infinite percentage, a float, days of `-1`, of 1,000,000,000 and of `True`, and a value that isn't a `Skonto`, naming BT-20; `read_skonto` reads KoSIT's case 01.10a, in both syntaxes, as those three, reads a line with a base amount and one with surrounding spaces, leaves out lines of other text, a lower-case `#skonto#`, a percentage with one decimal place and a `TAGE` of ten digits, and gives `()` for `None`; `skonto_terms`'s lines, read again, give the same values; and an XRechnung invoice written with them passes `BR-DE-18` (tests).
 
 ## PRS — Non-Functional
 
@@ -346,6 +361,7 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 - The library loads no Frappe or ERPNext module.
 - The public names are those of `haflinger` and `haflinger.pdf`; every other module is private.
 - `is_credit_note` tells a credit note by its type code, as the bundled official rules list them.
+- Skonto is written into BT-20 and read from it in XRechnung's form.
 
 ## Assumptions
 
