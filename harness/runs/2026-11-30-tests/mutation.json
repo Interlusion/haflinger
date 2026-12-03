@@ -1,0 +1,73 @@
+{
+  "mutants": 8574,
+  "by_status": {
+    "killed": 7316,
+    "survived": 1258
+  },
+  "survivors_filtered": {
+    "message": 37
+  },
+  "by_module": {
+    "haflinger._allowances": {
+      "killed": 61,
+      "survived": 5
+    },
+    "haflinger._attachments": {
+      "killed": 42,
+      "survived": 11
+    },
+    "haflinger._cii": {
+      "killed": 4221,
+      "survived": 650
+    },
+    "haflinger._errors": {
+      "killed": 3
+    },
+    "haflinger._findings": {
+      "killed": 3
+    },
+    "haflinger._frames": {
+      "killed": 4
+    },
+    "haflinger._input": {
+      "killed": 76,
+      "survived": 7
+    },
+    "haflinger._items": {
+      "survived": 4,
+      "killed": 29
+    },
+    "haflinger._model": {
+      "killed": 13,
+      "survived": 4
+    },
+    "haflinger._parties": {
+      "survived": 6,
+      "killed": 62
+    },
+    "haflinger._payments": {
+      "killed": 16,
+      "survived": 2
+    },
+    "haflinger._read": {
+      "killed": 52,
+      "survived": 5
+    },
+    "haflinger._ubl": {
+      "killed": 1781,
+      "survived": 389
+    },
+    "haflinger._write": {
+      "killed": 52,
+      "survived": 7
+    },
+    "haflinger._xml": {
+      "killed": 396,
+      "survived": 55
+    },
+    "haflinger.pdf": {
+      "killed": 505,
+      "survived": 113
+    }
+  }
+}
