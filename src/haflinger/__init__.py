@@ -17,7 +17,9 @@ An invoice is read into the model, validated with the official rules and written
   refusal whatever findings it holds (REQ-004).
 
 Beside them, `is_credit_note(invoice.type_code)` says whether an invoice is a credit note, by its
-type code (BT-3) and the codes the bundled official rules give a credit note (REQ-001).
+type code (BT-3) and the codes the bundled official rules give a credit note; `skonto_terms`
+writes early-payment discounts (`Skonto`) into the payment terms (BT-20) in XRechnung's form, and
+`read_skonto` reads them from it (REQ-001).
 
 `haflinger.pdf`, with the extra `pdf`, takes the invoice out of a ZUGFeRD PDF with
 `extract_xml(data)` and puts CII of the first target profile, EN 16931, into one with
@@ -54,6 +56,7 @@ from haflinger._model import (
     VatBreakdown,
     is_credit_note,
 )
+from haflinger._payment_terms import Skonto, read_skonto, skonto_terms
 from haflinger._read import ReadResult, read_invoice
 from haflinger._validation import check_german_vat, validate
 from haflinger._write import TARGET_PROFILES, write_cii
@@ -83,6 +86,7 @@ __all__ = [
     "Period",
     "PrecedingInvoice",
     "ReadResult",
+    "Skonto",
     "SupportingDocument",
     "Syntax",
     "TaxRepresentative",
@@ -92,6 +96,8 @@ __all__ = [
     "is_credit_note",
     "is_valid",
     "read_invoice",
+    "read_skonto",
+    "skonto_terms",
     "validate",
     "write_cii",
 ]

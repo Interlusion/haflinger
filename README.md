@@ -52,6 +52,8 @@ Where German invoicing law (§14 UStG) governs an invoice, which the caller deci
 
 `is_credit_note(invoice.type_code)` says whether an invoice is a credit note, by its type code (BT-3) and the codes the bundled official rules give a credit note, 381 and 81 among them.
 
+Early-payment discounts (Skonto) have no business term in EN 16931; XRechnung states them in the payment terms (BT-20) as lines such as `#SKONTO#TAGE=14#PROZENT=2.00#`. `skonto_terms(Skonto(days=14, percent=Decimal("2.00")))` writes those lines, or `None` for no discount, to put into `Invoice.payment_terms`, and `read_skonto(invoice.payment_terms)` reads them back as `Skonto` values.
+
 The names `haflinger` and `haflinger.pdf` export are the API; every other module is internal ([ADR-012](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-012-public-api.md)).
 
 The official rules run in a worker process that Haflinger starts, within a time limit: `timeout=` on `validate`, `check_german_vat`, `write_cii` and `embed`, by default the environment variable `HAFLINGER_RULES_TIMEOUT` or 60 seconds.

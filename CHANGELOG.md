@@ -7,6 +7,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 ### Added
 
 - `is_credit_note(type_code)` says whether an invoice is a credit note, by its type code (BT-3): `True` for the codes CEN's rule `BR-CL-01` allows in a UBL credit note, in the official rules Haflinger bundles (81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503 and 532), `False` for any other and for `None`.
+- `Skonto`, `skonto_terms(*skontos)` and `read_skonto(payment_terms)` write early-payment discounts into the payment terms (BT-20) and read them from it, as lines such as `#SKONTO#TAGE=14#PROZENT=2.00#`, in the form XRechnung's rule `BR-DE-18` checks. `skonto_terms` refuses with `InvoiceWriteError` a value it would have to round; `read_skonto` leaves out lines of any other form.
 
 ### Fixed
 
