@@ -21,6 +21,9 @@ type code (BT-3) and the codes the bundled official rules give a credit note; `s
 writes early-payment discounts (`Skonto`) into the payment terms (BT-20) in XRechnung's form, and
 `read_skonto` reads them from it (REQ-001).
 
+Each finding names the business terms it concerns in `terms`, where they can be told
+(REQ-002-PRS-F016).
+
 `haflinger.pdf`, with the extra `pdf`, takes the invoice out of a ZUGFeRD PDF with
 `extract_xml(data)` and puts CII of the first target profile, EN 16931, into one with
 `embed(pdf, xml)`. `InvoiceReadError` refuses input that can't be read, and from `validate` also

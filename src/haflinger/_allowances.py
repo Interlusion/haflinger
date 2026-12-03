@@ -109,7 +109,9 @@ def allowances_and_charges(
         is_charge, value = _indicated(node, indicator, either)
         if is_charge is None:
             node.drop(
-                f"{either} whose charge indicator is neither true nor false ({value!r}) is left out"
+                f"{either} whose charge indicator is neither true nor false ({value!r})"
+                " is left out",
+                either,
             )
             continue
         group = none_if_empty(read(node, charge if is_charge else allowance))
@@ -137,7 +139,7 @@ def price_allowance(
         if is_charge is False:
             allowances.append(node)
         else:
-            node.drop(f"{label} that isn't an allowance ({value!r}) is left out")
+            node.drop(f"{label} that isn't an allowance ({value!r}) is left out", label)
     return first_group(allowances, label)
 
 

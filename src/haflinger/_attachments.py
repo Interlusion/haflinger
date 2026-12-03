@@ -28,7 +28,9 @@ def attachment(
         node.malformed("BT-125", "Base64", text)
         return None
     return Attachment(
-        content=content, mime_code=node.attribute(mime_code), filename=node.attribute(filename)
+        content=content,
+        mime_code=node.attribute(mime_code, "BT-125-1"),
+        filename=node.attribute(filename, "BT-125-2"),
     )
 
 

@@ -48,6 +48,8 @@ xml = write_cii(replace(invoice, specification_id=TARGET_PROFILES[0]))
 
 `is_valid` judges the rules that ran: where BT-24 names no supported profile, or none, `validate` runs CEN's EN 16931 rules alone and adds a `HAFL-PROFILE` warning. Reading's findings are no verdict, and an `InvoiceWriteError` is a refusal whatever findings it holds.
 
+Each finding names the business terms it concerns in `terms`, such as `("BT-3",)` for an invoice type code the code list doesn't hold, so that it can be shown beside the field for that term: the terms the rule's text names, or else the fields read from the element the finding is located at; empty where none is known ([REQ-002-PRS-F016](https://github.com/Interlusion/haflinger/blob/main/docs/specs/req-002-conformance.md#req-002-prs-f016-the-terms-of-a-finding)).
+
 Where German invoicing law (§14 UStG) governs an invoice, which the caller decides, `check_german_vat(data)` reports what §14(4) UStG asks beyond the rules of its profile, with KoSIT's German rules on any profile: the time of supply, and city and post code of seller and buyer. Factur-X MINIMUM and BASIC WL get `HAFL-DE-PROFILE` instead, as they are no e-invoices under §14(1) UStG. Every finding is meant to be shown, whatever its flag; `is_valid` isn't for them. Its docstring lists what it doesn't check ([ADR-014](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-014-german-vat-checks.md)).
 
 `is_credit_note(invoice.type_code)` says whether an invoice is a credit note, by its type code (BT-3) and the codes the bundled official rules give a credit note, 381 and 81 among them.

@@ -17,7 +17,8 @@ def attributes(
             for other in node.holding(term, path):
                 other.drop(
                     f"{term} as {path}, which only Factur-X EXTENDED allows, is left out:"
-                    f" {other.value!r}"
+                    f" {other.value!r}",
+                    term,
                 )
     return tuple(
         attribute
@@ -40,8 +41,8 @@ def classifications(
     return tuple(
         ItemClassification(
             value=code.value,
-            scheme=code.attribute(scheme),
-            scheme_version=code.attribute(version),
+            scheme=code.attribute(scheme, "BT-158-1"),
+            scheme_version=code.attribute(version, "BT-158-2"),
         )
         for code in codes
     )

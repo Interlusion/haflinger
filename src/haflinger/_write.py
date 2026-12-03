@@ -5,9 +5,10 @@ from typing import cast
 from haflinger import _cii, _saxon, _xsd
 from haflinger._errors import InvoiceReadError, InvoiceWriteError
 from haflinger._findings import INVALID, Finding
+from haflinger._input import open_invoice
 from haflinger._model import Invoice
-from haflinger._validation import FACTUR_X_EN16931, check_rules
-from haflinger._xml import quoted
+from haflinger._validation import FACTUR_X_EN16931, check_rules, with_terms
+from haflinger._xml import MAX_SIZE, quoted
 
 # REQ-004-PRS-F002, by BT-24 exactly as given. A ZUGFeRD PDF labels EN 16931 Factur-X EN 16931.
 EN16931 = "urn:cen.eu:en16931:2017"
@@ -49,15 +50,18 @@ def check_written(
     profile `specification_id` to hand out (REQ-004-PRS-F004, REQ-004-PRS-F005): for EN 16931,
     which a ZUGFeRD PDF labels Factur-X EN 16931, FeRD's schema and rules of that profile too."""
     factur_x = specification_id == EN16931
-    findings = tuple(_xsd.check_cii(document, factur_x_en16931=factur_x))
-    if findings:
-        return findings  # the rules run only on a schema-valid invoice (REQ-002-PRS-F011)
+    schema = _xsd.check_cii(document, factur_x_en16931=factur_x)
+    if schema:  # the rules run only on a schema-valid invoice (REQ-002-PRS-F011)
+        try:
+            return with_terms(open_invoice(document, MAX_SIZE, pdf=""), schema)
+        except InvoiceReadError:  # beyond reading's limits: the findings without their terms
+            return tuple(schema)
     try:
         also = [FACTUR_X_EN16931] if factur_x else []
         return check_rules(document, *also, timeout=timeout)
     except InvoiceReadError as error:
         raise InvoiceWriteError(
-            f"the invoice can't be validated: {error}", findings=findings, document=document
+            f"the invoice can't be validated: {error}", document=document
         ) from None
 
 

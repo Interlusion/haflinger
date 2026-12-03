@@ -167,7 +167,7 @@ def read(root: Node, specification_id: str | None, *, credit_note: bool) -> Invo
         tender_or_lot_reference=root.text("cac:OriginatorDocumentReference/cbc:ID", "BT-17"),
         invoiced_object_id=None
         if invoiced is None
-        else identifier(invoiced.first("cbc:ID", "BT-18")),
+        else identifier(invoiced.first("cbc:ID", "BT-18"), "BT-18"),
         buyer_accounting_reference=root.text("cbc:AccountingCost", "BT-19"),
         payment_terms=root.text("cac:PaymentTerms/cbc:Note", "BT-20"),
         business_process=root.text("cbc:ProfileID", "BT-23"),
@@ -283,7 +283,8 @@ def _subtotals(tax_totals: list[Node], vat_total: Node | None) -> list[Node]:
             if subtotal.holds_value():
                 subtotal.drop(
                     "BG-23 of a cac:TaxTotal other than the one giving the VAT breakdown"
-                    " is left out"
+                    " is left out",
+                    "BG-23",
                 )
     if source is None:
         return []
@@ -337,7 +338,9 @@ def _party(party: Node | None, terms: PartyTerms) -> Party | None:
         additional_legal_information=None
         if terms.additional_legal_information is None
         else _text(entity, "cbc:CompanyLegalForm", terms.additional_legal_information),
-        electronic_address=identifier(party.first("cbc:EndpointID", terms.electronic_address)),
+        electronic_address=identifier(
+            party.first("cbc:EndpointID", terms.electronic_address), terms.electronic_address
+        ),
         **_address(address, terms.address),
         contact=None
         if contact_element is None
@@ -364,7 +367,7 @@ def _identifier_nodes(party: Node | None, term: str, *, creditor: bool) -> list[
 def _legal_registration(entity: Node | None, term: str) -> Identifier | None:
     """The legal registration identifier (BT-30, BT-47, BT-61) of a cac:PartyLegalEntity, with
     its scheme."""
-    return None if entity is None else identifier(entity.first("cbc:CompanyID", term))
+    return None if entity is None else identifier(entity.first("cbc:CompanyID", term), term)
 
 
 def _tax_identifiers(
@@ -390,14 +393,16 @@ def _tax_identifiers(
                 if (content := node.content) is not None:
                     node.drop(
                         f"{vat_term} in a cac:PartyTaxScheme of the tax scheme {kind!r}, not VAT,"
-                        f" is left out: {quoted(content)}"
+                        f" is left out: {quoted(content)}",
+                        vat_term,
                     )
         elif kind is None:
             for node in scheme.findall("cbc:CompanyID"):
                 if (content := node.content) is not None:
                     node.drop(
                         f"{' or '.join(terms)} in a cac:PartyTaxScheme without {_TAX_SCHEME}"
-                        f" is left out: {quoted(content)}"
+                        f" is left out: {quoted(content)}",
+                        *terms,
                     )
     vat_id = first_of(vat_ids, vat_term)
     tax_id = None if tax_term is None else first_of(tax_ids, tax_term)
@@ -516,7 +521,7 @@ def _payment_instructions(
         (node, name)
         for m in means
         for node in m.findall("cbc:PaymentMeansCode")
-        if (name := node.attribute("name")) is not None
+        if (name := node.attribute("name", "BT-82")) is not None
     ]
     remittances = [(n, n.value or "") for m in means for n in m.holding("BT-83", "cbc:PaymentID")]
     transfers = [
@@ -564,7 +569,8 @@ def _direct_debit(
     if mandate is None:
         for node in creditors:
             node.drop(
-                f"BT-90 without a direct debit (cac:PaymentMandate) is left out: {node.value!r}"
+                f"BT-90 without a direct debit (cac:PaymentMandate) is left out: {node.value!r}",
+                "BT-90",
             )
         return None
     creditor = first_of(creditors, "BT-90")
@@ -632,7 +638,7 @@ def _allowance_charge(node: Node, terms: AllowanceChargeTerms) -> AllowanceCharg
 
 
 def _vat_breakdown(subtotal: Node) -> VatBreakdown:
-    category = subtotal.group("cac:TaxCategory", "BT-118 to BT-121 (cac:TaxCategory)")
+    category = subtotal.group("cac:TaxCategory", "BT-118, BT-119, BT-120, BT-121 (cac:TaxCategory)")
     return VatBreakdown(
         taxable_amount=subtotal.decimal("cbc:TaxableAmount", "BT-116"),
         tax_amount=subtotal.decimal("cbc:TaxAmount", "BT-117"),
@@ -687,9 +693,9 @@ def _line(line: Node, quantity_path: str) -> InvoiceLine:
         note=line.text("cbc:Note", "BT-127"),
         object_id=None
         if line_object is None
-        else identifier(line_object.first("cbc:ID", "BT-128")),
+        else identifier(line_object.first("cbc:ID", "BT-128"), "BT-128"),
         quantity=None if quantity is None else quantity.as_decimal("BT-129"),
-        unit_code=None if unit is None else unit.attribute("unitCode"),
+        unit_code=None if unit is None else unit.attribute("unitCode", "BT-130"),
         net_amount=line.decimal("cbc:LineExtensionAmount", "BT-131"),
         purchase_order_line_reference=line.text("cac:OrderLineReference/cbc:LineID", "BT-132"),
         buyer_accounting_reference=line.text("cbc:AccountingCost", "BT-133"),
@@ -700,7 +706,9 @@ def _line(line: Node, quantity_path: str) -> InvoiceLine:
         price_discount=None if discount is None else discount.decimal("cbc:Amount", "BT-147"),
         gross_price=None if discount is None else discount.decimal("cbc:BaseAmount", "BT-148"),
         base_quantity=None if base_quantity is None else base_quantity.as_decimal("BT-149"),
-        base_quantity_unit_code=None if base_unit is None else base_unit.attribute("unitCode"),
+        base_quantity_unit_code=None
+        if base_unit is None
+        else base_unit.attribute("unitCode", "BT-150"),
         vat_category_code=_text(tax, "cbc:ID", "BT-151"),
         vat_rate=None if tax is None else tax.decimal("cbc:Percent", "BT-152"),
         item_name=_text(item, "cbc:Name", "BT-153"),
@@ -709,7 +717,7 @@ def _line(line: Node, quantity_path: str) -> InvoiceLine:
         buyer_item_id=_text(item, "cac:BuyersItemIdentification/cbc:ID", "BT-156"),
         standard_item_id=None
         if item is None
-        else identifier(item.first("cac:StandardItemIdentification/cbc:ID", "BT-157")),
+        else identifier(item.first("cac:StandardItemIdentification/cbc:ID", "BT-157"), "BT-157"),
         item_classifications=()
         if item is None
         else classifications(

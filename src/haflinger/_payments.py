@@ -21,7 +21,8 @@ def payment_means(
         if first is not None and code is not None and code != first:
             node.drop(
                 "BG-16 appears again with another means code (BT-81); this one is left out with"
-                " the accounts, card and mandate it holds"
+                " the accounts, card and mandate it holds",
+                "BG-16",
             )
             continue
         first = first or code
