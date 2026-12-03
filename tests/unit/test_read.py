@@ -4802,7 +4802,8 @@ def test_a_ubl_vat_entrys_second_tax_category_names_its_terms() -> None:
     assert added(data, UBL) == [
         (
             "HAFL-DROPPED",
-            "BT-118 to BT-121 (cac:TaxCategory) appears more than once; this one is left out",
+            "BT-118, BT-119, BT-120, BT-121 (cac:TaxCategory) appears more than once;"
+            " this one is left out",
         )
     ]
 

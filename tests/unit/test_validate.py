@@ -450,6 +450,7 @@ def test_other_profiles_get_cens_rules_and_hafl_profile(
             flag="warning",
             location=xpath(location),
             text=f"{text}; checked with CEN's EN 16931 rules only, not the profile's own rules",
+            terms=("BT-24",),
         )
     ]
     assert xrechnung_rules(findings) == set()
