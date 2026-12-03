@@ -359,3 +359,18 @@ def editions(text: str) -> list[str]:
     """Every edition `text` names, wherever in it, in order: `Invoice.edition` reads only the
     start of BT-24, the edition check every BT-24's whole text (REQ-002-PRS-F009)."""
     return [match.group(1) for match in _EN16931.finditer(text)]
+
+
+# The type codes (BT-3) CEN's rule BR-CL-01 allows in a UBL credit note's
+# cbc:CreditNoteTypeCode, in the release bundled; a test compares them with it.
+CREDIT_NOTE_CODES = frozenset(
+    {"81", "83", "261", "262", "296", "308", "381", "396", "420", "458", "502", "503", "532"}
+)
+
+
+def is_credit_note(type_code: str | None) -> bool:
+    """Whether an invoice type code (BT-3) is a credit note's, by the list CEN's rule `BR-CL-01`
+    gives for a UBL credit note in the official rules Haflinger bundles; code 81, which UBL allows
+    in an invoice too, is one. Compared as written: `" 381"` and `None` are none
+    (REQ-001-PRS-F007)."""
+    return isinstance(type_code, str) and type_code in CREDIT_NOTE_CODES

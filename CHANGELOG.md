@@ -4,6 +4,10 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Added
+
+- `is_credit_note(type_code)` says whether an invoice is a credit note, by its type code (BT-3): `True` for the codes CEN's rule `BR-CL-01` allows in a UBL credit note, in the official rules Haflinger bundles (81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503 and 532), `False` for any other and for `None`.
+
 ### Fixed
 
 - `read_invoice`'s `HAFL-VALUE` finding for a date that isn't one in its form reads "is not written as a date in the form YYYYMMDD" (CII) or "… YYYY-MM-DD" (UBL). Before, it read "as a date as YYYYMMDD".
