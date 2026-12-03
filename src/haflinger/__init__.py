@@ -16,6 +16,9 @@ An invoice is read into the model, validated with the official rules and written
   it passes the XML Schema and the official rules; otherwise it raises `InvoiceWriteError`, a
   refusal whatever findings it holds (REQ-004).
 
+Beside them, `is_credit_note(invoice.type_code)` says whether an invoice is a credit note, by its
+type code (BT-3) and the codes the bundled official rules give a credit note (REQ-001).
+
 `haflinger.pdf`, with the extra `pdf`, takes the invoice out of a ZUGFeRD PDF with
 `extract_xml(data)` and puts CII of the first target profile, EN 16931, into one with
 `embed(pdf, xml)`. `InvoiceReadError` refuses input that can't be read, and from `validate` also
@@ -49,6 +52,7 @@ from haflinger._model import (
     TaxRepresentative,
     Totals,
     VatBreakdown,
+    is_credit_note,
 )
 from haflinger._read import ReadResult, read_invoice
 from haflinger._validation import check_german_vat, validate
@@ -85,6 +89,7 @@ __all__ = [
     "Totals",
     "VatBreakdown",
     "check_german_vat",
+    "is_credit_note",
     "is_valid",
     "read_invoice",
     "validate",

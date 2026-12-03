@@ -50,6 +50,8 @@ xml = write_cii(replace(invoice, specification_id=TARGET_PROFILES[0]))
 
 Where German invoicing law (§14 UStG) governs an invoice, which the caller decides, `check_german_vat(data)` reports what §14(4) UStG asks beyond the rules of its profile, with KoSIT's German rules on any profile: the time of supply, and city and post code of seller and buyer. Factur-X MINIMUM and BASIC WL get `HAFL-DE-PROFILE` instead, as they are no e-invoices under §14(1) UStG. Every finding is meant to be shown, whatever its flag; `is_valid` isn't for them. Its docstring lists what it doesn't check ([ADR-014](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-014-german-vat-checks.md)).
 
+`is_credit_note(invoice.type_code)` says whether an invoice is a credit note, by its type code (BT-3) and the codes the bundled official rules give a credit note, 381 and 81 among them.
+
 The names `haflinger` and `haflinger.pdf` export are the API; every other module is internal ([ADR-012](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-012-public-api.md)).
 
 The official rules run in a worker process that Haflinger starts, within a time limit: `timeout=` on `validate`, `check_german_vat`, `write_cii` and `embed`, by default the environment variable `HAFLINGER_RULES_TIMEOUT` or 60 seconds.
