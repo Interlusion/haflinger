@@ -7,6 +7,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 ### Added
 
 - `TimeLimitError`, a subclass of `InvoiceReadError`, for a time limit passed, so that a caller tells it from a refusal of the input: `validate` and `check_german_vat` raise it when the official rules don't end within `timeout`, waiting for another call included, and `haflinger.pdf.extract_xml` and `read_invoice` when looking for the invoice in a PDF takes more than 3 s. The rules may end on a later try or with a higher `timeout`; a PDF takes milliseconds, and one past its 3 s is hostile or malformed and fails again. A worker that dies or can't be started, and a `timeout` that isn't valid, stay `InvoiceReadError`; `write_cii` and `embed` keep `InvoiceWriteError`. Code catching `InvoiceReadError` catches it, as before.
+- `invoice_to_data` and `invoice_from_data`: the model as a `dict` that `json.dumps` takes as it is, and back, so that an invoice goes to another process or into storage without pickle. Each group is an object of its present terms by the model's field names, repeated groups are lists, numbers are their `Decimal`'s `str()`, dates `YYYY-MM-DD`, and an attachment's content is Base64 or, with `contents="omit"`, left out. Reading refuses any other form with `InvoiceReadError`, naming the path, such as `lines[1].net_amount`; writing refuses a value its field doesn't take with `InvoiceWriteError`. A round trip gives the same `Invoice`, except that a group without a present term comes back as `None`.
 
 ## [0.5.0] - 2026-12-06
 

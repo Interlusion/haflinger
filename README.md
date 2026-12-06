@@ -56,6 +56,8 @@ Where German invoicing law (§14 UStG) governs an invoice, which the caller deci
 
 Early-payment discounts (Skonto) have no business term in EN 16931; XRechnung states them in the payment terms (BT-20) as lines such as `#SKONTO#TAGE=14#PROZENT=2.00#`. `skonto_terms(Skonto(days=14, percent=Decimal("2.00")))` writes those lines, or `None` for no discount, to put into `Invoice.payment_terms`, and `read_skonto(invoice.payment_terms)` reads them back as `Skonto` values.
 
+`invoice_to_data(invoice)` turns an `Invoice` into a `dict` that `json.dumps` takes as it is, numbers and dates as text and an attachment's content as Base64 or, with `contents="omit"`, left out; `invoice_from_data(data)` turns it back into the same `Invoice` and refuses any other form with `InvoiceReadError`, naming the path, such as `lines[1].net_amount`. An invoice goes so to another process or into storage without pickle ([REQ-001-PRS-F009](https://github.com/Interlusion/haflinger/blob/main/docs/specs/req-001-core.md#req-001-prs-f009-the-model-as-data)).
+
 The names `haflinger` and `haflinger.pdf` export are the API; every other module is internal ([ADR-012](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-012-public-api.md)).
 
 The official rules run in a worker process that Haflinger starts, within a time limit: `timeout=` on `validate`, `check_german_vat`, `write_cii` and `embed`, by default the environment variable `HAFLINGER_RULES_TIMEOUT` or 60 seconds.
