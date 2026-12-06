@@ -2,8 +2,9 @@
 REQ-004-PRS-F007). Needs the extra `pdf`.
 
 A PDF is outside input. pypdf parses it; any failure of pypdf on a malformed PDF becomes an
-`InvoiceReadError`, and the embedded file is inflated here, against `max_size`, never by pypdf
-(REQ-003-PRS-NF001, REQ-003-PRS-NF003). Looking for the invoice stops after `_TIME_LIMIT`.
+`InvoiceReadError`, a PDF without an invoice a `NoInvoiceError`, and the embedded file is
+inflated here, against `max_size`, never by pypdf (REQ-003-PRS-NF001, REQ-003-PRS-NF003).
+Looking for the invoice stops after `_TIME_LIMIT`.
 """
 
 import dataclasses
@@ -33,7 +34,12 @@ except ImportError as error:
     raise ImportError("haflinger.pdf needs the extra 'pdf': install haflinger[pdf]") from error
 
 from haflinger import _cii, _write, _xsd
-from haflinger._errors import InvoiceReadError, InvoiceWriteError
+from haflinger._errors import (
+    InputTooLargeError,
+    InvoiceReadError,
+    InvoiceWriteError,
+    NoInvoiceError,
+)
 from haflinger._input import open_invoice
 from haflinger._model import Invoice
 from haflinger._validation import CEN_ONLY, rule_set
@@ -88,12 +94,13 @@ class _OutOfTime(BaseException):
 
 def extract_xml(data: bytes, *, max_size: int = MAX_SIZE) -> bytes:
     """The invoice embedded in a ZUGFeRD PDF, byte for byte and not parsed. Raises
-    `InvoiceReadError` when the PDF itself exceeds `max_size` or isn't readable, holds no
-    invoice or more than one under the names of `INVOICE_NAMES`, encodes it otherwise than with
-    FlateDecode, without decode parameters or with a predictor of 1, or the invoice exceeds
-    `max_size`; and when looking for the invoice passes the limits of REQ-003-PRS-F007: a tree
-    of embedded files of more than 100 entries or nested deeper than 32 levels, a stream on the
-    way that decodes to more than 2 MB, or more than 3 s."""
+    `NoInvoiceError` when the PDF holds no invoice under the names of `INVOICE_NAMES`, and
+    `InputTooLargeError` when the PDF or the invoice exceeds `max_size`; both are
+    `InvoiceReadError`, which it raises otherwise: when the PDF isn't readable, holds more than
+    one invoice under those names, encodes it otherwise than with FlateDecode, without decode
+    parameters or with a predictor of 1; and when looking for the invoice passes the limits of
+    REQ-003-PRS-F007: a tree of embedded files of more than 100 entries or nested deeper than 32
+    levels, a stream on the way that decodes to more than 2 MB, or more than 3 s."""
     check_bytes(data)
     check_size(data, max_size)
     try:
@@ -207,7 +214,7 @@ def _relates_as_alternative(reader: PdfReader) -> bool:
     root = _dictionary(reader.trailer.get("/Root"))
     associated = None if root is None else _resolved(root.get("/AF"))
     files: list[object] = list(associated) if isinstance(associated, ArrayObject) else []
-    return all(alternative(spec) for _, spec in _embedded_files(reader)) and any(
+    return all(alternative(spec) for _, spec in _embedded_files(reader)[0]) and any(
         alternative(_dictionary(spec)) for spec in files
     )
 
@@ -339,11 +346,17 @@ def _pdfa_part(xmp: bytes) -> str | None:
 
 
 def _extract(reader: PdfReader, max_size: int) -> bytes:
-    files = _embedded_files(reader)
+    files, broken = _embedded_files(reader)
     invoices = [(name, spec) for name, spec in files if name in INVOICE_NAMES]
+    if not invoices and broken:
+        # REQ-003-PRS-F007: what is missing may have been the invoice, so no NoInvoiceError
+        raise InvoiceReadError(
+            "the PDF's catalogue or tree of embedded files is broken: a value is missing or not"
+            " of its type, so the invoice may be in the PDF but can't be found"
+        )
     if not invoices:
         found = ", ".join(sorted(name for name, _ in files)) or "none"
-        raise InvoiceReadError(
+        raise NoInvoiceError(
             f"the PDF holds no invoice under the names {', '.join(sorted(INVOICE_NAMES))};"
             f" its embedded files: {found}"
         )
@@ -362,23 +375,52 @@ def _resolved(value: object) -> object:
     return get_object() if callable(get_object) else value
 
 
+def _absent(resolved: object) -> bool:
+    """Whether a resolved value counts as not given: none, `null`, or a reference to an object
+    that isn't there, which pypdf resolves to `None` (ISO 32000-1, 7.3.9 and 7.3.10)."""
+    return resolved is None or isinstance(resolved, NullObject)
+
+
 def _dictionary(value: object) -> DictionaryObject | None:
     """`value`, resolved if it is a reference, when it is a dictionary."""
     resolved = _resolved(value)
     return resolved if isinstance(resolved, DictionaryObject) else None
 
 
-def _embedded_files(reader: PdfReader) -> list[tuple[str, DictionaryObject]]:
-    """The document's embedded files, each with its name; a name can occur more than once."""
+def _embedded_files(reader: PdfReader) -> tuple[list[tuple[str, DictionaryObject]], bool]:
+    """The document's embedded files, each with its name, a name possibly more than once; and
+    whether the catalogue or the tree is broken: a value not of the type the PDF format gives
+    it, or a name without its file specification. A value `null`, or a reference to an object
+    that isn't there, counts as not given, as the PDF format has it (REQ-003-PRS-F007)."""
+    broken = False
+
+    def given(container: DictionaryObject, key: str, kind: type) -> object:
+        """The value of `key`, resolved; `None` where it isn't given or is broken."""
+        nonlocal broken
+        resolved = _resolved(container.get(key))
+        if _absent(resolved):
+            return None
+        if not isinstance(resolved, kind):
+            broken = True
+            return None
+        return resolved
+
     root = _dictionary(reader.trailer.get("/Root"))
-    names = None if root is None else _dictionary(root.get("/Names"))
+    if root is None:
+        return [], True
+    names = given(root, "/Names", DictionaryObject)
     files: list[tuple[str, DictionaryObject]] = []
     seen: set[int] = set()
-    pending = [] if names is None else [(names.get("/EmbeddedFiles"), 0)]
+    pending: list[tuple[object, int]] = []
+    if isinstance(names, DictionaryObject):
+        pending.append((given(names, "/EmbeddedFiles", DictionaryObject), 0))
     while pending:
         value, depth = pending.pop()
         node = _dictionary(value)
-        if node is None or id(node) in seen:
+        if node is None:
+            broken = broken or not _absent(_resolved(value))
+            continue
+        if id(node) in seen:
             continue
         if depth > _MAX_DEPTH:
             raise InvoiceReadError("the PDF's tree of embedded files is nested too deeply")
@@ -387,13 +429,15 @@ def _embedded_files(reader: PdfReader) -> list[tuple[str, DictionaryObject]]:
             raise InvoiceReadError(
                 f"the PDF's tree of embedded files has more than {_MAX_ENTRIES} entries"
             )
-        kids = _resolved(node.get("/Kids"))
+        kids = given(node, "/Kids", ArrayObject)
         if isinstance(kids, ArrayObject):
             pending.extend((kid, depth + 1) for kid in kids)
-        entries = _resolved(node.get("/Names"))
+        entries = given(node, "/Names", ArrayObject)
         if isinstance(entries, ArrayObject):
+            broken = broken or len(entries) % 2 == 1
             for key, value in zip(entries[::2], entries[1::2], strict=False):
                 spec = _dictionary(value)
+                broken = broken or (spec is None and not _absent(_resolved(value)))
                 if spec is not None and id(spec) not in seen:
                     seen.add(id(spec))
                     if len(seen) > _MAX_ENTRIES:
@@ -401,7 +445,7 @@ def _embedded_files(reader: PdfReader) -> list[tuple[str, DictionaryObject]]:
                             f"the PDF's tree of embedded files has more than {_MAX_ENTRIES} entries"
                         )
                     files.append((str(spec.get("/UF") or spec.get("/F") or key), spec))
-    return files
+    return files, broken
 
 
 def _stream(name: str, spec: DictionaryObject) -> StreamObject:
@@ -459,5 +503,5 @@ def _inflate(name: str, stream: StreamObject, max_size: int) -> bytes:
             " decode; only FlateDecode"
         )
     if len(data) > max_size:
-        raise InvoiceReadError(f"the PDF's {name} is larger than max_size ({max_size:,} bytes)")
+        raise InputTooLargeError(f"the PDF's {name} is larger than max_size ({max_size:,} bytes)")
     return data

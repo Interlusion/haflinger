@@ -54,6 +54,8 @@ PUBLIC = MODEL | {
     "skonto_terms",
     "read_skonto",
     "InvoiceReadError",
+    "NoInvoiceError",
+    "InputTooLargeError",
     "InvoiceWriteError",
 }
 ENTRY_POINTS = ("read_invoice", "validate", "check_german_vat", "write_cii", "extract_xml", "embed")

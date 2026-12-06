@@ -14,6 +14,7 @@ from lxml import etree
 from haflinger import (
     Finding,
     Flag,
+    InputTooLargeError,
     InvoiceReadError,
     is_valid,
     read_invoice,
@@ -148,7 +149,7 @@ def test_refusals(data: bytes, reason: str) -> None:
 
 
 def test_refuses_more_than_max_size() -> None:
-    with pytest.raises(InvoiceReadError, match="larger than max_size"):
+    with pytest.raises(InputTooLargeError, match="larger than max_size"):
         validate(CII.read_bytes(), max_size=1000)
 
 

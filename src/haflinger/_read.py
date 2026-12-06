@@ -23,7 +23,8 @@ def read_invoice(data: bytes, *, max_size: int = MAX_SIZE) -> ReadResult:
     element. With the extra `pdf`, read a ZUGFeRD PDF through the invoice
     `haflinger.pdf.extract_xml` takes out of it, `max_size` bounding the PDF and the invoice.
     Raises `InvoiceReadError` for input that can't be read, and for a PDF when the extra isn't
-    installed (REQ-003-PRS-F006, REQ-003-PRS-F007)."""
+    installed (REQ-003-PRS-F006, REQ-003-PRS-F007): `InputTooLargeError` for input larger than
+    `max_size` (REQ-001-PRS-NF003), and `NoInvoiceError` for a PDF that holds no invoice."""
     check_bytes(data)
     if is_pdf(data):
         return _read_pdf(data, max_size)
@@ -57,4 +58,6 @@ def _read_pdf(data: bytes, max_size: int) -> ReadResult:
     try:
         return read_invoice(xml, max_size=max_size)
     except InvoiceReadError as error:
-        raise InvoiceReadError(f"the PDF's embedded invoice: {error}") from None
+        # the same exception, its class and attributes kept, as callers tell refusals by them
+        error.args = (f"the PDF's embedded invoice: {error}", *error.args[1:])
+        raise error from None

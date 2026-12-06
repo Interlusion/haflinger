@@ -23,6 +23,7 @@ from haflinger import (
     Delivery,
     DirectDebit,
     Identifier,
+    InputTooLargeError,
     Invoice,
     InvoiceLine,
     InvoiceReadError,
@@ -456,6 +457,8 @@ def test_reads_an_invoice_that_names_no_edition_as_2017() -> None:
 def test_refuses_input_larger_than_max_size() -> None:
     reason = refusal(CII, max_size=len(CII) - 1)
     assert f"{len(CII) - 1:,}" in reason
+    with pytest.raises(InputTooLargeError):
+        read_invoice(CII, max_size=len(CII) - 1)
 
 
 def test_reads_input_as_large_as_max_size() -> None:

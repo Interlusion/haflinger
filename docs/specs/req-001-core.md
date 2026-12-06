@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.35 |
-| **Date** | 2026-12-03 |
+| **Version** | 0.36 |
+| **Date** | 2026-12-06 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -301,7 +301,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Description**: `haflinger` and `haflinger.pdf` SHALL be the library's only public modules; the name of every other module of the package SHALL start with an underscore. The public names SHALL be those their `__all__` lists, each importable from its module:
 
-- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError` and `InvoiceWriteError`.
+- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError`, its subclasses `NoInvoiceError` (REQ-003-PRS-F007) and `InputTooLargeError` (REQ-001-PRS-NF003), and `InvoiceWriteError`.
 - `haflinger.pdf`, with the extra `pdf`: `extract_xml` (REQ-003-PRS-F007) and `embed` (REQ-004-PRS-F007).
 
 The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. Every other name, and every name in a module whose name starts with an underscore, is internal.
@@ -346,11 +346,11 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 
 #### REQ-001-PRS-NF003: Size limit
 
-**Description**: Every entry point that takes outside input (`read_invoice`, `validate`, `check_german_vat`, `haflinger.pdf.extract_xml`) SHALL take a keyword argument `max_size`, in bytes, by default 100 MiB (104,857,600 bytes), and SHALL refuse input larger than it before parsing it. XML embedded in a PDF SHALL count against the same limit, checked while it is decompressed.
+**Description**: Every entry point that takes outside input (`read_invoice`, `validate`, `check_german_vat`, `haflinger.pdf.extract_xml`) SHALL take a keyword argument `max_size`, in bytes, by default 100 MiB (104,857,600 bytes), and SHALL refuse input larger than it before parsing it, with `haflinger.InputTooLargeError`, a subclass of `InvoiceReadError`. XML embedded in a PDF SHALL count against the same limit, checked while it is decompressed, and is refused alike.
 
-**Related URS**: REQ-001-URS-NF003 | **Rationale**: The default lies above the largest real invoice seen, 61.1 MB in the ZUGFeRD corpus; a caller with less memory to spare passes a lower `max_size`. The memory reading takes is measured (REQ-003-PRS-NF002).
+**Related URS**: REQ-001-URS-NF003 | **Rationale**: The default lies above the largest real invoice seen, 61.1 MB in the ZUGFeRD corpus; a caller with less memory to spare passes a lower `max_size`. The limit is the caller's, so a refusal by it has a class of its own: the caller can say so, or retry with a higher limit, without matching the reason's text. The memory reading takes is measured (REQ-003-PRS-NF002).
 
-**Definition of Done**: for each entry point, a test with a `max_size` below the input's size gets a refusal naming the limit, and a test reads an input just below it; a PDF whose embedded file inflates beyond `max_size` is refused without inflating it completely (test, REQ-003).
+**Definition of Done**: for each entry point, a test with a `max_size` below the input's size gets an `InputTooLargeError` naming the limit, and a test reads an input just below it; a PDF whose embedded file inflates beyond `max_size` is refused with an `InputTooLargeError` without inflating it completely, from `extract_xml` and from `read_invoice` (tests, REQ-003).
 
 ## Acceptance Criteria
 
