@@ -33,7 +33,15 @@ from pypdf.generic import (
     StreamObject,
 )
 
-from haflinger import InvoiceReadError, InvoiceWriteError, ReadResult, read_invoice, write_cii
+from haflinger import (
+    InputTooLargeError,
+    InvoiceReadError,
+    InvoiceWriteError,
+    NoInvoiceError,
+    ReadResult,
+    read_invoice,
+    write_cii,
+)
 from haflinger.pdf import embed, extract_xml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -145,14 +153,20 @@ def test_reads_ubl_embedded_as_xrechnung() -> None:
     ids=["unreadable", "no-invoice", "two-invoices", "other-filter", "cut-off"],
 )
 def test_extract_refusals(data: bytes, reason: str) -> None:
-    with pytest.raises(InvoiceReadError, match=re.escape(reason)):
+    with pytest.raises(InvoiceReadError, match=re.escape(reason)) as refused:
         extract_xml(data)
+    # REQ-003-PRS-F007: only a readable PDF without an invoice is no invoice
+    no_invoice = reason.startswith("its embedded files")
+    assert isinstance(refused.value, NoInvoiceError) is no_invoice
+    assert not isinstance(refused.value, InputTooLargeError)
 
 
 def test_extract_refuses_more_than_max_size() -> None:
     data = VALID[0].read_bytes()
-    with pytest.raises(InvoiceReadError, match="larger than max_size"):
+    with pytest.raises(InputTooLargeError, match="larger than max_size"):
         extract_xml(data, max_size=len(data) - 1)
+    with pytest.raises(InputTooLargeError, match="larger than max_size"):
+        read_invoice(data, max_size=len(data) - 1)
 
 
 # REQ-003-PRS-F006: refusals of read_invoice for PDFs
@@ -214,7 +228,7 @@ def test_an_embedded_file_counts_against_max_size_as_it_is_inflated() -> None:
     assert len(data) < 1024 * 1024
     tracemalloc.start()
     try:
-        with pytest.raises(InvoiceReadError, match="larger than max_size"):
+        with pytest.raises(InputTooLargeError, match="larger than max_size"):
             extract_xml(data, max_size=1024 * 1024)
         _, peak = tracemalloc.get_traced_memory()
     finally:
@@ -680,7 +694,7 @@ def test_read_invoice_hands_max_size_to_the_pdf() -> None:
     stream = b"".join(bomb.compress(bytes(1024 * 1024)) for _ in range(8)) + bomb.flush()
     data = with_embedded_stream(b"factur-x.xml", stream, b"/Filter /FlateDecode ")
     with pytest.raises(
-        InvoiceReadError, match=re.escape("the PDF's factur-x.xml is larger than max_size")
+        InputTooLargeError, match=re.escape("the PDF's factur-x.xml is larger than max_size")
     ):
         read_invoice(data, max_size=1024 * 1024)
 
@@ -1200,8 +1214,10 @@ def test_extract_names_the_embedded_files_when_none_is_the_invoice(data: bytes, 
         "the PDF holds no invoice under the names ZUGFeRD-invoice.xml, factur-x.xml,"
         f" xrechnung.xml, zugferd-invoice.xml; its embedded files: {found}"
     )
-    with pytest.raises(InvoiceReadError, match=re.escape(reason)):
+    with pytest.raises(NoInvoiceError, match=re.escape(reason)):
         extract_xml(data)
+    with pytest.raises(NoInvoiceError, match=re.escape(reason)):
+        read_invoice(data)
 
 
 def test_extracts_the_invoice_among_other_embedded_files() -> None:
@@ -1338,3 +1354,71 @@ def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
     factur_x_writing(monkeypatch, change)
     with pytest.raises(InvoiceWriteError, match="doesn't carry the invoice as given"):
         embed(PDFA, XML)
+
+
+# ITEM-014: refusals a caller tells apart
+
+
+def test_the_refusals_a_caller_tells_apart_are_read_refusals() -> None:
+    """REQ-003-PRS-F007, REQ-001-PRS-NF003: a caller catching InvoiceReadError still catches
+    them."""
+    assert issubclass(NoInvoiceError, InvoiceReadError)
+    assert issubclass(InputTooLargeError, InvoiceReadError)
+    assert not issubclass(NoInvoiceError, InputTooLargeError)
+    assert not issubclass(InputTooLargeError, NoInvoiceError)
+
+
+def test_an_xml_under_another_name_is_no_invoice() -> None:
+    """REQ-003-PRS-F007: the four names set what Haflinger takes for the invoice."""
+    with pytest.raises(NoInvoiceError, match=re.escape("its embedded files: invoice.xml")):
+        extract_xml(attached("invoice.xml", XML))
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        raw_pdf(b"(not a dictionary)", PAGES),
+        raw_pdf(b"<< /Type /Catalog /Pages 2 0 R /Names (x) >>", PAGES),
+        raw_pdf(b"<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles (x) >> >>", PAGES),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Kids (x) >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Kids [(x)] >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Names (x) >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Names [(factur-x.xml) (x)] >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Names [(factur-x.xml)] >>"),
+    ],
+    ids=[
+        "catalogue",
+        "names",
+        "tree",
+        "kids",
+        "node",
+        "node-names",
+        "file-specification",
+        "name-without-file-specification",
+    ],
+)
+def test_a_broken_tree_is_no_proof_of_no_invoice(data: bytes) -> None:
+    """REQ-003-PRS-F007: what isn't of its type may have led to the invoice; the PDF is
+    broken."""
+    with pytest.raises(InvoiceReadError, match="is broken") as refused:
+        extract_xml(data)
+    assert not isinstance(refused.value, NoInvoiceError)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        raw_pdf(b"<< /Type /Catalog /Pages 2 0 R /Names null >>", PAGES),
+        raw_pdf(b"<< /Type /Catalog /Pages 2 0 R /Names 9 0 R >>", PAGES),
+        raw_pdf(b"<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 9 0 R >> >>", PAGES),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Kids null >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Kids [9 0 R null] >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Names 9 0 R >>"),
+        raw_pdf(CATALOGUE, PAGES, b"<< /Names [(factur-x.xml) 9 0 R (a.pdf) null] >>"),
+    ],
+    ids=["names", "names-missing", "tree", "kids", "node", "node-names", "file-specification"],
+)
+def test_a_null_or_a_missing_object_is_not_given(data: bytes) -> None:
+    """REQ-003-PRS-F007: as the PDF format has it (ISO 32000-1, 7.3.9, 7.3.10)."""
+    with pytest.raises(NoInvoiceError, match=re.escape("its embedded files: none")):
+        extract_xml(data)

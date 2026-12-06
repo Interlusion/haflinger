@@ -8,7 +8,7 @@ from pathlib import Path
 import defusedxml.ElementTree
 import pytest
 
-from haflinger import Finding, InvoiceReadError, check_german_vat, validate
+from haflinger import Finding, InputTooLargeError, InvoiceReadError, check_german_vat, validate
 from haflinger.pdf import extract_xml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -147,7 +147,7 @@ def test_refuses_what_validate_refuses(data: object) -> None:
 
 
 def test_refuses_more_than_max_size() -> None:
-    with pytest.raises(InvoiceReadError, match="larger than max_size"):
+    with pytest.raises(InputTooLargeError, match="larger than max_size"):
         check_german_vat(CII.read_bytes(), max_size=1000)
 
 
