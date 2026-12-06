@@ -53,6 +53,8 @@ PUBLIC = MODEL | {
     "Skonto",
     "skonto_terms",
     "read_skonto",
+    "invoice_to_data",
+    "invoice_from_data",
     "InvoiceReadError",
     "NoInvoiceError",
     "InputTooLargeError",
