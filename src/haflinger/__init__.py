@@ -27,11 +27,18 @@ Each finding names the business terms it concerns in `terms`, where they can be 
 `haflinger.pdf`, with the extra `pdf`, takes the invoice out of a ZUGFeRD PDF with
 `extract_xml(data)` and puts CII of the first target profile, EN 16931, into one with
 `embed(pdf, xml)`. `InvoiceReadError` refuses input that can't be read, and from `validate` also
-says that the rules gave no verdict, as when they took longer than their time limit. The names
+says that the rules gave no verdict, as when they took longer than their time limit. Two of its
+subclasses let a caller tell refusals apart: `NoInvoiceError`, a PDF that holds no invoice, such as
+a scanned paper invoice, and `InputTooLargeError`, input larger than `max_size`. The names
 in `__all__` here and in `haflinger.pdf` are the API; every other module is internal (ADR-012).
 """
 
-from haflinger._errors import InvoiceReadError, InvoiceWriteError
+from haflinger._errors import (
+    InputTooLargeError,
+    InvoiceReadError,
+    InvoiceWriteError,
+    NoInvoiceError,
+)
 from haflinger._findings import Finding, Flag, is_valid
 from haflinger._model import (
     AllowanceCharge,
@@ -75,12 +82,14 @@ __all__ = [
     "Finding",
     "Flag",
     "Identifier",
+    "InputTooLargeError",
     "Invoice",
     "InvoiceLine",
     "InvoiceReadError",
     "InvoiceWriteError",
     "ItemAttribute",
     "ItemClassification",
+    "NoInvoiceError",
     "Note",
     "Party",
     "Payee",

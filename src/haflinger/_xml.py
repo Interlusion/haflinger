@@ -17,7 +17,7 @@ from xml.etree.ElementTree import Element, ParseError
 import defusedxml.ElementTree
 from defusedxml import DefusedXmlException
 
-from haflinger._errors import InvoiceReadError
+from haflinger._errors import InputTooLargeError, InvoiceReadError
 from haflinger._findings import TERM, Finding, Flag, named_terms
 
 MAX_SIZE = 100 * 1024 * 1024  # REQ-001-PRS-NF003
@@ -42,7 +42,7 @@ def check_bytes(data: object) -> None:
 
 def check_size(data: bytes, max_size: int) -> None:
     if len(data) > max_size:
-        raise InvoiceReadError(
+        raise InputTooLargeError(
             f"the input is {len(data):,} bytes, larger than max_size ({max_size:,} bytes)"
         )
 

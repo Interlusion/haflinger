@@ -4,6 +4,10 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Added
+
+- `NoInvoiceError` and `InputTooLargeError`, subclasses of `InvoiceReadError`, so that a caller tells two refusals apart without matching the reason's text. `haflinger.pdf.extract_xml` and `read_invoice` raise `NoInvoiceError` for a readable PDF that holds no embedded invoice, such as a scanned paper invoice, an XML under another name than the four invoice names included; a PDF that isn't readable, or holds an invoice that isn't taken out, stays `InvoiceReadError`, and so does one whose catalogue or tree of embedded files is broken, with a reason of its own, where before it was said to hold no invoice. Every entry point that takes `max_size` raises `InputTooLargeError` for input larger than it, and `extract_xml` and `read_invoice` also for an embedded invoice that inflates beyond it. Code catching `InvoiceReadError` catches both, as before.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
