@@ -15,7 +15,7 @@ Decisions about Haflinger. The architecture they shape is in the [arc42 overview
 | [ADR-009](ADR-009-licences-and-name.md) | Apache-2.0, the licences of what is vendored, and a name without ERPNext or Frappe | Accepted | 2026-11-20 |
 | [ADR-010](ADR-010-saxon-in-a-worker-process.md) | Saxon runs in a worker process, never in the caller's | Accepted | 2026-11-26 |
 | [ADR-011](ADR-011-attached-documents.md) | Attached documents in the model, as bytes, within the input's size limit | Accepted | 2026-11-20 |
-| [ADR-012](ADR-012-public-api.md) | Two public modules, the rest private, the API what their `__all__` lists | Accepted | 2026-12-03 |
+| [ADR-012](ADR-012-public-api.md) | Two public modules, the rest private, the API what their `__all__` lists | Accepted | 2026-12-06 |
 | [ADR-013](ADR-013-releases.md) | Releases: SemVer, a changelog, and PyPI from a tag through Trusted Publishing | Accepted | 2026-11-20 |
 | [ADR-014](ADR-014-german-vat-checks.md) | German VAT checks with KoSIT's German rules, on any invoice the caller names | Accepted | 2026-11-26 |
 
