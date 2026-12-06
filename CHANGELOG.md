@@ -4,6 +4,8 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-06
+
 ### Added
 
 - `TimeLimitError`, a subclass of `InvoiceReadError`, for a time limit passed, so that a caller tells it from a refusal of the input: `validate` and `check_german_vat` raise it when the official rules don't end within `timeout`, waiting for another call included, and `haflinger.pdf.extract_xml` and `read_invoice` when looking for the invoice in a PDF takes more than 3 s. The rules may end on a later try or with a higher `timeout`; a PDF takes milliseconds, and one past its 3 s is hostile or malformed and fails again. A worker that dies or can't be started, and a `timeout` that isn't valid, stay `InvoiceReadError`; `write_cii` and `embed` keep `InvoiceWriteError`. Code catching `InvoiceReadError` catches it, as before.
@@ -104,4 +106,5 @@ The first release, an alpha; the README lists its known limits.
 [0.3.1]: https://github.com/Interlusion/haflinger/compare/v0.3.0...v0.3.1
 [0.4.0]: https://github.com/Interlusion/haflinger/compare/v0.3.1...v0.4.0
 [0.5.0]: https://github.com/Interlusion/haflinger/compare/v0.4.0...v0.5.0
-[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.5.0...HEAD
+[0.6.0]: https://github.com/Interlusion/haflinger/compare/v0.5.0...v0.6.0
+[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.6.0...HEAD
