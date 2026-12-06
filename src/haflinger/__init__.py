@@ -19,7 +19,9 @@ An invoice is read into the model, validated with the official rules and written
 Beside them, `is_credit_note(invoice.type_code)` says whether an invoice is a credit note, by its
 type code (BT-3) and the codes the bundled official rules give a credit note; `skonto_terms`
 writes early-payment discounts (`Skonto`) into the payment terms (BT-20) in XRechnung's form, and
-`read_skonto` reads them from it (REQ-001).
+`read_skonto` reads them from it (REQ-001). `invoice_to_data(invoice)` turns an `Invoice` into
+data that `json.dumps` takes as it is, and `invoice_from_data(data)` turns it back, refusing any
+other form, so that an invoice goes to another process or into storage without pickle (REQ-001).
 
 Each finding names the business terms it concerns in `terms`, where they can be told
 (REQ-002-PRS-F016).
@@ -34,6 +36,7 @@ passed, no verdict on the invoice. The names
 in `__all__` here and in `haflinger.pdf` are the API; every other module is internal (ADR-012).
 """
 
+from haflinger._data import invoice_from_data, invoice_to_data
 from haflinger._errors import (
     InputTooLargeError,
     InvoiceReadError,
@@ -108,6 +111,8 @@ __all__ = [
     "Totals",
     "VatBreakdown",
     "check_german_vat",
+    "invoice_from_data",
+    "invoice_to_data",
     "is_credit_note",
     "is_valid",
     "read_invoice",
