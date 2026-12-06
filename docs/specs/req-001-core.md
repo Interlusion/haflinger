@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.36 |
+| **Version** | 0.37 |
 | **Date** | 2026-12-06 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -301,7 +301,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Description**: `haflinger` and `haflinger.pdf` SHALL be the library's only public modules; the name of every other module of the package SHALL start with an underscore. The public names SHALL be those their `__all__` lists, each importable from its module:
 
-- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError`, its subclasses `NoInvoiceError` (REQ-003-PRS-F007) and `InputTooLargeError` (REQ-001-PRS-NF003), and `InvoiceWriteError`.
+- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError`, its subclasses `NoInvoiceError` (REQ-003-PRS-F007), `InputTooLargeError` (REQ-001-PRS-NF003) and `TimeLimitError` (REQ-002-PRS-NF004), and `InvoiceWriteError`.
 - `haflinger.pdf`, with the extra `pdf`: `extract_xml` (REQ-003-PRS-F007) and `embed` (REQ-004-PRS-F007).
 
 The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. Every other name, and every name in a module whose name starts with an underscore, is internal.
