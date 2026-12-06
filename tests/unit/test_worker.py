@@ -23,6 +23,7 @@ from haflinger import (
     Finding,
     InvoiceReadError,
     InvoiceWriteError,
+    TimeLimitError,
     _saxon,
     check_german_vat,
     is_valid,
@@ -66,7 +67,7 @@ def no_variable(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_validate_gives_up_after_its_timeout() -> None:
     start = time.monotonic()
-    with pytest.raises(InvoiceReadError, match=r"took longer than 0\.5 s"):
+    with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
         validate(SLOW, timeout=0.5)
     assert time.monotonic() - start < 1.5
     assert is_valid(validate(CII.read_bytes()))
@@ -76,7 +77,7 @@ def test_check_german_vat_gives_up_after_its_timeout() -> None:
     """Its stylesheet is quick on `SLOW`, whose cost lies in CEN's rules; compiling it in a new
     worker isn't."""
     _saxon.clear_caches()
-    with pytest.raises(InvoiceReadError, match=r"took longer than 0\.05 s"):
+    with pytest.raises(TimeLimitError, match=r"took longer than 0\.05 s"):
         check_german_vat(CII.read_bytes(), timeout=0.05)
     assert isinstance(check_german_vat(CII.read_bytes()), tuple)
 
@@ -100,14 +101,14 @@ def test_embed_gives_up_after_its_timeout() -> None:
 def test_the_variable_sets_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(VARIABLE, "0.5")
     start = time.monotonic()
-    with pytest.raises(InvoiceReadError, match=r"took longer than 0\.5 s"):
+    with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
         validate(SLOW)
     assert time.monotonic() - start < 1.5
 
 
 def test_an_explicit_timeout_overrides_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(VARIABLE, "60")
-    with pytest.raises(InvoiceReadError, match=r"took longer than 0\.5 s"):
+    with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
         validate(SLOW, timeout=0.5)
     monkeypatch.setenv(VARIABLE, "abc")
     assert is_valid(validate(CII.read_bytes(), timeout=60))
@@ -118,14 +119,16 @@ INVALID = [0, -1, float("nan"), float("inf"), 1e10, 10**400, 31_536_000.5, True,
 
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_validate_refuses_an_invalid_timeout(timeout: Any) -> None:
-    with pytest.raises(InvoiceReadError, match="timeout"):
+    with pytest.raises(InvoiceReadError, match="timeout") as refused:
         validate(CII.read_bytes(), timeout=timeout)
+    assert not isinstance(refused.value, TimeLimitError)
 
 
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_check_german_vat_refuses_an_invalid_timeout(timeout: Any) -> None:
-    with pytest.raises(InvoiceReadError, match="timeout"):
+    with pytest.raises(InvoiceReadError, match="timeout") as refused:
         check_german_vat(CII.read_bytes(), timeout=timeout)
+    assert not isinstance(refused.value, TimeLimitError)
 
 
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
@@ -157,8 +160,20 @@ def test_a_call_waiting_behind_a_slow_one_gives_up_alone() -> None:
         slow = pool.submit(validate, SLOW, timeout=60)
         time.sleep(1.0)  # the slow call now holds the worker
         start = time.monotonic()
-        with pytest.raises(InvoiceReadError, match=r"took longer than 0\.5 s"):
+        with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
             validate(CII.read_bytes(), timeout=0.5)
+        assert time.monotonic() - start < 1.5
+        assert "UBL-SR-44" in {finding.rule for finding in slow.result()}
+
+
+def test_a_german_vat_check_waiting_behind_a_slow_call_gives_up_alone() -> None:
+    """REQ-002-PRS-NF004: for check_german_vat too, the wait is a time limit passed."""
+    with ThreadPoolExecutor(1) as pool:
+        slow = pool.submit(validate, SLOW, timeout=60)
+        time.sleep(1.0)  # the slow call now holds the worker
+        start = time.monotonic()
+        with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
+            check_german_vat(CII.read_bytes(), timeout=0.5)
         assert time.monotonic() - start < 1.5
         assert "UBL-SR-44" in {finding.rule for finding in slow.result()}
 
@@ -211,8 +226,9 @@ def test_a_worker_killed_during_a_call_is_reported() -> None:
     killer = threading.Timer(1.0, os.kill, (pid, signal.SIGKILL))
     killer.start()
     try:
-        with pytest.raises(InvoiceReadError, match=r"worker .*died"):
+        with pytest.raises(InvoiceReadError, match=r"worker .*died") as refused:
             validate(SLOW, timeout=60)
+        assert not isinstance(refused.value, TimeLimitError)
     finally:
         killer.cancel()
     assert is_valid(validate(CII.read_bytes()))
@@ -358,21 +374,23 @@ def test_a_worker_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) ->
         raise OSError(24, "Too many open files")
 
     monkeypatch.setattr(subprocess, "Popen", refuse)
-    with pytest.raises(InvoiceReadError, match="can't be started"):
+    with pytest.raises(InvoiceReadError, match="can't be started") as refused:
         validate(CII.read_bytes())
+    assert not isinstance(refused.value, TimeLimitError)
     with pytest.raises(InvoiceWriteError, match="can't be started") as error:
         write_cii(INVOICE)
     assert error.value.document is not None
     monkeypatch.undo()
     monkeypatch.setattr(sys, "executable", "")
-    with pytest.raises(InvoiceReadError, match="can't be started"):
+    with pytest.raises(InvoiceReadError, match="can't be started") as refused:
         validate(CII.read_bytes())
+    assert not isinstance(refused.value, TimeLimitError)
 
 
 def test_a_call_past_its_deadline_before_sending_leaves_the_worker() -> None:
     validate(CII.read_bytes())
     pid = _saxon.worker_pid()
-    with pytest.raises(_saxon.WorkerError, match="took longer"):
+    with pytest.raises(TimeLimitError, match="took longer"):
         _saxon.transform(CII.read_bytes(), "x.xsl", timeout=0.5, started=time.monotonic() - 1)
     assert _saxon.worker_pid() == pid
 
@@ -682,8 +700,9 @@ def test_a_worker_killed_while_taking_a_request_is_reported(
         return written + write(descriptor, data[written:], request)
 
     monkeypatch.setattr(_saxon, "_write", kill_halfway)
-    with pytest.raises(InvoiceReadError, match=r"worker .*died"):
+    with pytest.raises(InvoiceReadError, match=r"worker .*died") as refused:
         validate(SLOW, timeout=30)
+    assert not isinstance(refused.value, TimeLimitError)
     monkeypatch.undo()
     assert is_valid(validate(CII.read_bytes()))
 
@@ -696,13 +715,15 @@ def test_a_thread_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(_saxon, "_helper", None)
     monkeypatch.setattr(_thread, "start_new_thread", refuse)
-    with pytest.raises(InvoiceReadError, match="can't be started"):
+    with pytest.raises(InvoiceReadError, match="can't be started") as refused:
         validate(CII.read_bytes())
+    assert not isinstance(refused.value, TimeLimitError)
     monkeypatch.undo()
     _saxon.clear_caches()
     monkeypatch.setattr(threading.Thread, "start", refuse)
-    with pytest.raises(InvoiceReadError, match="can't be started"):
+    with pytest.raises(InvoiceReadError, match="can't be started") as refused:
         validate(CII.read_bytes())
+    assert not isinstance(refused.value, TimeLimitError)
     monkeypatch.undo()
     assert is_valid(validate(CII.read_bytes()))
 

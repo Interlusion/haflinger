@@ -4,7 +4,7 @@ REQ-004-PRS-F007). Needs the extra `pdf`.
 A PDF is outside input. pypdf parses it; any failure of pypdf on a malformed PDF becomes an
 `InvoiceReadError`, a PDF without an invoice a `NoInvoiceError`, and the embedded file is
 inflated here, against `max_size`, never by pypdf (REQ-003-PRS-NF001, REQ-003-PRS-NF003).
-Looking for the invoice stops after `_TIME_LIMIT`.
+Looking for the invoice stops after `_TIME_LIMIT`, with `TimeLimitError`.
 """
 
 import dataclasses
@@ -39,6 +39,7 @@ from haflinger._errors import (
     InvoiceReadError,
     InvoiceWriteError,
     NoInvoiceError,
+    TimeLimitError,
 )
 from haflinger._input import open_invoice
 from haflinger._model import Invoice
@@ -94,8 +95,9 @@ class _OutOfTime(BaseException):
 
 def extract_xml(data: bytes, *, max_size: int = MAX_SIZE) -> bytes:
     """The invoice embedded in a ZUGFeRD PDF, byte for byte and not parsed. Raises
-    `NoInvoiceError` when the PDF holds no invoice under the names of `INVOICE_NAMES`, and
-    `InputTooLargeError` when the PDF or the invoice exceeds `max_size`; both are
+    `NoInvoiceError` when the PDF holds no invoice under the names of `INVOICE_NAMES`,
+    `InputTooLargeError` when the PDF or the invoice exceeds `max_size`, and `TimeLimitError`
+    when looking for the invoice takes more than 3 s; all are
     `InvoiceReadError`, which it raises otherwise: when the PDF isn't readable, holds more than
     one invoice under those names, encodes it otherwise than with FlateDecode, without decode
     parameters or with a predictor of 1; and when looking for the invoice passes the limits of
@@ -109,7 +111,7 @@ def extract_xml(data: bytes, *, max_size: int = MAX_SIZE) -> bytes:
         with apply_configuration(**_PYPDF_LIMITS), _deadline(_TIME_LIMIT):
             return _extract(PdfReader(io.BytesIO(data)), max_size)
     except _OutOfTime:
-        raise InvoiceReadError(
+        raise TimeLimitError(
             f"the PDF takes more than {_TIME_LIMIT:g} s to look for the invoice in; a ZUGFeRD PDF"
             " takes milliseconds"
         ) from None

@@ -39,6 +39,7 @@ from haflinger import (
     InvoiceWriteError,
     NoInvoiceError,
     ReadResult,
+    TimeLimitError,
     read_invoice,
     write_cii,
 )
@@ -159,6 +160,7 @@ def test_extract_refusals(data: bytes, reason: str) -> None:
     no_invoice = reason.startswith("its embedded files")
     assert isinstance(refused.value, NoInvoiceError) is no_invoice
     assert not isinstance(refused.value, InputTooLargeError)
+    assert not isinstance(refused.value, TimeLimitError)
 
 
 def test_extract_refuses_more_than_max_size() -> None:
@@ -755,8 +757,12 @@ def test_object_streams_just_under_the_limits_are_refused_in_time(
 def test_the_time_limit_refuses_a_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-003-PRS-NF003: the time limit, whatever shapes pypdf itself refuses."""
     monkeypatch.setattr("haflinger.pdf._TIME_LIMIT", 0.0)
-    with pytest.raises(InvoiceReadError, match="takes more than 0 s"):
-        extract_xml(attached("factur-x.xml", XML))
+    data = attached("factur-x.xml", XML)
+    with pytest.raises(TimeLimitError, match="takes more than 0 s"):
+        extract_xml(data)
+    # REQ-003-PRS-F007: read_invoice keeps the class
+    with pytest.raises(TimeLimitError, match="takes more than 0 s"):
+        read_invoice(data)
 
 
 # A profile function in C, as profilers such as pyinstrument set one: `int (*)(PyObject *obj,

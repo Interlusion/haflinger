@@ -18,6 +18,13 @@ class InputTooLargeError(InvoiceReadError):
     (REQ-001-PRS-NF003)."""
 
 
+class TimeLimitError(InvoiceReadError):
+    """A time limit passed: the official rules didn't end within `timeout` (REQ-002-PRS-NF004),
+    or looking for the invoice in a PDF took more than 3 s (REQ-003-PRS-F007). No verdict on
+    the invoice: the rules may end on a later try or with a higher `timeout`; a PDF takes
+    milliseconds, and one past its 3 s is hostile or malformed and fails again."""
+
+
 class InvoiceWriteError(ValueError):
     """An invoice writing refuses, with the reason (REQ-004-PRS-F001, REQ-004-PRS-F007). From
     `write_cii`: before writing without findings or document, after writing with the findings
