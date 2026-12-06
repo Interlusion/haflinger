@@ -24,7 +24,8 @@ def read_invoice(data: bytes, *, max_size: int = MAX_SIZE) -> ReadResult:
     `haflinger.pdf.extract_xml` takes out of it, `max_size` bounding the PDF and the invoice.
     Raises `InvoiceReadError` for input that can't be read, and for a PDF when the extra isn't
     installed (REQ-003-PRS-F006, REQ-003-PRS-F007): `InputTooLargeError` for input larger than
-    `max_size` (REQ-001-PRS-NF003), and `NoInvoiceError` for a PDF that holds no invoice."""
+    `max_size` (REQ-001-PRS-NF003), `NoInvoiceError` for a PDF that holds no invoice, and
+    `TimeLimitError` for a PDF in which looking for the invoice takes more than 3 s."""
     check_bytes(data)
     if is_pdf(data):
         return _read_pdf(data, max_size)

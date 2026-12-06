@@ -167,8 +167,9 @@ def validate(
     too, as no verdict on the invoice, where the rules don't end within `timeout` seconds, by
     default `HAFLINGER_RULES_TIMEOUT` or 60, where their worker dies or can't be started, and for
     a `timeout` or `HAFLINGER_RULES_TIMEOUT` that isn't valid (REQ-002-PRS-NF004,
-    REQ-002-PRS-NF005). Input larger than `max_size` alone gets its subclass `InputTooLargeError`
-    (REQ-001-PRS-NF003)."""
+    REQ-002-PRS-NF005). Input larger than `max_size` gets its subclass `InputTooLargeError`
+    (REQ-001-PRS-NF003), and rules that don't end within `timeout`, waiting for another call
+    included, its subclass `TimeLimitError`."""
     limit = _saxon.time_limit(timeout)
     opened, name, no_profile, schema = _schema_checked(data, max_size, "validate")
     findings = [] if no_profile is None else [no_profile]
@@ -376,7 +377,8 @@ def check_rules(data: bytes, *also: str, timeout: float | None = None) -> tuple[
 def _rules(data: bytes, name: str, opened: Opened, timeout: float, started: float) -> list[Finding]:
     """The findings of a rule set; where the rules themselves fail on the invoice, `HAFL-RULES`,
     as KoSIT's validator reports a processing error (REQ-002-PRS-F010). Rules that don't end
-    within `timeout` from `started`, and a worker that dies, raise `_saxon.WorkerError`."""
+    within `timeout` from `started` raise `TimeLimitError`, and a worker that dies
+    `_saxon.WorkerError`."""
     scenario = _scenarios()[name]
     return _run(data, scenario.stylesheets, scenario.levels, name, opened, timeout, started)
 

@@ -29,7 +29,7 @@ from pathlib import Path
 from queue import Empty, SimpleQueue
 from typing import IO, cast
 
-from haflinger._errors import InvoiceReadError
+from haflinger._errors import InvoiceReadError, TimeLimitError
 from haflinger._frames import LENGTH, frames
 from haflinger._xml import decode
 
@@ -51,8 +51,8 @@ class TransformError(InvoiceReadError):
 
 
 class WorkerError(InvoiceReadError):
-    """No verdict on the document: the rules didn't end within the time limit, the worker
-    running them died or couldn't be started, or a stylesheet couldn't be compiled."""
+    """No verdict on the document: the worker running the rules died or couldn't be started, or
+    a stylesheet couldn't be compiled. The time limit passed is `TimeLimitError`."""
 
 
 def time_limit(value: object = None) -> float:
@@ -89,8 +89,10 @@ def _cant_start(reason: object) -> WorkerError:
     return WorkerError(f"the worker for the official rules can't be started: {reason}")
 
 
-def _too_long(limit: float) -> WorkerError:
-    return WorkerError(f"the official rules took longer than {limit:g} s")
+def _too_long(limit: float) -> TimeLimitError:
+    """The rules didn't end within the call's time limit, its wait for another call included
+    (REQ-002-PRS-NF004)."""
+    return TimeLimitError(f"the official rules took longer than {limit:g} s")
 
 
 class _OutOfStepError(Exception):

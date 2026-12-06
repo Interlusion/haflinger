@@ -70,7 +70,7 @@ findings = validate(extract_xml(pdf))
 zugferd = embed(Path("rendered-pdfa.pdf").read_bytes(), xml)  # PDF/A in, PDF/A-3 out; EN 16931 only
 ```
 
-Input that can't be read is refused with `InvoiceReadError` and a reason for people. Two of its subclasses let a caller tell refusals apart without reading the reason: `NoInvoiceError`, a PDF that holds no invoice, such as a scanned paper invoice, and `InputTooLargeError`, input, or an invoice embedded in a PDF, larger than `max_size`.
+Input that can't be read is refused with `InvoiceReadError` and a reason for people. Three of its subclasses let a caller tell refusals apart without reading the reason: `NoInvoiceError`, a PDF that holds no invoice, such as a scanned paper invoice; `InputTooLargeError`, input, or an invoice embedded in a PDF, larger than `max_size`; and `TimeLimitError`, a time limit passed, no verdict on the invoice: the official rules' `timeout`, which a later try or a higher `timeout` may meet, or the 3 s of looking for the invoice in a PDF, which only a hostile or malformed PDF passes.
 
 ## Known limits
 
