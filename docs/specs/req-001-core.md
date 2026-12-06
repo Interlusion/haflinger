@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.37 |
+| **Version** | 0.38 |
 | **Date** | 2026-12-06 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -49,6 +49,7 @@ Key constraints: few runtime dependencies, installable next to the versions its 
 - REQ-001-P3-2. As the integrator, I need to know which of the library's names I can build on, so that an update doesn't break my software through a name I couldn't tell was internal.
 - REQ-001-P3-3. As the integrator, I need to know whether an invoice is a credit note, so that I can book it as one without keeping my own list of type codes.
 - REQ-001-P3-4. As the integrator, I need to state an early-payment discount (Skonto) on an invoice I send and to know the ones on an invoice I receive, so that I don't have to know how XRechnung writes them.
+- REQ-001-P3-5. As the integrator, I need the model as plain data and back, so that I can hand an invoice to another process or store it without pickle and without a converter of my own that falls behind the model.
 
 ## Requirement Rules
 
@@ -109,6 +110,12 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 **Description**: The library SHALL write and read early-payment discounts (Skonto) in the payment terms (BT-20) as XRechnung's rules state them.
 
 **Related User Stories**: REQ-001-P3-4 | **Rationale**: EN 16931:2017 has no business term for Skonto; XRechnung states it in BT-20 as a text convention, which its rule `BR-DE-18` checks. Format knowledge belongs in the library ([ADR-001](../arc42/adr/ADR-001-library-and-app.md)).
+
+#### REQ-001-URS-F006: The model as data
+
+**Description**: The library SHALL turn the model into data that JSON can carry, and such data back into the model, the same model again.
+
+**Related User Stories**: REQ-001-P3-5 | **Rationale**: A caller that reads outside input in a child process hands the model back to its parent; pickle can run code from the data it loads, and data from a process that read outside input is no safer than the input. A converter beside the model follows its changes.
 
 ## URS — Non-Functional
 
@@ -291,7 +298,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 #### REQ-001-PRS-F005: Refusals and findings name their subject
 
-**Description**: A refusal's reason SHALL name the business term or group (`BT-n`, `BG-n`) it concerns, where there is one, and for a term or group within an invoice line (BG-25) also the line: its position among the lines and its identifier (BT-126), where it has one. A finding SHALL carry the ID of its rule, empty where the rule set gives none, and a location that selects its element with no prefixes declared, or `line n` where the XML Schema check names no element or one Haflinger can't tell from its siblings ([REQ-002-PRS-F002](req-002-conformance.md#req-002-prs-f002-findings)).
+**Description**: A refusal's reason SHALL name the business term or group (`BT-n`, `BG-n`) it concerns, where there is one, or for a refusal of the model as data the path of fields instead (REQ-001-PRS-F009), and for a term or group within an invoice line (BG-25) also the line: its position among the lines and its identifier (BT-126), where it has one. A finding SHALL carry the ID of its rule, empty where the rule set gives none, and a location that selects its element with no prefixes declared, or `line n` where the XML Schema check names no element or one Haflinger can't tell from its siblings ([REQ-002-PRS-F002](req-002-conformance.md#req-002-prs-f002-findings)).
 
 **Related URS**: REQ-001-URS-NF002
 
@@ -301,7 +308,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Description**: `haflinger` and `haflinger.pdf` SHALL be the library's only public modules; the name of every other module of the package SHALL start with an underscore. The public names SHALL be those their `__all__` lists, each importable from its module:
 
-- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError`, its subclasses `NoInvoiceError` (REQ-003-PRS-F007), `InputTooLargeError` (REQ-001-PRS-NF003) and `TimeLimitError` (REQ-002-PRS-NF004), and `InvoiceWriteError`.
+- `haflinger`: the entry points `read_invoice` (REQ-003-PRS-F001), `validate` (REQ-002-PRS-F001), `check_german_vat` (REQ-002-PRS-F012) and `write_cii` (REQ-004-PRS-F001); the model's classes (REQ-001-PRS-F001), `is_credit_note` (REQ-001-PRS-F007), `Skonto`, `skonto_terms` and `read_skonto` (REQ-001-PRS-F008), `invoice_to_data` and `invoice_from_data` (REQ-001-PRS-F009) and `Syntax`, the type of `Invoice.syntax` (REQ-001-PRS-F002); `ReadResult`; `Finding`, `Flag` and `is_valid` (REQ-002-PRS-F002); `TARGET_PROFILES` (REQ-004-PRS-F002); `InvoiceReadError`, its subclasses `NoInvoiceError` (REQ-003-PRS-F007), `InputTooLargeError` (REQ-001-PRS-NF003) and `TimeLimitError` (REQ-002-PRS-NF004), and `InvoiceWriteError`.
 - `haflinger.pdf`, with the extra `pdf`: `extract_xml` (REQ-003-PRS-F007) and `embed` (REQ-004-PRS-F007).
 
 The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. Every other name, and every name in a module whose name starts with an underscore, is internal.
@@ -325,6 +332,18 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 **Related URS**: REQ-001-URS-F005 | **Rationale**: The form is the one XRechnung's rule `BR-DE-18` checks in the release Haflinger bundles: capitals, no whitespace within a line, two decimal places, a base amount that may be negative, and a line feed after the last line, which `write_cii` adds (REQ-004). Functions beside the model keep BT-20 as text, which may hold other payment terms beside the discounts ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); the caller puts the lines into BT-20. Neither XRechnung's rule nor its message says from which date the days count, and Haflinger doesn't interpret them. A line read is no finding: its text stays in BT-20, and for an XRechnung invoice `BR-DE-18` reports one of another form. Nine digits keep reading outside input from converting a number without bound (REQ-001-PRS-NF001).
 
 **Definition of Done**: `skonto_terms` writes KoSIT's case 01.10a's three lines from their values, a line with a base amount, `2` as `2.00` and `-5.5` as a base amount as `-5.50`, and `None` for no `Skonto`; it refuses a percentage of `2.125`, a negative, negative zero or infinite percentage, a float, days of `-1`, of 1,000,000,000 and of `True`, and a value that isn't a `Skonto`, naming BT-20; `read_skonto` reads KoSIT's case 01.10a, in both syntaxes, as those three, reads a line with a base amount and one with surrounding spaces, leaves out lines of other text, a lower-case `#skonto#`, a percentage with one decimal place and a `TAGE` of ten digits, and gives `()` for `None`; `skonto_terms`'s lines, read again, give the same values; and an XRechnung invoice written with them passes `BR-DE-18` (tests).
+
+#### REQ-001-PRS-F009: The model as data
+
+**Description**: `invoice_to_data(invoice, *, contents="base64")` SHALL return the `Invoice` as a `dict` that `json.dumps` takes as it is. The invoice and each group in it SHALL be an object of its present terms, keyed by the model's field names; a term is present unless it is `None`, an empty tuple or a group none of whose terms is present. A repeated group SHALL be a list of objects, `{}` for an element without a present term, so that positions stay. Text SHALL be written as it is, a `Decimal` as its `str()` with a capital `E`, whatever the thread's `decimal` context says, a date as `YYYY-MM-DD`, an attachment's content (BT-125) as Base64 without line breaks, or left out with `contents="omit"`, and `Invoice.syntax` as it is; `Invoice.edition` follows from BT-24 and isn't written. It SHALL refuse with `InvoiceWriteError` an invoice that isn't an `Invoice`, a value whose type isn't its field's, a subclass included (a `float` for a `Decimal`, a `datetime` for a date, a `list` for a tuple), a `Decimal` that isn't finite, and a `contents` other than `"base64"` and `"omit"`.
+
+`invoice_from_data(data)` SHALL return the `Invoice` such data holds, and SHALL refuse with `InvoiceReadError` data that isn't an object, a key that is no field of its group, and a value of another form than `invoice_to_data` writes for its field: text that isn't a string; a number other than a string that is a finite `Decimal`'s `str()`, such as `-1.50` or `1E+2`; a date other than a string `YYYY-MM-DD` naming a day; content that isn't Base64 as `invoice_to_data` writes it; a `syntax` other than `"cii"` and `"ubl"`; a group that isn't an object, or is an empty one; a repeated group that isn't a list of objects, or is an empty one; `null` for any term. Each refusal SHALL name the path of the value by field names and list positions from 0, such as `seller.contact.email` or `lines[1].net_amount`.
+
+An invoice written and read back SHALL equal the invoice, `syntax` included, except that a group without a present term comes back as `None`, and with `contents="omit"` an attachment's content as `None`.
+
+**Related URS**: REQ-001-URS-F006 | **Rationale**: Field names, not business term IDs: a field such as `Party.name` holds BT-27 for the seller and BT-44 for the buyer, and REQ-001-PRS-F001's table maps each path to its term, so refusals name the path. Numbers as text: most JSON readers make JSON numbers floats, which lose digits (REQ-001-PRS-F004); `str()` gives the same `Decimal` back, digits and exponent. Leaving the content out suits a caller that keeps the files apart; Base64 is the form the XML carries it in ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)). The conversion follows the fields' type annotations, so that a term added to the model, of a type its fields have now, is in the data without a change; a field renamed changes the data as it changes the model. One form for each value keeps the reader strict: data from a process that read outside input is outside input itself.
+
+**Definition of Done**: the model of every file of the KoSIT test suite, in both syntaxes, written, passed through `json.dumps` and `json.loads` and read back, equals the model, `syntax` included, and its numbers as strings are the same; so does a model with every field of every group present, also written and read where the thread's `decimal` context writes a lower-case `e`, and an attachment's content with `contents="omit"` comes back `None`; a group without a present term comes back `None` and an empty line stays a line; `invoice_to_data` refuses a `float`, a `NaN`, a `datetime`, a `list` for a tuple, a subclass of a group, of `Decimal` or of `str` and an unknown `contents`, naming the path; `invoice_from_data` refuses each form above, a JSON number, `1e2`, `01`, `-0.5E-7`, `1_000`, ` 1`, `NaN`, an exponent beyond what `Decimal` holds, also where the thread's `decimal` context doesn't trap it, `{}` for a group, `[]` for a repeated group, `2026-02-30`, `20260101`, a date with a time, `null`, an unknown key, invalid Base64, `QR==` for `QQ==`, non-ASCII content and a `syntax` of `"xml"`, and names the path, such as `lines[1].net_amount` (tests).
 
 ## PRS — Non-Functional
 
@@ -362,6 +381,7 @@ The docstring of `haflinger` SHALL name its entry points and `haflinger.pdf`'s. 
 - The public names are those of `haflinger` and `haflinger.pdf`; every other module is private.
 - `is_credit_note` tells a credit note by its type code, as the bundled official rules list them.
 - Skonto is written into BT-20 and read from it in XRechnung's form.
+- The model turns into JSON-ready data and back into the same model.
 
 ## Assumptions
 
