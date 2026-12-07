@@ -13,7 +13,8 @@ from haflinger._xml import MAX_SIZE, quoted
 # REQ-004-PRS-F002, by BT-24 exactly as given. A ZUGFeRD PDF labels EN 16931 Factur-X EN 16931.
 EN16931 = "urn:cen.eu:en16931:2017"
 XRECHNUNG = f"{EN16931}#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
-TARGET_PROFILES = (EN16931, XRECHNUNG)
+EXTENDED = f"{EN16931}#conformant#urn:factur-x.eu:1p0:extended"
+TARGET_PROFILES = (EN16931, XRECHNUNG, EXTENDED)
 
 
 def write_cii(invoice: Invoice, *, timeout: float | None = None) -> bytes:
@@ -28,7 +29,7 @@ def write_cii(invoice: Invoice, *, timeout: float | None = None) -> bytes:
     if invoice.specification_id not in TARGET_PROFILES:
         raise InvoiceWriteError(
             f"BT-24 {quoted(invoice.specification_id)} is no target profile Haflinger writes;"
-            f" it writes {' and '.join(TARGET_PROFILES)}"
+            f" it writes {', '.join(TARGET_PROFILES)}"
         )
     document = _cii.write(invoice)
     refuse_if_invalid(check_written(document, invoice.specification_id, limit), document)
@@ -48,9 +49,14 @@ def check_written(
 ) -> tuple[Finding, ...]:
     """The findings of the XML Schemas and the official rules for a CII invoice of the target
     profile `specification_id` to hand out (REQ-004-PRS-F004, REQ-004-PRS-F005): for EN 16931,
-    which a ZUGFeRD PDF labels Factur-X EN 16931, FeRD's schema and rules of that profile too."""
+    which a ZUGFeRD PDF labels Factur-X EN 16931, FeRD's schema and rules of that profile too;
+    for EXTENDED, FeRD's schema of EXTENDED, whose rules its BT-24 chooses."""
     factur_x = specification_id == EN16931
-    schema = _xsd.check_cii(document, factur_x_en16931=factur_x)
+    schema = (
+        _xsd.check_cii(document, factur_x_extended=True)
+        if specification_id == EXTENDED
+        else _xsd.check_cii(document, factur_x_en16931=factur_x)
+    )
     if schema:  # the rules run only on a schema-valid invoice (REQ-002-PRS-F011)
         try:
             return with_terms(open_invoice(document, MAX_SIZE, pdf=""), schema)

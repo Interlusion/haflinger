@@ -39,6 +39,7 @@ SCHEMAS = {
 }
 CII = "kosit-validator-xrechnung/resources/cii/16b/xsd/CrossIndustryInvoice_100pD16B.xsd"
 FACTUR_X_EN16931 = f"{_FERD}/3_Factur-X_1.09.2_EN16931/Factur-X_1.09.2_EN16931.xsd"
+FACTUR_X_EXTENDED = f"{_FERD}/4_Factur-X_1.09.2_EXTENDED/Factur-X_1.09.2_EXTENDED.xsd"
 # What lxml parses has passed `defusedxml` first or was written by Haflinger: entities, DTDs and
 # the network stay off, and libxml2's limits on the size of a text don't apply (an embedded
 # attachment can be larger than 10 MB).
@@ -191,10 +192,13 @@ def _cut(name: str) -> str:
     return name.encode()[:_NAME_BYTES].decode(errors="ignore")
 
 
-def check_cii(document: bytes, *, factur_x_en16931: bool = False) -> list[Finding]:
+def check_cii(
+    document: bytes, *, factur_x_en16931: bool = False, factur_x_extended: bool = False
+) -> list[Finding]:
     """A written invoice against the CII D16B XML Schema and, if asked, Factur-X's XML Schema of
-    the EN 16931 profile."""
-    return check(document, CII, *([FACTUR_X_EN16931] if factur_x_en16931 else []))
+    the EN 16931 or the EXTENDED profile."""
+    also = [FACTUR_X_EN16931] if factur_x_en16931 else []
+    return check(document, CII, *also, *([FACTUR_X_EXTENDED] if factur_x_extended else []))
 
 
 def _finding(schema: str, location: str, text: str) -> Finding:

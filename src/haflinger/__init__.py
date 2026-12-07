@@ -27,7 +27,7 @@ Each finding names the business terms it concerns in `terms`, where they can be 
 (REQ-002-PRS-F016).
 
 `haflinger.pdf`, with the extra `pdf`, takes the invoice out of a ZUGFeRD PDF with
-`extract_xml(data)` and puts CII of the first target profile, EN 16931, into one with
+`extract_xml(data)` and puts CII of the target profile EN 16931 or EXTENDED into one with
 `embed(pdf, xml)`. `InvoiceReadError` refuses input that can't be read, and from `validate` also
 says that the rules gave no verdict, as when their worker died. Three of its subclasses let a
 caller tell refusals apart: `NoInvoiceError`, a PDF that holds no invoice, such as a scanned paper
