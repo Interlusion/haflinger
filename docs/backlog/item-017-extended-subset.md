@@ -24,7 +24,7 @@ Read and write the few terms of Factur-X EXTENDED that an ERP system such as ERP
 ## Options
 
 - **The subset above**, read and written, with EXTENDED as a target profile of `write_cii` and `haflinger.pdf.embed`, and an amendment of ADR-007 that models EXTENDED terms an ERP system fills, by need. Estimated at 1 to 2 weeks of sessions, each term through REQ-001, tests and code as Skonto went ([ITEM-011](archive/item-011-skonto.md)); a guess until specified.
-- **Sub-lines and logistics service charges first**: a finding, or the subtype in the model, for a line that isn't `DETAIL`, and a finding for a logistics service charge, so that the model's totals no longer mislead without one; small beside the subset, and worth doing on its own.
+- **Sub-lines and logistics service charges first**: a finding for each, so that the model no longer misleads without one; small beside the subset, and worth doing on its own ([ITEM-018](item-018-extended-sub-lines-logistics.md)).
 - **Reading only**: the structured discounts and the payment terms first, which matter for paying a received invoice; writing waits for a caller who sends EXTENDED.
 - **EXTENDED as a whole**: rejected above.
 - **Nothing, but say it**: since 2026-12-07 the README's known limits say that an EXTENDED invoice is read as its EN 16931 part, whichever option is taken.
