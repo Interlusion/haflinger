@@ -22,7 +22,7 @@ class Finding:
 
 
 # A business term's ID by itself, so that `XXBT-147XX` names none.
-TERM = re.compile(r"\bB[TG]-[0-9]+(?:-[0-9]+)?\b")
+TERM = re.compile(r"\bB[TG]-(?:X-)?[0-9]+(?:-[0-9]+)?\b")
 
 
 def named_terms(text: str) -> tuple[str, ...]:

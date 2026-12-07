@@ -55,6 +55,7 @@ class PartyTerms:
     contact_point: str
     telephone: str
     email: str
+    fax: str
     tax_registration: str | None
     additional_legal_information: str | None
     creditor_identifier: str | None
@@ -83,6 +84,7 @@ SELLER = PartyTerms(
     contact_point="BT-41",
     telephone="BT-42",
     email="BT-43",
+    fax="BT-X-107",
     tax_registration="BT-32",
     additional_legal_information="BT-33",
     creditor_identifier="BT-90",
@@ -110,6 +112,7 @@ BUYER = PartyTerms(
     contact_point="BT-56",
     telephone="BT-57",
     email="BT-58",
+    fax="BT-X-115",
     tax_registration=None,
     additional_legal_information=None,
     creditor_identifier=None,
@@ -173,6 +176,8 @@ def identifier(node: Node | None, term: str, scheme: str = "schemeID") -> Identi
     return Identifier(value=node.value, scheme=node.attribute(scheme, f"{term}-1"))
 
 
-def contact(point: str | None, telephone: str | None, email: str | None) -> Contact | None:
+def contact(
+    point: str | None, telephone: str | None, email: str | None, fax: str | None = None
+) -> Contact | None:
     """The contact of these terms; None where it holds none of them."""
-    return none_if_empty(Contact(point=point, telephone=telephone, email=email))
+    return none_if_empty(Contact(point=point, telephone=telephone, email=email, fax=fax))
