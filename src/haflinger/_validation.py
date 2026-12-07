@@ -65,11 +65,7 @@ _FACTUR_X: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "Factur-X EXTENDED": (
         f"{_FERD}/4_Factur-X_1.09.2_EXTENDED/FACTUR-X_EXTENDED.sch",
-        (
-            f"{_EN16931}#conformant#urn:factur-x.eu:1p0:extended",
-            f"{_EN16931}#conformant#urn:zugferd.de:2p0:extended",
-            f"{_EN16931}:compliant:factur-x.eu:1p0:extended",
-        ),
+        _cii.FACTUR_X_EXTENDED,
     ),
 }
 # REQ-002-PRS-F011: FeRD's XML Schema of each Factur-X profile.

@@ -1011,6 +1011,78 @@ def test_a_ubl_tax_total_of_another_tax_alone_gives_none() -> None:
     ]
 
 
+LINE_START = b"<ram:IncludedSupplyChainTradeLineItem>"
+LINE_END = b"</ram:IncludedSupplyChainTradeLineItem>"
+FIRST_LINE_ID = b"<ram:LineID>Zeitschrift [...]</ram:LineID>"
+EXTENDED_ID = b"urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"
+
+
+def with_sub_lines(data: bytes) -> bytes:
+    """`data` whose first line is a `DETAIL` line of a `GROUP` line before it, followed by lines
+    of the subtypes `INFORMATION`, empty and ` DETAIL `."""
+    start = data.index(LINE_START)
+    end = data.index(LINE_END, start) + len(LINE_END)
+    line = data[start:end]
+
+    def subtype(line_id: bytes, value: bytes) -> bytes:
+        code = b"<ram:LineStatusReasonCode>" + value + b"</ram:LineStatusReasonCode>"
+        return edit(line, FIRST_LINE_ID, b"<ram:LineID>" + line_id + b"</ram:LineID>" + code)
+
+    detail = edit(
+        line,
+        FIRST_LINE_ID,
+        FIRST_LINE_ID
+        + b"<ram:ParentLineID>G</ram:ParentLineID>"
+        + b"<ram:LineStatusReasonCode>DETAIL</ram:LineStatusReasonCode>",
+    )
+    others = subtype(b"I", b"INFORMATION") + subtype(b"E", b"") + subtype(b"S", b" DETAIL ")
+    return data[:start] + subtype(b"G", b"GROUP") + detail + others + data[end:]
+
+
+def with_logistics_charge(data: bytes, *, amount: bool = True) -> bytes:
+    applied = b"<ram:AppliedAmount>5.00</ram:AppliedAmount>" if amount else b""
+    charge = (
+        b"<ram:SpecifiedLogisticsServiceCharge><ram:Description>Fracht</ram:Description>"
+        + applied
+        + b"</ram:SpecifiedLogisticsServiceCharge>"
+    )
+    return edit(data, SUMMATION, charge + SUMMATION)
+
+
+def test_an_extended_line_that_isn_t_detail_is_left_out() -> None:
+    """REQ-003-PRS-F002: FeRD's EXTENDED rules count only lines without a subtype or of the
+    subtype `DETAIL`, compared as written, in the totals."""
+    extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
+    result = read_invoice(with_sub_lines(extended))
+    assert result.invoice.lines == read_invoice(extended).invoice.lines
+    assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-DROPPED", ("BG-25",))] * 4
+    texts = [f.text for f in result.findings]
+    for text, line_id, value in zip(
+        texts, ("G", "I", "E", "S"), ("GROUP", "INFORMATION", "", " DETAIL "), strict=True
+    ):
+        assert f"BT-126 {line_id!r}" in text
+        assert f"subtype {value!r}" in text
+
+
+def test_an_extended_logistics_service_charge_is_left_out_with_a_finding() -> None:
+    """REQ-003-PRS-F002: EXTENDED counts it in the totals, the model has no place for it."""
+    extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
+    for amount, shown in ((True, "amount '5.00'"), (False, "description 'Fracht'")):
+        result = read_invoice(with_logistics_charge(extended, amount=amount))
+        assert result.invoice == read_invoice(extended).invoice
+        assert [(f.rule, f.terms) for f in result.findings] == [
+            ("HAFL-DROPPED", ("BG-22", "BG-23"))
+        ]
+        assert shown in result.findings[0].text
+
+
+def test_sub_lines_and_logistics_charges_of_another_profile_are_read_as_before() -> None:
+    """REQ-003-PRS-F002: CEN's rules count every line and no logistics service charge."""
+    result = read_invoice(with_logistics_charge(with_sub_lines(CII)))
+    assert len(result.invoice.lines) == len(read_invoice(CII).invoice.lines) + 4
+    assert result.findings == ()
+
+
 def test_a_ubl_tax_total_holding_subtotals_gives_bt_110_before_one_holding_none(
     xpath: Callable[[str], str],
 ) -> None:

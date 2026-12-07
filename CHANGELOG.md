@@ -4,6 +4,10 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading a Factur-X EXTENDED invoice no longer counts a line twice: a line whose subtype isn't `DETAIL`, such as `GROUP` or `INFORMATION`, which EXTENDED doesn't count in the totals, was read as an invoice line beside the lines it groups; it is now left out with a `HAFL-DROPPED` finding naming its subtype and its identifier (BT-126). A logistics service charge, which EXTENDED counts in the totals and the VAT breakdown but the model has no place for, now gets a `HAFL-DROPPED` finding naming its amount, or else its description, instead of none.
+
 ## [0.6.0] - 2026-12-06
 
 ### Added
