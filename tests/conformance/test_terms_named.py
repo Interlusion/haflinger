@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = sorted((ROOT / "tests/data/kosit-testsuite/instances/standard").glob("*.xml"))
 REQ_001 = ROOT / "docs/specs/req-001-core.md"
 # A term by itself, so that `XXBT-147XX` names none.
-TERM = re.compile(r"\bB[TG]-\d+(?:-\d+)?\b")
+TERM = re.compile(r"\bB[TG]-(?:X-)?\d+(?:-\d+)?\b")
 # A refusal of a line's term starts with the line: its position and its BT-126, where it has one.
 LINE = re.compile(r"invoice line (\d+)(?: \(BT-126 .*?\))?: ")
 # Codes that select VAT and give no term of the model; with an element inside, they still
