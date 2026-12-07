@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.25 |
+| **Version** | 0.26 |
 | **Date** | 2026-12-07 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -221,7 +221,7 @@ A comment or a processing instruction inside BT-24, or an element, splits its te
 | `HAFL-RULES` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | a stylesheet of the official rules fails on an invoice that passed the XML Schema, as when a value it expects once occurs twice: one finding for each stylesheet that fails, the findings of the rule set's other stylesheets kept; KoSIT's validator reports this as a processing error, runs the other stylesheets and rejects the invoice (REQ-002-PRS-F001, REQ-002-PRS-F013) | the root element; the text names the rule set, for `check_german_vat` the German VAT check's rules, and the processor's message |
 | `HAFL-DE-PROFILE` | `error` | `check_german_vat` | REQ-002-PRS-F003 chooses the rules of Factur-X MINIMUM or BASIC WL (REQ-002-PRS-F012) | the BT-24 element that names the profile; the text names the profile and says that it is no e-invoice under §14(1) UStG, that its XML lacks what §14(4) UStG asks for, such as the invoice lines, and that the check's rules weren't run |
 | `HAFL-VALUE` | `error` | `read_invoice` | a value isn't written as its business term requires, and is read as missing (REQ-003-PRS-F002) | the element; the text names the business term and the value |
-| `HAFL-DROPPED` | `warning` | `read_invoice` | a value the model has no place for: a repeat of a term the model holds once, a VAT total in a third currency, a Factur-X EXTENDED line that isn't `DETAIL` or logistics service charge (REQ-003-PRS-F002) | the element left out; the text names the business term |
+| `HAFL-DROPPED` | `warning` | `read_invoice` | a value the model has no place for: a repeat of a term the model holds once, a VAT total in a third currency, a Factur-X EXTENDED line that isn't `DETAIL` (REQ-003-PRS-F002) | the element left out; the text names the business term |
 
 **Related URS**: REQ-002-URS-F001, REQ-002-URS-F003
 
@@ -290,7 +290,7 @@ Where a value an exception judges by isn't read (BT-3; for small invoices BT-112
 
 #### REQ-002-PRS-F016: The terms of a finding
 
-**Description**: A `Finding` SHALL carry `terms`, the IDs of the business terms it concerns (`BT-…`, `BG-…`, also a scheme's, as `BT-29-1`), in order and each once; empty where none is known, and for a `Finding` made without them. They SHALL be:
+**Description**: A `Finding` SHALL carry `terms`, the IDs of the business terms it concerns (`BT-…`, `BG-…`, also a scheme's, as `BT-29-1`, and Factur-X EXTENDED's, as `BT-X-275`), in order and each once; empty where none is known, and for a `Finding` made without them. They SHALL be:
 
 - for a finding of Haflinger's own (REQ-002-PRS-F010), the terms it is made for: BT-24 for `HAFL-PROFILE` and `HAFL-DE-PROFILE`, the term `HAFL-VALUE` and `HAFL-DROPPED` name, the group's where a whole group is left out; never those of a value its text quotes;
 - for a rule's finding, the terms its text names, where it names any;

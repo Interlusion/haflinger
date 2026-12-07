@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.37 |
-| **Date** | 2026-12-02 |
+| **Version** | 0.38 |
+| **Date** | 2026-12-07 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -112,6 +112,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 **Description**: Each business term SHALL be written to the element the EN 16931 syntax binding for CII (EN 16931-3-3) assigns to it, in the order the CII D16B XML Schema requires, with these choices where the binding leaves room:
 
 - **Missing terms** (`None`, empty tuple) are left out, with any element that would hold nothing but them.
+- **Factur-X EXTENDED terms** (REQ-001-PRS-F001): neither target profile has them, so a model holding one (a payment schedule, an order date, a fax number, a line's delivery note, a logistics charge) is refused before writing, naming the term.
 - **Parties**: an identifier (BT-29, BT-46) with a scheme as `ram:GlobalID` with that `schemeID`, one without as `ram:ID`; those without come first, as the XML Schema orders the two elements and as reading orders the model (REQ-003-PRS-F002); a model in another order reads back in that one. The seller's tax registration identifier (BT-32) as `ram:SpecifiedTaxRegistration/ram:ID` with `schemeID` `FC`, after the VAT identifier's; the contact point (BT-41, BT-56) as `ram:PersonName`. The legal registration identifier (BT-30, BT-47) with its scheme as `schemeID`; the seller's additional legal information (BT-33) as `ram:Description` after its name.
 - **Payee and tax representative (BG-10, BG-11)**: the seller's tax representative as `ram:SellerTaxRepresentativeTradeParty` after the buyer, with its name, its postal address, written as a party's is, and its VAT identifier as `ram:SpecifiedTaxRegistration/ram:ID` with `schemeID` `VA`; the payee as `ram:PayeeTradeParty` in `ram:ApplicableHeaderTradeSettlement` after the invoice currency code, with its identifier, written as a party's is, its name and its legal registration identifier as `ram:SpecifiedLegalOrganization/ram:ID`, with their schemes as `schemeID`.
 - **Payment instructions (BG-16)**: one `ram:SpecifiedTradeSettlementPaymentMeans` for each credit transfer (BG-17), or one where there is none, each with the means code (BT-81) and text (BT-82); the card (BG-18) and the debited account (BT-91, as `ram:PayerPartyDebtorFinancialAccount/ram:IBANID`) in the first. A credit transfer's account (BT-84) as `ram:IBANID` where it has an IBAN's form (two capital letters, two digits, then up to 30 letters and digits), else as `ram:ProprietaryID`; its provider (BT-86) as its payment means' `ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID`. The remittance information (BT-83) as `ram:PaymentReference`, the creditor identifier (BT-90) as `ram:CreditorReferenceID`. The payment terms (BT-20), the due date (BT-9) and the mandate reference (BT-89) in one `ram:SpecifiedTradePaymentTerms`. Payment terms that hold a line starting with `#`, as XRechnung's discount terms do, and end with a `#…#` run end with a line feed after it, which XRechnung's `BR-DE-18` requires and reading removes again as whitespace around the value.
