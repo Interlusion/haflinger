@@ -27,5 +27,5 @@ Reading a Factur-X EXTENDED invoice can give a model whose terms say something e
 
 ## Open Questions
 
-- Read a `GROUP` or `INFORMATION` line and report it, or leave it out and report it?
+- Read a `GROUP` or `INFORMATION` line and report it, or leave it out and report it? **Left out**, so that the model's lines sum to BT-106 as FeRD's rules count them; the finding names its subtype and its identifier (BT-126), and its location selects it in the original.
 - Do the ZUGFeRD corpus or FeRD's examples hold EXTENDED invoices with sub-lines and with logistics service charges, for the tests?
