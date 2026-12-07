@@ -134,6 +134,9 @@ def read(root: Node, specification_id: str | None) -> Invoice:
         invoiced_objects, "ram:IssuerAssignedID", "BT-18", "ram:ReferenceTypeCode"
     )
     taxes = _vat_taxes(root, f"{_SETTLEMENT}/ram:ApplicableTradeTax", "BG-23")
+    extended = specification_id in FACTUR_X_EXTENDED
+    if extended:
+        _drop_logistics_service_charges(root)
     return Invoice(
         syntax="cii",
         number=root.text(f"{_DOCUMENT}/ram:ID", "BT-1"),
@@ -212,9 +215,64 @@ def read(root: Node, specification_id: str | None) -> Invoice:
         lines=tuple(
             _line(node)
             for node in root.findall(f"{_TRANSACTION}/ram:IncludedSupplyChainTradeLineItem")
-            if node.holds_value()
+            if node.holds_value() and _counted(node, extended)
         ),
     )
+
+
+# REQ-002-PRS-F003: the BT-24 that name Factur-X EXTENDED, whose rules `_validation` runs.
+FACTUR_X_EXTENDED = (
+    "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
+    "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended",
+    "urn:cen.eu:en16931:2017:compliant:factur-x.eu:1p0:extended",
+)
+
+
+def _counted(line: Node, extended: bool) -> bool:
+    """Whether the totals count the line. FeRD's EXTENDED rules count a line without a subtype
+    (Factur-X's BT-X-8) or of the subtype `DETAIL`, compared as written (`BR-FXEXT-CO-13`);
+    another, a group's or an information's, is left out with a finding. Other profiles' rules
+    count every line (REQ-003-PRS-F002)."""
+    document = "ram:AssociatedDocumentLineDocument"
+    subtypes = line.findall(f"{document}/ram:LineStatusReasonCode")
+    written = ["".join(subtype.element.itertext()) for subtype in subtypes]
+    if not extended or not written or "DETAIL" in written:
+        return True
+    line_id = line.find(f"{document}/ram:LineID")
+    named = (
+        "" if line_id is None or line_id.content is None else f" (BT-126 {quoted(line_id.content)})"
+    )
+    line.drop(
+        f"BG-25{named} of the subtype {quoted(written[0])}, which Factur-X EXTENDED doesn't "
+        "count in the totals, is left out",
+        "BG-25",
+    )
+    return False
+
+
+def _drop_logistics_service_charges(root: Node) -> None:
+    """Leave out each logistics service charge of Factur-X EXTENDED (BG-X-42) with a finding:
+    the document totals and the VAT breakdown count it, and the model has no place for it
+    (REQ-003-PRS-F002)."""
+    for charge in root.findall(f"{_SETTLEMENT}/ram:SpecifiedLogisticsServiceCharge"):
+        if not charge.holds_value():
+            continue
+        amount = charge.find("ram:AppliedAmount")
+        description = charge.find("ram:Description")
+        shown = next(
+            (
+                f"{label} {quoted(node.content)}"
+                for label, node in (("amount", amount), ("description", description))
+                if node is not None and node.content
+            ),
+            "",
+        )
+        charge.drop(
+            "A logistics service charge of Factur-X EXTENDED, which the document totals (BG-22) "
+            f"and the VAT breakdown (BG-23) count, is left out{': ' if shown else ''}{shown}",
+            "BG-22",
+            "BG-23",
+        )
 
 
 # The terms of a supporting document an additional document of BT-17 or BT-18 doesn't hold.
