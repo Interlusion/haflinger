@@ -30,6 +30,7 @@ from haflinger import (
     Note,
     Payee,
     PaymentCard,
+    PaymentDiscount,
     PaymentInstructions,
     PaymentTerm,
     Period,
@@ -46,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CII = ROOT / "tests/data/kosit-testsuite/instances/standard/01.01a-INVOICE_uncefact.xml"
 EN16931 = "urn:cen.eu:en16931:2017"
 XRECHNUNG = f"{EN16931}#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
+EXTENDED = f"{EN16931}#conformant#urn:factur-x.eu:1p0:extended"
 
 INVOICE = replace(read_invoice(CII.read_bytes()).invoice, specification_id=EN16931)
 assert INVOICE.totals is not None
@@ -331,7 +333,7 @@ def test_a_no_break_space_around_a_text_is_written() -> None:
 
 
 def test_target_profiles_are_those_written() -> None:
-    assert TARGET_PROFILES == (EN16931, XRECHNUNG)
+    assert TARGET_PROFILES == (EN16931, XRECHNUNG, EXTENDED)
     for profile in TARGET_PROFILES:
         invoice = replace(INVOICE, specification_id=profile)
         assert read_invoice(write_cii(invoice)).invoice == invoice
@@ -1835,7 +1837,7 @@ def test_written_invoices_pass_ferds_rules() -> None:
     assert [f for f in findings if f.flag in ("fatal", "error")] == []
 
 
-# REQ-004-PRS-F003: neither target profile has a Factur-X EXTENDED term
+# REQ-004-PRS-F003: neither EN 16931 nor XRechnung has a Factur-X EXTENDED term
 
 
 @pytest.mark.parametrize(
@@ -1853,13 +1855,156 @@ def test_written_invoices_pass_ferds_rules() -> None:
         (replace(INVOICE, logistics_charges=(LogisticsCharge(amount=Decimal(1)),)), "BG-X-42"),
     ],
 )
-def test_refuses_a_factur_x_extended_term_before_writing(invoice: Invoice, term: str) -> None:
+@pytest.mark.parametrize("profile", [EN16931, XRECHNUNG])
+def test_refuses_a_factur_x_extended_term_before_writing(
+    invoice: Invoice, term: str, profile: str
+) -> None:
     with pytest.raises(InvoiceWriteError, match=re.escape(term)) as refusal:
-        write_cii(invoice)
+        write_cii(replace(invoice, specification_id=profile))
     assert refusal.value.findings == ()
 
 
-def test_empty_lists_of_extended_terms_are_no_terms() -> None:
-    """REQ-004-PRS-F003: the model's types aren't checked at run time; an empty list holds none."""
-    invoice = replace(INVOICE, payment_schedule=[], logistics_charges=[])  # pyright: ignore[reportArgumentType]
-    assert read_invoice(write_cii(invoice)).invoice == INVOICE
+# REQ-004-PRS-F003, REQ-004-PRS-F005: EXTENDED writes them, checked with FeRD's EXTENDED rules
+
+assert SELLER.contact is not None
+EXTENDED_TERMS = replace(
+    INVOICE,
+    specification_id=EXTENDED,
+    purchase_order_reference="PO-1",
+    purchase_order_date=date(2016, 3, 1),
+    sales_order_reference="SO-1",
+    sales_order_date=date(2016, 3, 2),
+    seller=replace(SELLER, contact=replace(SELLER.contact, fax="+49 1234-5679")),
+    buyer=replace(BUYER, contact=Contact(point="Einkauf", fax="+49 1234-9999")),
+    lines=(
+        replace(
+            LINE, delivery_note=DeliveryNote(reference="DN-1", line_id="1", date=date(2016, 4, 1))
+        ),
+        *INVOICE.lines[1:],
+    ),
+    logistics_charges=(
+        LogisticsCharge(
+            description="Fracht",
+            amount=Decimal("10.00"),
+            vat_category_code="S",
+            vat_rate=Decimal(7),
+        ),
+    ),
+    totals=replace(
+        TOTALS,
+        charge_total=Decimal("10.00"),
+        total_without_vat=Decimal("324.86"),
+        vat_total=Decimal("22.74"),
+        total_with_vat=Decimal("347.60"),
+        amount_due=Decimal("347.60"),
+    ),
+    vat_breakdown=(
+        replace(
+            INVOICE.vat_breakdown[0], taxable_amount=Decimal("324.86"), tax_amount=Decimal("22.74")
+        ),
+    ),
+    due_date=date(2016, 5, 1),
+    payment_terms="Rate 1",
+    payment_schedule=(
+        PaymentTerm(
+            description="Rate 1",
+            due_date=date(2016, 5, 1),
+            partial_amount=Decimal("200.00"),
+            discount=PaymentDiscount(
+                basis_date=date(2016, 4, 14),
+                basis_period=Decimal(10),
+                basis_period_unit="DAY",
+                basis_amount=Decimal("200.00"),
+                percent=Decimal("2.00"),
+            ),
+        ),
+        PaymentTerm(
+            description="Rate 2",
+            due_date=date(2016, 6, 1),
+            partial_amount=Decimal("147.60"),
+            discount=PaymentDiscount(basis_amount=Decimal("147.60"), amount=Decimal("2.95")),
+        ),
+    ),
+)
+
+
+def test_writes_extended_with_its_rules() -> None:
+    """KoSIT case 01.01a written as EXTENDED passes FeRD's EXTENDED XML Schema and rules."""
+    invoice = replace(INVOICE, specification_id=EXTENDED)
+    assert read_invoice(write_cii(invoice)).invoice == invoice
+
+
+def test_writes_every_factur_x_extended_term_and_reads_it_back() -> None:
+    result = read_invoice(write_cii(EXTENDED_TERMS))
+    assert result.invoice == EXTENDED_TERMS
+    assert result.findings == ()
+
+
+def test_a_schedule_is_written_without_bt_9_and_bt_20_of_its_own() -> None:
+    """REQ-004-PRS-F003: BT-9 and BT-20 missing are the schedule's on reading back."""
+    invoice = replace(EXTENDED_TERMS, due_date=None, payment_terms=None)
+    assert read_invoice(write_cii(invoice)).invoice == EXTENDED_TERMS
+
+
+@pytest.mark.parametrize(
+    ("invoice", "term"),
+    [
+        (replace(EXTENDED_TERMS, due_date=date(2016, 5, 2)), "BT-9"),
+        (replace(EXTENDED_TERMS, payment_terms="Rate 2"), "BT-20"),
+    ],
+)
+def test_refuses_bt_9_or_bt_20_other_than_the_schedules(invoice: Invoice, term: str) -> None:
+    with pytest.raises(InvoiceWriteError, match=rf"^{term} ") as refusal:
+        write_cii(invoice)
+    assert refusal.value.document is None
+
+
+def test_the_direct_debit_mandate_is_in_the_first_payment_term() -> None:
+    debit = DirectDebit(
+        mandate_reference="M-1",
+        creditor_id="DE98ZZZ09999999999",
+        debited_account_id="DE79000000001234567890",
+    )
+    invoice = replace(
+        EXTENDED_TERMS,
+        payment_instructions=PaymentInstructions(means_code="59", direct_debit=debit),
+    )
+    document = write_cii(invoice)
+    first = document.index(b"<ram:SpecifiedTradePaymentTerms>")
+    second = document.index(b"<ram:SpecifiedTradePaymentTerms>", first + 1)
+    assert document.count(b"<ram:DirectDebitMandateID>M-1</ram:DirectDebitMandateID>") == 1
+    assert first < document.index(b"<ram:DirectDebitMandateID>") < second
+    assert read_invoice(document).invoice == invoice
+
+
+@pytest.mark.parametrize(
+    ("schedule", "reason"),
+    [
+        ((PaymentTerm(description="Net 30", due_date=date(2016, 5, 1)),), "is no payment schedule"),
+        ((*EXTENDED_TERMS.payment_schedule, PaymentTerm()), "without any term as its entry 3"),
+        (
+            (
+                replace(
+                    EXTENDED_TERMS.payment_schedule[0],
+                    discount=PaymentDiscount(basis_period_unit="DAY", percent=Decimal("2.00")),
+                ),
+            ),
+            "BT-X-284 needs the basis period (BT-X-283)",
+        ),
+    ],
+    ids=["one-plain-term", "empty-term", "unit-without-period"],
+)
+def test_refuses_a_schedule_reading_wouldnt_give_back(
+    schedule: tuple[PaymentTerm, ...], reason: str
+) -> None:
+    invoice = replace(EXTENDED_TERMS, due_date=None, payment_terms=None, payment_schedule=schedule)
+    with pytest.raises(InvoiceWriteError, match=re.escape(reason)) as refusal:
+        write_cii(invoice)
+    assert refusal.value.document is None
+
+
+def test_refuses_bt_9_where_no_payment_term_holds_one() -> None:
+    schedule = tuple(replace(term, due_date=None) for term in EXTENDED_TERMS.payment_schedule)
+    invoice = replace(EXTENDED_TERMS, payment_schedule=schedule)
+    with pytest.raises(InvoiceWriteError, match=r"^BT-9 .* no payment term .* holds one"):
+        write_cii(invoice)
