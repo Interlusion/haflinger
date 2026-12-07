@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-26 |
+| **Date** | 2026-12-08 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -35,7 +35,7 @@ Official artefacts are vendored per release, pinned and unchanged ([ADR-008](ADR
 ### Receive everything, send one format
 
 - **Incoming**: CII, UBL (invoice and credit note), and ZUGFeRD / Factur-X PDFs, of both EN 16931 editions once the 2026 bindings exist.
-- **Outgoing**: CII only, in two profiles: ZUGFeRD EN 16931 (as XML, or as PDF/A-3 with the XML embedded) for businesses, XRechnung 3.0 for public authorities. The profiles and their identifiers are listed in REQ-004; more profiles (EXTENDED, BASIC) only when a customer needs them. UBL output only when Peppol needs it and the access point doesn't convert.
+- **Outgoing**: CII only, in three profiles: ZUGFeRD EN 16931 (as XML, or as PDF/A-3 with the XML embedded) for businesses, XRechnung 3.0 for public authorities, and since 2026-12-08 ZUGFeRD EXTENDED (as XML or PDF/A-3), which ALYF's app for ERPNext sends by default, for the EXTENDED terms an ERP system fills ([ADR-007](ADR-007-model-scope-and-editions.md)). The profiles and their identifiers are listed in REQ-004; more profiles (BASIC) only when a customer needs them. UBL output only when Peppol needs it and the access point doesn't convert.
 
 ### Our own code
 

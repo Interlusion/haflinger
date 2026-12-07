@@ -2,7 +2,7 @@
 
 | Meta | Value |
 | :- | :- |
-| **Status** | IN PROGRESS since 2026-12-07: reading first, then writing with EXTENDED as a target profile |
+| **Status** | IN PROGRESS since 2026-12-07: reading, then writing with EXTENDED as a target profile |
 | **Type** | feature |
 | **Origin** | Maintainer, 2026-12-07, after comparing what ALYF's European e-Invoice app (`alyf-de/eu_einvoice`) writes as EXTENDED |
 | **Created** | 2026-12-07 |
