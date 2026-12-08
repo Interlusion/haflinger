@@ -72,7 +72,7 @@ Reading takes them from an invoice of any profile, logistics charges from EXTEND
 
 The names `haflinger` and `haflinger.pdf` export are the API; every other module is internal ([ADR-012](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-012-public-api.md)).
 
-The official rules run in a worker process that Haflinger starts, within a time limit: `timeout=` on `validate`, `check_german_vat`, `write_cii` and `embed`, by default the environment variable `HAFLINGER_RULES_TIMEOUT` or 60 seconds.
+The official rules run in a worker process that Haflinger starts, within a time limit: `timeout=` on `validate`, `check_german_vat`, `write_cii` and `embed`, by default the environment variable `HAFLINGER_RULES_TIMEOUT` or 60 seconds. The worker holds about 215 MB; it ends once it has had no call for `HAFLINGER_WORKER_IDLE` seconds, by default 300, and the next call starts it again, which takes up to a second more; 0 keeps it as long as the calling process lives.
 
 A ZUGFeRD PDF, with the extra `pdf`: `read_invoice` reads it directly; validate the invoice embedded in it.
 

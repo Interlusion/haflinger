@@ -1,9 +1,10 @@
 """Running official stylesheets with Saxon, unchanged (ADR-006), in a worker process (ADR-010).
 
 The calling process never imports `saxonche`: a worker, a new interpreter started on first use
-and kept, compiles and runs the stylesheets, and only text passes between them
+and kept while it has calls, compiles and runs the stylesheets, and only text passes between them
 (REQ-002-PRS-NF005). Each call has a time limit, after which the worker is killed
-(REQ-002-PRS-NF004).
+(REQ-002-PRS-NF004). A worker that has had no request for the idle time ends, so that a
+long-lived host doesn't hold it while idle; the next call starts a new one (REQ-002-PRS-NF005).
 
 Only a helper thread of Haflinger's own talks to the worker. A call hands it a request on a
 queue and waits for the reply on another, both implemented in C. Python runs signal handlers
@@ -36,13 +37,17 @@ from haflinger._xml import decode
 ARTEFACTS = Path(__file__).parent / "artefacts"
 VARIABLE = "HAFLINGER_RULES_TIMEOUT"
 DEFAULT_TIMEOUT = 60.0
+IDLE_VARIABLE = "HAFLINGER_WORKER_IDLE"
+DEFAULT_IDLE = 300.0
 MAX_TIMEOUT = 31_536_000.0  # a year; the platform's waits overflow far beyond it
 _LOGGER = logging.getLogger("haflinger")
 # The worker's import path is the caller's, so that it imports the same Haflinger and saxonche;
 # -E keeps the PYTHON* variables out, -P the working directory (ADR-010).
 _BOOT = "import sys; sys.path[:] = sys.argv[2:]; from haflinger._worker import main; main()"
 _CHUNK = 1 << 20
-_IDLE = 1.0  # how often an idle helper checks whether it is still the current one
+# How often a helper without a request checks whether it is still the current one, and whether
+# its worker's idle time has passed, which it so ends within this much more (REQ-002-PRS-NF005).
+_IDLE = 1.0
 _SLICE = 0.1  # how often a helper in an exchange, or a call waiting, checks on the other
 
 
@@ -57,7 +62,10 @@ class WorkerError(InvoiceReadError):
 
 def time_limit(value: object = None) -> float:
     """The time limit of a call in seconds (REQ-002-PRS-NF004): `value`, or where it is None the
-    variable `HAFLINGER_RULES_TIMEOUT`, read on each call, or 60 s."""
+    variable `HAFLINGER_RULES_TIMEOUT`, read on each call, or 60 s. Every call that may run the
+    rules asks for it first, so it checks `idle_time` too: either variable, where it isn't valid,
+    is refused before the call does anything."""
+    idle_time()
     if value is None:
         text = os.environ.get(VARIABLE)
         if text is None:
@@ -83,6 +91,25 @@ def time_limit(value: object = None) -> float:
             f" {MAX_TIMEOUT:,.0f} (a year), not {reprlib.repr(value)}"
         )
     return float(value)
+
+
+def idle_time() -> float:
+    """How long the worker may have no request before it ends, in seconds, 0 for as long as the
+    calling process lives: the variable `HAFLINGER_WORKER_IDLE`, read on each call, or 300 s
+    (REQ-002-PRS-NF005)."""
+    text = os.environ.get(IDLE_VARIABLE)
+    if text is None:
+        return DEFAULT_IDLE
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = math.nan
+    if not 0 <= seconds <= MAX_TIMEOUT:
+        raise InvoiceReadError(
+            f"{IDLE_VARIABLE} must be a number of seconds from 0, which keeps the worker, to"
+            f" {MAX_TIMEOUT:,.0f} (a year), not {reprlib.repr(text)}"
+        )
+    return seconds
 
 
 def _cant_start(reason: object) -> WorkerError:
@@ -307,9 +334,11 @@ class _Request:
         limit: float,
         deadline: float,
         *,
+        idle: float = DEFAULT_IDLE,
         stop: bool = False,
     ) -> None:
         self.stop = stop  # stop the worker instead: `clear_caches`
+        self.idle = idle  # the idle time from this call on, `idle_time()`
         self.names = names
         self.text = text
         self.count = count
@@ -330,6 +359,8 @@ class _Helper:
         self.requests: SimpleQueue[_Request] = SimpleQueue()
         self.worker: _Worker | None = None
         self.numbers = 0
+        self.idle = DEFAULT_IDLE  # the last call's idle time
+        self.replied = time.monotonic()  # when the worker last replied, or was asked to
         self.alive = True  # until the thread ends, having taken its last request
         try:
             _thread.start_new_thread(self._run, ())
@@ -346,11 +377,37 @@ class _Helper:
                         self.alive = False
                         self._drop()
                         return
+                    try:
+                        self._end_if_idle()
+                    except Exception:  # an idle worker's end never ends the helper
+                        _LOGGER.exception("Saxon's idle worker didn't end cleanly")
                     continue
                 request.taken = True
-                self._serve(request)
+                if not request.stop:
+                    self.idle = request.idle
+                try:
+                    self._serve(request)
+                finally:
+                    self.replied = time.monotonic()
         finally:
             self.alive = False
+
+    def _end_if_idle(self) -> None:
+        """End the worker once it has had no request for the idle time (REQ-002-PRS-NF005). It is
+        killed, as it holds nothing to finish and a gentle end could keep a call that comes
+        meanwhile waiting for seconds; one already waiting keeps it."""
+        worker = self.worker
+        if (
+            worker is None
+            or not self.idle
+            or time.monotonic() - self.replied < self.idle
+            or not self.requests.empty()
+        ):
+            return
+        _LOGGER.debug(
+            "Saxon's worker %d had no request for %g s; ending it", worker.process.pid, self.idle
+        )
+        self._drop()
 
     def _serve(self, request: _Request) -> None:
         if request.abandoned:
@@ -463,7 +520,12 @@ def transform(
     limit = time_limit(timeout)
     deadline = (time.monotonic() if started is None else started) + limit
     request = _Request(
-        "\n".join(stylesheets).encode(), decode(data).encode(), len(stylesheets), limit, deadline
+        "\n".join(stylesheets).encode(),
+        decode(data).encode(),
+        len(stylesheets),
+        limit,
+        deadline,
+        idle=idle_time(),
     )
     try:
         reply = _handed(request)

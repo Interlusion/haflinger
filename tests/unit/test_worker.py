@@ -41,6 +41,7 @@ PDFA = next((ROOT / "tests/data/verapdf-corpus").rglob("*.pdf"))
 EN16931 = "urn:cen.eu:en16931:2017"
 INVOICE = replace(read_invoice(CII.read_bytes()).invoice, specification_id=EN16931)
 VARIABLE = "HAFLINGER_RULES_TIMEOUT"
+IDLE = "HAFLINGER_WORKER_IDLE"
 
 
 def slow_invoice() -> bytes:
@@ -60,6 +61,7 @@ SLOW = slow_invoice()
 @pytest.fixture(autouse=True)
 def no_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(VARIABLE, raising=False)
+    monkeypatch.delenv(IDLE, raising=False)
 
 
 # REQ-002-PRS-NF004: the time limit
@@ -308,6 +310,80 @@ def test_what_saxon_prints_goes_to_logging(
 def test_a_year_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     assert is_valid(validate(CII.read_bytes(), timeout=31_536_000))
     monkeypatch.setenv(VARIABLE, "31536000")
+    assert is_valid(validate(CII.read_bytes()))
+
+
+# REQ-002-PRS-NF005: an idle worker ends
+
+
+def _gone_within(pid: int, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while not _ended(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return _ended(pid)
+
+
+def test_an_idle_worker_ends_and_the_next_call_starts_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(IDLE, "1")
+    expected = validate(CII.read_bytes())
+    pid = _saxon.worker_pid()
+    assert pid is not None
+    assert _gone_within(pid, 3)
+    assert _saxon.worker_pid() is None
+    assert validate(CII.read_bytes()) == expected
+    assert _saxon.worker_pid() not in (None, pid)
+
+
+@pytest.mark.parametrize("value", ["0", None], ids=["0", "default"])
+def test_a_worker_stays_without_an_idle_time_passed(
+    value: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if value is not None:
+        monkeypatch.setenv(IDLE, value)
+    validate(CII.read_bytes())
+    pid = _saxon.worker_pid()
+    assert pid is not None
+    assert not _gone_within(pid, 3)
+    assert _saxon.worker_pid() == pid
+
+
+def test_a_call_longer_than_the_idle_time_keeps_its_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The idle time counts from the worker's last reply, not from the call's request: the reply
+    comes late in a call of several seconds, and 1.5 s after it a worker of 3 s idle time still
+    runs."""
+    monkeypatch.setenv(IDLE, "3")
+    validate(CII.read_bytes())
+    pid = _saxon.worker_pid()
+    helper = _saxon._helper  # pyright: ignore[reportPrivateUsage]
+    assert pid is not None
+    assert helper is not None
+    before = time.monotonic()
+    assert "UBL-SR-44" in {finding.rule for finding in validate(SLOW, timeout=60)}
+    after = time.monotonic()
+    assert helper.replied - before > (after - before) / 2
+    assert not _gone_within(pid, 1.5)
+    assert _saxon.worker_pid() == pid
+
+
+@pytest.mark.parametrize(
+    "value", ["abc", "-1", "nan", "inf", "1e10", "31536000.5", "1" + "0" * 400]
+)
+def test_an_invalid_idle_time_is_refused(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(IDLE, value)
+    with pytest.raises(InvoiceReadError, match=IDLE):
+        validate(CII.read_bytes())
+    with pytest.raises(InvoiceReadError, match=IDLE):
+        check_german_vat(CII.read_bytes())
+    with pytest.raises(InvoiceWriteError, match=IDLE):
+        write_cii(INVOICE)
+
+
+def test_an_idle_time_of_a_year_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(IDLE, "31536000")
     assert is_valid(validate(CII.read_bytes()))
 
 
