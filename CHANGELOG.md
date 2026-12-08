@@ -4,9 +4,17 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Added
+
+- The Factur-X EXTENDED terms an ERP system fills, by FeRD's IDs, read from CII: `Invoice.payment_schedule`, each payment term a `PaymentTerm` with its description (BT-20), due date (BT-9), partial amount (BT-X-275) and discount terms (`PaymentDiscount`, BG-X-44), read in every profile where an invoice holds more than one payment term or one with a partial amount or discount terms; `Invoice.purchase_order_date` (BT-X-147) and `sales_order_date` (BT-X-146); `Contact.fax` (BT-X-107, BT-X-115); `InvoiceLine.delivery_note` (`DeliveryNote`, BG-X-83); and in EXTENDED, `Invoice.logistics_charges` (`LogisticsCharge`, BG-X-42). A finding's `terms` can name these IDs. `write_cii` refuses a model holding any of them, as neither target profile has them.
+
+### Changed
+
+- Several payment terms in one invoice no longer give `HAFL-DROPPED` findings for the further due dates (BT-9) and descriptions (BT-20): the payment schedule holds them, and BT-9 and BT-20 stay the first's. A CII contact holding only a fax number is now the contact.
+
 ### Fixed
 
-- Reading a Factur-X EXTENDED invoice no longer counts a line twice: a line whose subtype isn't `DETAIL`, such as `GROUP` or `INFORMATION`, which EXTENDED doesn't count in the totals, was read as an invoice line beside the lines it groups; it is now left out with a `HAFL-DROPPED` finding naming its subtype and its identifier (BT-126). A logistics service charge, which EXTENDED counts in the totals and the VAT breakdown but the model has no place for, now gets a `HAFL-DROPPED` finding naming its amount, or else its description, instead of none.
+- Reading a Factur-X EXTENDED invoice no longer counts a line twice: a line whose subtype isn't `DETAIL`, such as `GROUP` or `INFORMATION`, which EXTENDED doesn't count in the totals, was read as an invoice line beside the lines it groups; it is now left out with a `HAFL-DROPPED` finding naming its subtype and its identifier (BT-126).
 
 ## [0.6.0] - 2026-12-06
 

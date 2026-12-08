@@ -18,6 +18,7 @@ from haflinger import (
     Contact,
     CreditTransfer,
     Delivery,
+    DeliveryNote,
     DirectDebit,
     Identifier,
     Invoice,
@@ -25,10 +26,12 @@ from haflinger import (
     InvoiceWriteError,
     ItemAttribute,
     ItemClassification,
+    LogisticsCharge,
     Note,
     Payee,
     PaymentCard,
     PaymentInstructions,
+    PaymentTerm,
     Period,
     PrecedingInvoice,
     SupportingDocument,
@@ -1830,3 +1833,33 @@ def test_written_invoices_pass_ferds_rules() -> None:
 
     findings = check_rules(write_cii(INVOICE), FACTUR_X_EN16931)
     assert [f for f in findings if f.flag in ("fatal", "error")] == []
+
+
+# REQ-004-PRS-F003: neither target profile has a Factur-X EXTENDED term
+
+
+@pytest.mark.parametrize(
+    ("invoice", "term"),
+    [
+        (replace(INVOICE, payment_schedule=(PaymentTerm(due_date=date(2026, 1, 1)),)), "BT-20-00"),
+        (replace(INVOICE, purchase_order_date=date(2026, 1, 1)), "BT-X-147"),
+        (replace(INVOICE, sales_order_date=date(2026, 1, 1)), "BT-X-146"),
+        (replace(INVOICE, seller=replace(SELLER, contact=Contact(fax="1"))), "BT-X-107"),
+        (replace(INVOICE, buyer=replace(BUYER, contact=Contact(fax="1"))), "BT-X-115"),
+        (
+            replace(INVOICE, lines=(replace(LINE, delivery_note=DeliveryNote(reference="D")),)),
+            "BG-X-83",
+        ),
+        (replace(INVOICE, logistics_charges=(LogisticsCharge(amount=Decimal(1)),)), "BG-X-42"),
+    ],
+)
+def test_refuses_a_factur_x_extended_term_before_writing(invoice: Invoice, term: str) -> None:
+    with pytest.raises(InvoiceWriteError, match=re.escape(term)) as refusal:
+        write_cii(invoice)
+    assert refusal.value.findings == ()
+
+
+def test_empty_lists_of_extended_terms_are_no_terms() -> None:
+    """REQ-004-PRS-F003: the model's types aren't checked at run time; an empty list holds none."""
+    invoice = replace(INVOICE, payment_schedule=[], logistics_charges=[])  # pyright: ignore[reportArgumentType]
+    assert read_invoice(write_cii(invoice)).invoice == INVOICE

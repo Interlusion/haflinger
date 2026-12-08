@@ -2,7 +2,7 @@
 
 | Meta | Value |
 | :- | :- |
-| **Status** | CANDIDATE |
+| **Status** | IN PROGRESS since 2026-12-07: reading first, then writing with EXTENDED as a target profile |
 | **Type** | feature |
 | **Origin** | Maintainer, 2026-12-07, after comparing what ALYF's European e-Invoice app (`alyf-de/eu_einvoice`) writes as EXTENDED |
 | **Created** | 2026-12-07 |
@@ -27,6 +27,10 @@ Read and write the few terms of Factur-X EXTENDED that an ERP system such as ERP
 - **Reading only**: the structured discounts and the payment terms first, which matter for paying a received invoice; writing waits for a caller who sends EXTENDED.
 - **EXTENDED as a whole**: rejected above.
 - **Nothing, but say it**: since 2026-12-07 the README's known limits say that an EXTENDED invoice is read as its EN 16931 part, whichever option is taken.
+
+## Decision
+
+Taken on 2026-12-07, to align with ALYF's app, whose users Haflinger Saddle means to serve: the subset above, read and written, by FeRD's IDs, which FeRD's EXTENDED rules cite for some and independent libraries give alike for the others (FeRD's own table of IDs is in its package, not vendored). First reading, in every profile, as the app writes several payment terms in each: the payment schedule with partial amounts and discount terms, which Haflinger Saddle needs to fill a purchase invoice's payment schedule, the order dates, fax numbers, a line's delivery note and logistics service charges ([REQ-003-PRS-F002](../specs/req-003-incoming-invoices.md#req-003-prs-f002-reading-choices)); writing refuses them until EXTENDED is a target profile. Then writing, with EXTENDED as a target profile of `write_cii` and `haflinger.pdf.embed`.
 
 ## Open Questions
 

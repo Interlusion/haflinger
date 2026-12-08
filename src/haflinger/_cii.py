@@ -27,17 +27,21 @@ from haflinger._model import (
     Contact,
     CreditTransfer,
     Delivery,
+    DeliveryNote,
     DirectDebit,
     Identifier,
     Invoice,
     InvoiceLine,
     ItemAttribute,
     ItemClassification,
+    LogisticsCharge,
     Note,
     Party,
     Payee,
     PaymentCard,
+    PaymentDiscount,
     PaymentInstructions,
+    PaymentTerm,
     Period,
     PrecedingInvoice,
     SupportingDocument,
@@ -94,6 +98,7 @@ _CONTEXT = "rsm:ExchangedDocumentContext"
 _DOCUMENT = "rsm:ExchangedDocument"
 _TRANSACTION = "rsm:SupplyChainTradeTransaction"
 _AGREEMENT = f"{_TRANSACTION}/ram:ApplicableHeaderTradeAgreement"
+_ISSUE_DATE = "ram:FormattedIssueDateTime/qdt:DateTimeString"
 _SETTLEMENT = f"{_TRANSACTION}/ram:ApplicableHeaderTradeSettlement"
 # A line's prices (BG-29), within its ram:SpecifiedLineTradeAgreement.
 _GROSS_PRICE = "ram:GrossPriceProductTradePrice"
@@ -135,8 +140,8 @@ def read(root: Node, specification_id: str | None) -> Invoice:
     )
     taxes = _vat_taxes(root, f"{_SETTLEMENT}/ram:ApplicableTradeTax", "BG-23")
     extended = specification_id in FACTUR_X_EXTENDED
-    if extended:
-        _drop_logistics_service_charges(root)
+    schedule_nodes = _schedule_terms(root)
+    schedule = tuple(_payment_term(node) for node in schedule_nodes)
     return Invoice(
         syntax="cii",
         number=root.text(f"{_DOCUMENT}/ram:ID", "BT-1"),
@@ -146,11 +151,7 @@ def read(root: Node, specification_id: str | None) -> Invoice:
         tax_currency_code=tax_currency_code,
         vat_point_date=_tax_point_date(taxes),
         vat_point_date_code=_tax_point_code(taxes),
-        due_date=_date(
-            root,
-            f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString",
-            "BT-9",
-        ),
+        due_date=_due_date(root, schedule_nodes, schedule),
         buyer_reference=root.text(f"{_AGREEMENT}/ram:BuyerReference", "BT-10"),
         project_reference=root.text(f"{_AGREEMENT}/ram:SpecifiedProcuringProject/ram:ID", "BT-11"),
         contract_reference=_reference(
@@ -159,8 +160,14 @@ def read(root: Node, specification_id: str | None) -> Invoice:
         purchase_order_reference=_reference(
             root, f"{_AGREEMENT}/ram:BuyerOrderReferencedDocument", "BT-13"
         ),
+        purchase_order_date=_order_date(
+            root, f"{_AGREEMENT}/ram:BuyerOrderReferencedDocument", "BT-X-147"
+        ),
         sales_order_reference=_reference(
             root, f"{_AGREEMENT}/ram:SellerOrderReferencedDocument", "BT-14"
+        ),
+        sales_order_date=_order_date(
+            root, f"{_AGREEMENT}/ram:SellerOrderReferencedDocument", "BT-X-146"
         ),
         receiving_advice_reference=_reference(
             root, f"{_DELIVERY}/ram:ReceivingAdviceReferencedDocument", "BT-15"
@@ -173,9 +180,8 @@ def read(root: Node, specification_id: str | None) -> Invoice:
         buyer_accounting_reference=root.text(
             f"{_SETTLEMENT}/ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID", "BT-19"
         ),
-        payment_terms=root.text(
-            f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms/ram:Description", "BT-20"
-        ),
+        payment_terms=_payment_terms(root, schedule_nodes, schedule),
+        payment_schedule=schedule,
         business_process=root.text(
             f"{_CONTEXT}/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID", "BT-23"
         ),
@@ -203,6 +209,7 @@ def read(root: Node, specification_id: str | None) -> Invoice:
         payment_instructions=_payment_instructions(root),
         allowances=allowances,
         charges=charges,
+        logistics_charges=_logistics_charges(root) if extended else (),
         totals=_totals(
             root.group(
                 f"{_SETTLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation", "BG-22"
@@ -250,29 +257,95 @@ def _counted(line: Node, extended: bool) -> bool:
     return False
 
 
-def _drop_logistics_service_charges(root: Node) -> None:
-    """Leave out each logistics service charge of Factur-X EXTENDED (BG-X-42) with a finding:
-    the document totals and the VAT breakdown count it, and the model has no place for it
-    (REQ-003-PRS-F002)."""
+def _logistics_charges(root: Node) -> tuple[LogisticsCharge, ...]:
+    """Factur-X EXTENDED's logistics service charges (BG-X-42), which its totals and VAT
+    breakdown count, each with its VAT category and rate (REQ-003-PRS-F002)."""
+    charges: list[LogisticsCharge] = []
     for charge in root.findall(f"{_SETTLEMENT}/ram:SpecifiedLogisticsServiceCharge"):
         if not charge.holds_value():
             continue
-        amount = charge.find("ram:AppliedAmount")
-        description = charge.find("ram:Description")
-        shown = next(
-            (
-                f"{label} {quoted(node.content)}"
-                for label, node in (("amount", amount), ("description", description))
-                if node is not None and node.content
-            ),
-            "",
+        tax = first_group(_vat_taxes(charge, "ram:AppliedTradeTax", "BT-X-273-00"), "BT-X-273-00")
+        charges.append(
+            LogisticsCharge(
+                description=charge.text("ram:Description", "BT-X-271"),
+                amount=charge.decimal("ram:AppliedAmount", "BT-X-272"),
+                vat_category_code=_text(tax, "ram:CategoryCode", "BT-X-273"),
+                vat_rate=None
+                if tax is None
+                else tax.decimal("ram:RateApplicablePercent", "BT-X-274"),
+            )
         )
-        charge.drop(
-            "A logistics service charge of Factur-X EXTENDED, which the document totals (BG-22) "
-            f"and the VAT breakdown (BG-23) count, is left out{': ' if shown else ''}{shown}",
-            "BG-22",
-            "BG-23",
-        )
+    return tuple(charges)
+
+
+# The elements of a payment term the payment schedule reads (REQ-003-PRS-F002).
+_DUE_DATE = "ram:DueDateDateTime/udt:DateTimeString"
+_SCHEDULED = (
+    "ram:Description",
+    _DUE_DATE,
+    "ram:PartialPaymentAmount",
+    "ram:ApplicableTradePaymentDiscountTerms",
+)
+
+
+def _schedule_terms(root: Node) -> list[Node]:
+    """The payment terms holding a value of the schedule, where there is more than one or one
+    holds a partial amount or discount terms, Factur-X EXTENDED's (REQ-003-PRS-F002); else none,
+    and BT-9 and BT-20 are read as EN 16931 binds them."""
+    terms = [
+        node
+        for node in root.findall(f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms")
+        if node.holds_value(*_SCHEDULED)
+    ]
+    if len(terms) < 2 and not any(node.holds_value(*_SCHEDULED[2:]) for node in terms):
+        return []
+    return terms
+
+
+def _due_date(root: Node, nodes: list[Node], schedule: tuple[PaymentTerm, ...]) -> date | None:
+    """BT-9: of a payment schedule, its first term's that holds one (REQ-003-PRS-F002)."""
+    if not schedule:
+        return _date(root, f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms/{_DUE_DATE}", "BT-9")
+    first = _first_holding(nodes, _DUE_DATE)
+    return None if first is None else schedule[first].due_date
+
+
+def _payment_terms(root: Node, nodes: list[Node], schedule: tuple[PaymentTerm, ...]) -> str | None:
+    """BT-20: of a payment schedule, its first term's that holds one (REQ-003-PRS-F002)."""
+    if not schedule:
+        return root.text(f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms/ram:Description", "BT-20")
+    first = _first_holding(nodes, "ram:Description")
+    return None if first is None else schedule[first].description
+
+
+def _first_holding(nodes: list[Node], path: str) -> int | None:
+    """BT-9's or BT-20's term in a payment schedule: the first whose element at `path` holds a
+    value, also where it was malformed and read as missing."""
+    return next((index for index, node in enumerate(nodes) if node.holds_value(path)), None)
+
+
+def _payment_term(term: Node) -> PaymentTerm:
+    discount = term.group("ram:ApplicableTradePaymentDiscountTerms", "BG-X-44")
+    period = None if discount is None else discount.first("ram:BasisPeriodMeasure", "BT-X-283")
+    return PaymentTerm(
+        description=term.text("ram:Description", "BT-20"),
+        due_date=_date(term, _DUE_DATE, "BT-9"),
+        partial_amount=term.decimal("ram:PartialPaymentAmount", "BT-X-275"),
+        discount=None
+        if discount is None
+        else none_if_empty(
+            PaymentDiscount(
+                basis_date=_date(discount, "ram:BasisDateTime/udt:DateTimeString", "BT-X-282"),
+                basis_period=None if period is None else period.as_decimal("BT-X-283"),
+                basis_period_unit=None
+                if period is None
+                else period.attribute("unitCode", "BT-X-284"),
+                basis_amount=discount.decimal("ram:BasisAmount", "BT-X-285"),
+                percent=discount.decimal("ram:CalculationPercent", "BT-X-286"),
+                amount=discount.decimal("ram:ActualDiscountAmount", "BT-X-287"),
+            )
+        ),
+    )
 
 
 # The terms of a supporting document an additional document of BT-17 or BT-18 doesn't hold.
@@ -505,6 +578,7 @@ _CONTACT = (
     "ram:DepartmentName",
     "ram:TelephoneUniversalCommunication/ram:CompleteNumber",
     "ram:EmailURIUniversalCommunication/ram:URIID",
+    "ram:FaxUniversalCommunication/ram:CompleteNumber",
 )
 
 
@@ -541,11 +615,12 @@ def _registrations(
 
 def _contact(element: Node, terms: PartyTerms) -> Contact | None:
     """A person name, or else a department name, is the contact point (REQ-003-PRS-F002)."""
-    person, department, telephone, email = _CONTACT
+    person, department, telephone, email, fax = _CONTACT
     return contact(
         point=element.text(person, terms.contact_point, department),
         telephone=element.text(telephone, terms.telephone),
         email=element.text(email, terms.email),
+        fax=element.text(fax, terms.fax),
     )
 
 
@@ -730,6 +805,11 @@ def _line(line: Node) -> InvoiceLine:
             f"{settlement}/ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID", "BT-133"
         ),
         period=_period(line, f"{settlement}/ram:BillingSpecifiedPeriod", LINE_PERIOD),
+        delivery_note=_delivery_note(
+            line.group(
+                "ram:SpecifiedLineTradeDelivery/ram:DeliveryNoteReferencedDocument", "BG-X-83"
+            )
+        ),
         allowances=allowances,
         charges=charges,
         net_price=None
@@ -815,6 +895,28 @@ def _object_identifier(document: Node | None, term: str) -> Identifier | None:
     )
 
 
+def _order_date(root: Node, document: str, term: str) -> date | None:
+    """The date of the order document BT-13 or BT-14 comes from, the first holding a
+    reference, or else of the first holding a date (REQ-003-PRS-F002)."""
+    documents = root.findall(document)
+    chosen = next((node for node in documents if node.holds_value("ram:IssuerAssignedID")), None)
+    chosen = chosen or next((node for node in documents if node.holds_value(_ISSUE_DATE)), None)
+    return None if chosen is None else _date(chosen, _ISSUE_DATE, term)
+
+
+def _delivery_note(note: Node | None) -> DeliveryNote | None:
+    """A line's delivery note, Factur-X EXTENDED's (REQ-003-PRS-F002)."""
+    if note is None:
+        return None
+    return none_if_empty(
+        DeliveryNote(
+            reference=note.text("ram:IssuerAssignedID", "BT-X-92"),
+            line_id=note.text("ram:LineID", "BT-X-93"),
+            date=_date(note, _ISSUE_DATE, "BT-X-94"),
+        )
+    )
+
+
 def _reference(root: Node, document: str, term: str) -> str | None:
     """The `ram:IssuerAssignedID` of the referenced document at the path `document`."""
     return root.text(f"{document}/ram:IssuerAssignedID", term)
@@ -856,6 +958,17 @@ _HASH_RUN = re.compile("#.+#")
 
 def write(invoice: Invoice) -> bytes:
     """The model as CII D16B, UTF-8 with an XML declaration."""
+    contacts = [getattr(party, "contact", None) for party in (invoice.seller, invoice.buyer)]
+    _refuse_extended(
+        {
+            "BT-20-00, the payment schedule": invoice.payment_schedule,
+            "BT-X-147, the purchase order date": invoice.purchase_order_date,
+            "BT-X-146, the sales order date": invoice.sales_order_date,
+            "BT-X-107, the seller contact's fax number": getattr(contacts[0], "fax", None),
+            "BT-X-115, the buyer contact's fax number": getattr(contacts[1], "fax", None),
+            "BG-X-42, the logistics service charges": invoice.logistics_charges,
+        }
+    )
     root = Element(f"rsm:{ROOT}", {f"xmlns:{prefix}": uri for prefix, uri in NAMESPACES.items()})
     context = SubElement(root, "rsm:ExchangedDocumentContext")
     _put_text(
@@ -1428,7 +1541,16 @@ def _write_totals(settlement: Element, invoice: Invoice) -> None:
     _put_amount(summation, "ram:DuePayableAmount", totals.amount_due, "BT-115")
 
 
+def _refuse_extended(terms: dict[str, object]) -> None:
+    """Refuse the first of `terms` that holds a value: a Factur-X EXTENDED term, which no target
+    profile has (REQ-004-PRS-F003)."""
+    for name, value in terms.items():
+        if value is not None and value != () and value != []:
+            raise InvoiceWriteError(f"{name}, is Factur-X EXTENDED's, which no target profile has")
+
+
 def _write_line(item: Element, line: InvoiceLine) -> None:
+    _refuse_extended({"BG-X-83, the line's delivery note": line.delivery_note})
     document = SubElement(item, "ram:AssociatedDocumentLineDocument")
     _put_text(document, "ram:LineID", line.id, "BT-126")
     _put_text(document, "ram:IncludedNote/ram:Content", line.note, "BT-127")

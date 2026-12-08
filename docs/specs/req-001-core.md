@@ -3,8 +3,8 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.38 |
-| **Date** | 2026-12-06 |
+| **Version** | 0.39 |
+| **Date** | 2026-12-07 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -63,6 +63,7 @@ Key constraints: few runtime dependencies, installable next to the versions its 
 General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary](../guides/e-invoicing-101.md#glossary).
 
 - **Business term**: a value defined by EN 16931-1, with its ID (`BT-n`); a **business group** (`BG-n`) is a set of them. A field ERPNext has but EN 16931 doesn't define is not one.
+- **Factur-X EXTENDED term**: a value the Factur-X EXTENDED profile defines beyond EN 16931, identified by FeRD's ID (`BT-X-n`, `BG-X-n`, and `BT-20-00` for the repeated payment terms). The model holds those REQ-001-PRS-F001's table lists, the ones an ERP system fills ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); the others stay in the original.
 - **CII**: the UN/CEFACT Cross Industry Invoice syntax, version D16B, root `rsm:CrossIndustryInvoice` in namespace `urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100`. ZUGFeRD, Factur-X and XRechnung use it. ZUGFeRD 1.0's `CrossIndustryDocument` is not CII in this sense.
 - **UBL**: the OASIS UBL 2.1 syntax, roots `Invoice` and `CreditNote` in their UBL 2.1 namespaces. Peppol BIS and XRechnung use it.
 - **Edition**: the version of EN 16931-1 an invoice follows, as its specification identifier (BT-24) names it. A BT-24 that starts with `urn:cen.eu:en16931:` names the four-digit year that follows as its edition (`urn:cen.eu:en16931:2017#compliant#…` and `urn:cen.eu:en16931:2017:compliant:…` name 2017). The identifiers of REQ-002-PRS-F003 that don't start that way (Factur-X and ZUGFeRD MINIMUM and BASIC WL) name 2017. Any other BT-24, or none, names no edition.
@@ -162,7 +163,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 #### REQ-001-PRS-F001: Business terms
 
-**Description**: The model SHALL hold these business terms under these names; the table is what identifies each field's business term. The column EN 16931 marks the terms EN 16931 requires; what happens when one is missing is REQ-003's on reading and REQ-004's on writing. A missing term is `None`, a missing repeated group an empty tuple.
+**Description**: The model SHALL hold these business terms, and the Factur-X EXTENDED terms the table marks, under these names; the table is what identifies each field's business term. The column EN 16931 marks the terms EN 16931 requires; what happens when one is missing is REQ-003's on reading and REQ-004's on writing. A missing term is `None`, a missing repeated group an empty tuple.
 
 | Model | BT | Term | EN 16931 |
 | :- | :- | :- | :- |
@@ -178,7 +179,9 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 | `Invoice.project_reference` | BT-11 | Project reference |  |
 | `Invoice.contract_reference` | BT-12 | Contract reference |  |
 | `Invoice.purchase_order_reference` | BT-13 | Purchase order reference |  |
+| `Invoice.purchase_order_date` | BT-X-147 | Purchase order date; Factur-X EXTENDED |  |
 | `Invoice.sales_order_reference` | BT-14 | Sales order reference |  |
+| `Invoice.sales_order_date` | BT-X-146 | Sales order date; Factur-X EXTENDED |  |
 | `Invoice.receiving_advice_reference` | BT-15 | Receiving advice reference |  |
 | `Invoice.despatch_advice_reference` | BT-16 | Despatch advice reference |  |
 | `Invoice.tender_or_lot_reference` | BT-17 | Tender or lot reference |  |
@@ -187,6 +190,8 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 | `Invoice.business_process` | BT-23 | Business process type |  |
 | `Invoice.specification_id` | BT-24 | Specification identifier | required |
 | `Invoice.payment_terms` | BT-20 | Payment terms |  |
+| `Invoice.payment_schedule` | BT-20-00 | Payment terms of their own, any number; Factur-X EXTENDED: each a PaymentTerm: `description` BT-20, `due_date` BT-9, `partial_amount` BT-X-275, `discount` (BG-X-44) |  |
+| `PaymentTerm.discount` | BG-X-44 | Payment discount terms; Factur-X EXTENDED: `basis_date` BT-X-282, `basis_period` BT-X-283, `basis_period_unit` BT-X-284, `basis_amount` BT-X-285, `percent` BT-X-286, `amount` BT-X-287 |  |
 | `Invoice.notes` | BG-1 | Invoice note: `subject_code` BT-21, `text` BT-22 (required in the group) |  |
 | `Invoice.preceding_invoices` | BG-3 | Preceding invoice references, any number: `number` BT-25 (required in the group), `issue_date` BT-26 |  |
 | `Invoice.seller` | BG-4 | Seller | required |
@@ -206,7 +211,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 | `Party.post_code` | BT-38, BT-53 | Post code |  |
 | `Party.country_subdivision` | BT-39, BT-54 | Country subdivision |  |
 | `Party.country_code` | BT-40, BT-55 | Country code | required |
-| `Party.contact` | BG-6, BG-9 | Contact: `point` BT-41, BT-56, `telephone` BT-42, BT-57, `email` BT-43, BT-58 |  |
+| `Party.contact` | BG-6, BG-9 | Contact: `point` BT-41, BT-56, `telephone` BT-42, BT-57, `email` BT-43, BT-58, `fax` BT-X-107, BT-X-115 (Factur-X EXTENDED) |  |
 | `Invoice.payee` | BG-10 | Payee, where it isn't the seller: `name` BT-59 (required in the group), `identifier` BT-60, an Identifier with its scheme BT-60-1, `legal_registration_id` BT-61, an Identifier with its scheme BT-61-1 |  |
 | `Invoice.tax_representative` | BG-11 | Seller tax representative party: `name` BT-62 (required in the group), `vat_id` BT-63 (required in the group), and its postal address (BG-12, required in the group): `address_line_1` BT-64, `address_line_2` BT-65, `address_line_3` BT-164, `city` BT-66, `post_code` BT-67, `country_subdivision` BT-68, `country_code` BT-69 (required in the group) |  |
 | `Invoice.delivery` | BG-13 | Delivery information: `party_name` BT-70, `location` BT-71, an Identifier with its scheme BT-71-1, `date` BT-72, and the deliver to address (BG-15): `address_line_1` BT-75, `address_line_2` BT-76, `address_line_3` BT-165, `city` BT-77, `post_code` BT-78, `country_subdivision` BT-79, `country_code` BT-80 (required in the address) |  |
@@ -217,6 +222,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 | `PaymentInstructions.direct_debit` | BG-19 | Direct debit: `mandate_reference` BT-89, `creditor_id` BT-90, `debited_account_id` BT-91 |  |
 | `Invoice.allowances` | BG-20 | Document level allowances, any number: `amount` BT-92 (required in the group), `base_amount` BT-93, `percentage` BT-94, `vat_category_code` BT-95 (required in the group), `vat_rate` BT-96, `reason` BT-97, `reason_code` BT-98 |  |
 | `Invoice.charges` | BG-21 | Document level charges, any number, with the fields of an allowance: `amount` BT-99 (required in the group), `base_amount` BT-100, `percentage` BT-101, `vat_category_code` BT-102 (required in the group), `vat_rate` BT-103, `reason` BT-104, `reason_code` BT-105 |  |
+| `Invoice.logistics_charges` | BG-X-42 | Logistics service charges, any number; Factur-X EXTENDED: `description` BT-X-271, `amount` BT-X-272, `vat_category_code` BT-X-273, `vat_rate` BT-X-274 |  |
 | `Invoice.totals` | BG-22 | Document totals | required |
 | `Totals.line_net_total` | BT-106 | Sum of invoice line net amounts | required |
 | `Totals.allowance_total` | BT-107 | Sum of allowances on document level |  |
@@ -247,6 +253,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 | `InvoiceLine.purchase_order_line_reference` | BT-132 | Referenced purchase order line reference |  |
 | `InvoiceLine.buyer_accounting_reference` | BT-133 | Invoice line Buyer accounting reference |  |
 | `InvoiceLine.period` | BG-26 | Invoice line period: `start` BT-134, `end` BT-135 |  |
+| `InvoiceLine.delivery_note` | BG-X-83 | Line delivery note; Factur-X EXTENDED: `reference` BT-X-92, `line_id` BT-X-93, `date` BT-X-94 |  |
 | `InvoiceLine.allowances` | BG-27 | Invoice line allowances, any number, each an AllowanceCharge without VAT category: `amount` BT-136 (required in the group), `base_amount` BT-137, `percentage` BT-138, `reason` BT-139, `reason_code` BT-140 |  |
 | `InvoiceLine.charges` | BG-28 | Invoice line charges, any number, with the fields of a line allowance: `amount` BT-141 (required in the group), `base_amount` BT-142, `percentage` BT-143, `reason` BT-144, `reason_code` BT-145 |  |
 | `InvoiceLine.net_price` | BT-146 | Item net price | required |

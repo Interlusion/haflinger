@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-01 |
+| **Date** | 2026-12-07 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -20,7 +20,7 @@ EN 16931-1:2017 defines 196 business terms and groups. Haflinger's first model h
 - **The model grows towards the complete EN 16931-1, by need, in this order**: first what writing a valid XRechnung and ZUGFeRD EN 16931 invoice requires (the rules the writer's tests still list as missed, plus BT-32, BT-72 and BG-14, which the app needs for German VAT law); then what incoming invoices commonly carry; then the rest. Every term enters through REQ-001, then its tests, then the code.
 - **The model is edition-aware from the start.** It records the edition read from BT-24. Terms of the 2026 edition are added as optional fields once its bindings are published. An invoice of an edition Haflinger doesn't support is never read as another edition; REQ-002 says which editions are supported, and the others are refused.
 - **One model for both editions**, as long as 2026 only adds terms or lets a term repeat. A term that becomes repeatable takes the wider form (a tuple) for both editions; a 2017 invoice then holds at most one entry.
-- **Extensions beyond EN 16931 are not modelled.** They stay in the original, which is the invoice that is archived.
+- **Extensions beyond EN 16931 are modelled only by need, by their own IDs** (amended on 2026-12-07, ITEM-017): the Factur-X EXTENDED terms an ERP system fills, as ALYF's European e-Invoice app (`alyf-de/eu_einvoice`) writes and reads them for ERPNext, by FeRD's IDs (`BT-X-n`, `BG-X-n`): the payment terms with partial amounts and discount terms, the purchase and sales order dates, the contacts' fax numbers, a line's delivery note and the logistics service charges. The rest of EXTENDED and XRechnung's extension stay in the original, which is the invoice that is archived.
 - **An invoice is handed out only when it passes the rules of its profile.** A profile may be a write target before the model holds every term its rules require (amended on 2026-11-01, for XRechnung 3.0): the rules then refuse each such invoice and their findings name what is missing. The writer's tests list the rules it can't yet meet, so that the list shrinks as the model grows.
 
 ## Alternatives Considered
@@ -52,7 +52,7 @@ EN 16931-1:2017 defines 196 business terms and groups. Haflinger's first model h
 ## Reconsideration Triggers
 
 1. The 2026 edition changes the meaning of existing terms: then edition-specific types.
-2. Operators need EXTENDED content in the software built on Haflinger.
+2. Operators need EXTENDED content in the software built on Haflinger beyond the terms modelled since 2026-12-07.
 3. The 2026 bindings are published: schedule its terms.
 
 ## Compliance

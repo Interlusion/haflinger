@@ -78,6 +78,7 @@ class Contact:
     point: str | None = None  # BT-41, BT-56
     telephone: str | None = None  # BT-42, BT-57
     email: str | None = None  # BT-43, BT-58
+    fax: str | None = None  # BT-X-107, BT-X-115, Factur-X EXTENDED
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -191,6 +192,47 @@ class PaymentInstructions:
 
 
 @dataclass(frozen=True, kw_only=True)
+class PaymentDiscount:
+    """BG-X-44, Factur-X EXTENDED's discount terms of a payment term."""
+
+    basis_date: date | None = None  # BT-X-282
+    basis_period: Decimal | None = None  # BT-X-283
+    basis_period_unit: str | None = None  # BT-X-284
+    basis_amount: Decimal | None = None  # BT-X-285
+    percent: Decimal | None = None  # BT-X-286
+    amount: Decimal | None = None  # BT-X-287
+
+
+@dataclass(frozen=True, kw_only=True)
+class PaymentTerm:
+    """BT-20-00, a payment term of Factur-X EXTENDED's payment schedule."""
+
+    description: str | None = None  # BT-20
+    due_date: date | None = None  # BT-9
+    partial_amount: Decimal | None = None  # BT-X-275
+    discount: PaymentDiscount | None = None  # BG-X-44
+
+
+@dataclass(frozen=True, kw_only=True)
+class LogisticsCharge:
+    """BG-X-42, a logistics service charge of Factur-X EXTENDED, which its totals count."""
+
+    description: str | None = None  # BT-X-271
+    amount: Decimal | None = None  # BT-X-272
+    vat_category_code: str | None = None  # BT-X-273
+    vat_rate: Decimal | None = None  # BT-X-274
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeliveryNote:
+    """BG-X-83, a line's delivery note in Factur-X EXTENDED."""
+
+    reference: str | None = None  # BT-X-92
+    line_id: str | None = None  # BT-X-93
+    date: datetime.date | None = None  # BT-X-94
+
+
+@dataclass(frozen=True, kw_only=True)
 class AllowanceCharge:
     """BG-20 document level allowance or BG-21 document level charge; or, of a line, BG-27
     invoice line allowance or BG-28 invoice line charge, which have no VAT category."""
@@ -279,6 +321,7 @@ class InvoiceLine:
     purchase_order_line_reference: str | None = None  # BT-132
     buyer_accounting_reference: str | None = None  # BT-133
     period: Period | None = None  # BG-26
+    delivery_note: DeliveryNote | None = None  # BG-X-83, Factur-X EXTENDED
     allowances: tuple[AllowanceCharge, ...] = ()  # BG-27
     charges: tuple[AllowanceCharge, ...] = ()  # BG-28
     net_price: Decimal | None = None  # BT-146
@@ -318,13 +361,16 @@ class Invoice:
     project_reference: str | None = None  # BT-11
     contract_reference: str | None = None  # BT-12
     purchase_order_reference: str | None = None  # BT-13
+    purchase_order_date: date | None = None  # BT-X-147, Factur-X EXTENDED
     sales_order_reference: str | None = None  # BT-14
+    sales_order_date: date | None = None  # BT-X-146, Factur-X EXTENDED
     receiving_advice_reference: str | None = None  # BT-15
     despatch_advice_reference: str | None = None  # BT-16
     tender_or_lot_reference: str | None = None  # BT-17
     invoiced_object_id: Identifier | None = None  # BT-18
     buyer_accounting_reference: str | None = None  # BT-19
     payment_terms: str | None = None  # BT-20
+    payment_schedule: tuple[PaymentTerm, ...] = ()  # BT-20-00, Factur-X EXTENDED
     business_process: str | None = None  # BT-23
     specification_id: str | None = None  # BT-24
     notes: tuple[Note, ...] = ()  # BG-1
@@ -338,6 +384,7 @@ class Invoice:
     payment_instructions: PaymentInstructions | None = None  # BG-16
     allowances: tuple[AllowanceCharge, ...] = ()  # BG-20
     charges: tuple[AllowanceCharge, ...] = ()  # BG-21
+    logistics_charges: tuple[LogisticsCharge, ...] = ()  # BG-X-42, Factur-X EXTENDED
     totals: Totals | None = None  # BG-22
     vat_breakdown: tuple[VatBreakdown, ...] = ()  # BG-23
     supporting_documents: tuple[SupportingDocument, ...] = ()  # BG-24

@@ -21,6 +21,7 @@ from haflinger import (
     Contact,
     CreditTransfer,
     Delivery,
+    DeliveryNote,
     DirectDebit,
     Identifier,
     InputTooLargeError,
@@ -29,10 +30,13 @@ from haflinger import (
     InvoiceReadError,
     ItemAttribute,
     ItemClassification,
+    LogisticsCharge,
     Note,
     Payee,
     PaymentCard,
+    PaymentDiscount,
     PaymentInstructions,
+    PaymentTerm,
     Period,
     PrecedingInvoice,
     ReadResult,
@@ -195,13 +199,21 @@ def test_ubl_second_vat_total_in_one_currency_is_dropped() -> None:
     assert "BT-110" in finding.text
 
 
-def test_repeated_due_date_reads_the_first_and_drops_the_rest() -> None:
+def test_several_payment_terms_give_a_payment_schedule() -> None:
+    """REQ-003-PRS-F002: BT-9 and BT-20 the first's; the schedule holds every term."""
     result = read_invoice(due_dates("20181120", "20181114"))
     assert result.invoice.due_date == date(2018, 11, 20)
-    [finding] = result.findings
-    assert (finding.rule, finding.flag) == ("HAFL-DROPPED", "warning")
-    assert "BT-9" in finding.text
-    assert "20181114" in finding.text
+    assert result.invoice.payment_terms == "Zahlbar sofort ohne Abzug."
+    assert result.invoice.payment_schedule == (
+        PaymentTerm(description="Zahlbar sofort ohne Abzug."),
+        PaymentTerm(due_date=date(2018, 11, 20)),
+        PaymentTerm(due_date=date(2018, 11, 14)),
+    )
+    assert result.findings == ()
+
+
+def test_a_single_payment_term_gives_no_schedule() -> None:
+    assert read_invoice(CII).invoice.payment_schedule == ()
 
 
 def test_whitespace_around_a_value_is_removed() -> None:
@@ -1039,11 +1051,11 @@ def with_sub_lines(data: bytes) -> bytes:
     return data[:start] + subtype(b"G", b"GROUP") + detail + others + data[end:]
 
 
-def with_logistics_charge(data: bytes, *, amount: bool = True) -> bytes:
-    applied = b"<ram:AppliedAmount>5.00</ram:AppliedAmount>" if amount else b""
+def with_logistics_charge(data: bytes, *, tax: bytes = b"") -> bytes:
     charge = (
         b"<ram:SpecifiedLogisticsServiceCharge><ram:Description>Fracht</ram:Description>"
-        + applied
+        b"<ram:AppliedAmount>5.00</ram:AppliedAmount>"
+        + tax
         + b"</ram:SpecifiedLogisticsServiceCharge>"
     )
     return edit(data, SUMMATION, charge + SUMMATION)
@@ -1064,16 +1076,28 @@ def test_an_extended_line_that_isn_t_detail_is_left_out() -> None:
         assert f"subtype {value!r}" in text
 
 
-def test_an_extended_logistics_service_charge_is_left_out_with_a_finding() -> None:
-    """REQ-003-PRS-F002: EXTENDED counts it in the totals, the model has no place for it."""
+def test_an_extended_logistics_service_charge_is_read() -> None:
+    """REQ-003-PRS-F002: EXTENDED counts it in the totals and the VAT breakdown."""
     extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
-    for amount, shown in ((True, "amount '5.00'"), (False, "description 'Fracht'")):
-        result = read_invoice(with_logistics_charge(extended, amount=amount))
-        assert result.invoice == read_invoice(extended).invoice
-        assert [(f.rule, f.terms) for f in result.findings] == [
-            ("HAFL-DROPPED", ("BG-22", "BG-23"))
-        ]
-        assert shown in result.findings[0].text
+    tax = (
+        b"<ram:AppliedTradeTax><ram:TypeCode>VAT</ram:TypeCode>"
+        b"<ram:CategoryCode>S</ram:CategoryCode>"
+        b"<ram:RateApplicablePercent>19.00</ram:RateApplicablePercent></ram:AppliedTradeTax>"
+    )
+    other = tax.replace(b">VAT<", b">AAA<")
+    result = read_invoice(with_logistics_charge(extended, tax=other + tax))
+    assert result.invoice == replace(
+        read_invoice(extended).invoice,
+        logistics_charges=(
+            LogisticsCharge(
+                description="Fracht",
+                amount=Decimal("5.00"),
+                vat_category_code="S",
+                vat_rate=Decimal("19.00"),
+            ),
+        ),
+    )
+    assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-DROPPED", ("BT-X-273-00",))]
 
 
 def test_sub_lines_and_logistics_charges_of_another_profile_are_read_as_before() -> None:
@@ -1999,12 +2023,9 @@ def test_a_cii_global_id_without_scheme_is_dropped() -> None:
 
 
 def test_a_contact_element_holding_none_of_the_contacts_terms_is_not_the_contact() -> None:
-    fax = (
-        b"<ram:DefinedTradeContact><ram:FaxUniversalCommunication>"
-        b"<ram:CompleteNumber>+49 1234-5679</ram:CompleteNumber>"
-        b"</ram:FaxUniversalCommunication></ram:DefinedTradeContact>"
-    )
-    cii = edit(CII, b"<ram:DefinedTradeContact>", fax + b"<ram:DefinedTradeContact>")
+    # A CII fax number is a term, Factur-X EXTENDED's (BT-X-107); UBL's isn't read.
+    other = b"<ram:DefinedTradeContact><ram:TypeCode>LB</ram:TypeCode></ram:DefinedTradeContact>"
+    cii = edit(CII, b"<ram:DefinedTradeContact>", other + b"<ram:DefinedTradeContact>")
     ubl = edit(
         UBL,
         b"<cac:Contact>",
@@ -4895,3 +4916,140 @@ def test_a_cii_vat_point_date_code_holding_an_element_names_bt_8() -> None:
             "BT-8 is not written as text alone, without elements: '5'; read as missing",
         )
     ]
+
+
+# REQ-003-PRS-F002: the other Factur-X EXTENDED terms, in every profile
+
+DATE_102 = b'<udt:DateTimeString format="102">'
+TERM_WITH_DISCOUNT = (
+    b"<ram:SpecifiedTradePaymentTerms><ram:Description>Rate 1</ram:Description>"
+    b"<ram:DueDateDateTime>" + DATE_102 + b"20260115</udt:DateTimeString></ram:DueDateDateTime>"
+    b"<ram:PartialPaymentAmount>100.00</ram:PartialPaymentAmount>"
+    b"<ram:ApplicableTradePaymentDiscountTerms>"
+    b"<ram:BasisDateTime>" + DATE_102 + b"20260110</udt:DateTimeString></ram:BasisDateTime>"
+    b'<ram:BasisPeriodMeasure unitCode="DAY">10</ram:BasisPeriodMeasure>'
+    b"<ram:BasisAmount>100.00</ram:BasisAmount>"
+    b"<ram:CalculationPercent>2.00</ram:CalculationPercent>"
+    b"<ram:ActualDiscountAmount>2.00</ram:ActualDiscountAmount>"
+    b"</ram:ApplicableTradePaymentDiscountTerms></ram:SpecifiedTradePaymentTerms>"
+)
+TERMS_START = CII.index(b"<ram:SpecifiedTradePaymentTerms>")
+TERMS_END = CII.index(b"</ram:SpecifiedTradePaymentTerms>") + len(
+    b"</ram:SpecifiedTradePaymentTerms>"
+)
+ORIGINAL_TERMS = CII[TERMS_START:TERMS_END]
+DISCOUNT = PaymentDiscount(
+    basis_date=date(2026, 1, 10),
+    basis_period=Decimal(10),
+    basis_period_unit="DAY",
+    basis_amount=Decimal("100.00"),
+    percent=Decimal("2.00"),
+    amount=Decimal("2.00"),
+)
+
+
+@pytest.mark.parametrize("specification_id", [XRECHNUNG_ID, EXTENDED_ID])
+def test_a_payment_term_with_a_partial_amount_and_a_discount_is_a_schedule(
+    specification_id: bytes,
+) -> None:
+    data = edit(edit(CII, XRECHNUNG_ID, specification_id), ORIGINAL_TERMS, TERM_WITH_DISCOUNT)
+    result = read_invoice(data)
+    assert result.invoice.due_date == date(2026, 1, 15)
+    assert result.invoice.payment_terms == "Rate 1"
+    assert result.invoice.payment_schedule == (
+        PaymentTerm(
+            description="Rate 1",
+            due_date=date(2026, 1, 15),
+            partial_amount=Decimal("100.00"),
+            discount=DISCOUNT,
+        ),
+    )
+    assert result.findings == ()
+
+
+def test_a_second_partial_amount_is_left_out() -> None:
+    second = b"<ram:PartialPaymentAmount>100.00</ram:PartialPaymentAmount>"
+    term = TERM_WITH_DISCOUNT.replace(second, second + second.replace(b"100", b"200"))
+    result = read_invoice(edit(CII, ORIGINAL_TERMS, term))
+    [scheduled] = result.invoice.payment_schedule
+    assert scheduled.partial_amount == Decimal("100.00")
+    assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-DROPPED", ("BT-X-275",))]
+
+
+def with_order_dates_fax_and_delivery_note(data: bytes) -> bytes:
+    def document(name: bytes, reference: bytes, day: bytes) -> bytes:
+        return (
+            b"<ram:" + name + b"><ram:IssuerAssignedID>" + reference + b"</ram:IssuerAssignedID>"
+            b'<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">'
+            + day
+            + b"</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:"
+            + name
+            + b">"
+        )
+
+    orders = document(b"SellerOrderReferencedDocument", b"SO-1", b"20260102") + document(
+        b"BuyerOrderReferencedDocument", b"PO-1", b"20260101"
+    )
+    data = edit(data, b"</ram:BuyerTradeParty>", b"</ram:BuyerTradeParty>" + orders)
+    fax = (
+        b"<ram:FaxUniversalCommunication><ram:CompleteNumber>+49 1234-5679</ram:CompleteNumber>"
+        b"</ram:FaxUniversalCommunication>"
+    )
+    data = edit(data, b"</ram:DefinedTradeContact>", fax + b"</ram:DefinedTradeContact>")
+    buyer_contact = (
+        b"<ram:DefinedTradeContact>" + fax.replace(b"5679", b"9999") + b"</ram:DefinedTradeContact>"
+    )
+    data = edit(data, b"</ram:BuyerTradeParty>", buyer_contact + b"</ram:BuyerTradeParty>")
+    note = document(b"DeliveryNoteReferencedDocument", b"DN-1", b"20260103").replace(
+        b"</ram:IssuerAssignedID>", b"</ram:IssuerAssignedID><ram:LineID>2</ram:LineID>"
+    )
+    quantity = b'<ram:BilledQuantity unitCode="XPP">1</ram:BilledQuantity>'
+    return data.replace(quantity, quantity + note, 1)
+
+
+@pytest.mark.parametrize("specification_id", [XRECHNUNG_ID, EXTENDED_ID])
+def test_order_dates_fax_numbers_and_a_line_delivery_note_are_read(
+    specification_id: bytes,
+) -> None:
+    data = edit(CII, XRECHNUNG_ID, specification_id)
+    result = read_invoice(with_order_dates_fax_and_delivery_note(data))
+    invoice = result.invoice
+    assert (invoice.purchase_order_reference, invoice.purchase_order_date) == (
+        "PO-1",
+        date(2026, 1, 1),
+    )
+    assert (invoice.sales_order_reference, invoice.sales_order_date) == ("SO-1", date(2026, 1, 2))
+    assert invoice.seller is not None
+    assert invoice.seller.contact is not None
+    assert invoice.seller.contact.fax == "+49 1234-5679"
+    assert invoice.buyer is not None
+    assert invoice.buyer.contact == Contact(fax="+49 1234-9999")
+    assert invoice.lines[0].delivery_note == DeliveryNote(
+        reference="DN-1", line_id="2", date=date(2026, 1, 3)
+    )
+    assert invoice.lines[1].delivery_note is None
+    assert result.findings == ()
+
+
+def test_a_term_holding_only_a_direct_debit_mandate_gives_no_schedule() -> None:
+    mandate = (
+        b"<ram:SpecifiedTradePaymentTerms><ram:DirectDebitMandateID>M1</ram:DirectDebitMandateID>"
+        b"</ram:SpecifiedTradePaymentTerms>"
+    )
+    result = read_invoice(edit(CII, ORIGINAL_TERMS, ORIGINAL_TERMS + mandate))
+    assert result.invoice.payment_schedule == ()
+    assert result.invoice.payment_terms == "Zahlbar sofort ohne Abzug."
+    assert result.findings == ()
+
+
+def test_a_first_terms_malformed_due_date_is_bt_9_missing() -> None:
+    """REQ-003-PRS-F002: BT-9 is the first due date holding a value, a malformed one too."""
+    first = TERM_WITH_DISCOUNT.replace(b">20260115<", b">2026-01-15<")
+    second = TERM_WITH_DISCOUNT.replace(b">20260115<", b">20260215<")
+    result = read_invoice(edit(CII, ORIGINAL_TERMS, first + second))
+    assert result.invoice.due_date is None
+    assert [term.due_date for term in result.invoice.payment_schedule] == [
+        None,
+        date(2026, 2, 15),
+    ]
+    assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-VALUE", ("BT-9",))]
