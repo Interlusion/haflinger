@@ -11,6 +11,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ### Changed
 
+- The worker process that runs the official rules ends once it has had no call for 5 minutes, so that a long-lived host doesn't keep its memory, about 215 MB, while idle; the next call starts it again, which takes up to a second more. The environment variable `HAFLINGER_WORKER_IDLE` sets the idle time in seconds, 0 keeping the worker as long as the calling process lives, as it was before; a value that isn't a number of seconds from 0 to a year is refused as an invalid `HAFLINGER_RULES_TIMEOUT` is.
 - Several payment terms in one invoice no longer give `HAFL-DROPPED` findings for the further due dates (BT-9) and descriptions (BT-20): the payment schedule holds them, and BT-9 and BT-20 stay the first's. A CII contact holding only a fax number is now the contact.
 
 ### Fixed
