@@ -58,6 +58,18 @@ Early-payment discounts (Skonto) have no business term in EN 16931; XRechnung st
 
 `invoice_to_data(invoice)` turns an `Invoice` into a `dict` that `json.dumps` takes as it is, numbers and dates as text and an attachment's content as Base64 or, with `contents="omit"`, left out; `invoice_from_data(data)` turns it back into the same `Invoice` and refuses any other form with `InvoiceReadError`, naming the path, such as `lines[1].net_amount`. An invoice goes so to another process or into storage without pickle ([REQ-001-PRS-F009](https://github.com/Interlusion/haflinger/blob/main/docs/specs/req-001-core.md#req-001-prs-f009-the-model-as-data)).
 
+Factur-X EXTENDED goes far beyond EN 16931; Haflinger holds of it only the terms ERPNext fills, by FeRD's IDs, and writes EXTENDED with these alone ([ADR-007](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-007-model-scope-and-editions.md)):
+
+| In the model | Terms | What it is |
+| :- | :- | :- |
+| `Invoice.payment_schedule`, of `PaymentTerm` and `PaymentDiscount` | BT-20-00, BT-X-275, BG-X-44 | Instalments, each with its description, due date and amount, and early-payment discounts |
+| `Invoice.purchase_order_date`, `Invoice.sales_order_date` | BT-X-147, BT-X-146 | The dates of the purchase order (BT-13) and the sales order (BT-14) |
+| `Contact.fax` | BT-X-107, BT-X-115 | The seller's and the buyer's contact fax number |
+| `InvoiceLine.delivery_note`, a `DeliveryNote` | BG-X-83 | A line's delivery note: its number, line and date |
+| `Invoice.logistics_charges`, of `LogisticsCharge` | BG-X-42 | Freight and other logistics service charges, which count in the totals |
+
+Reading takes them from an invoice of any profile, logistics charges from EXTENDED only. `write_cii` writes them for the target profile EXTENDED and refuses a model holding one for EN 16931 or XRechnung, which don't have them.
+
 The names `haflinger` and `haflinger.pdf` export are the API; every other module is internal ([ADR-012](https://github.com/Interlusion/haflinger/blob/main/docs/arc42/adr/ADR-012-public-api.md)).
 
 The official rules run in a worker process that Haflinger starts, within a time limit: `timeout=` on `validate`, `check_german_vat`, `write_cii` and `embed`, by default the environment variable `HAFLINGER_RULES_TIMEOUT` or 60 seconds.
@@ -84,7 +96,7 @@ What Haflinger doesn't do yet ([backlog](https://github.com/Interlusion/haflinge
 - **ZUGFeRD PDFs**: `embed` writes the profiles EN 16931 and EXTENDED only, from a PDF that already is PDF/A-1, -2 or -3 and holds no name tree (`/Names`, such as named destinations or embedded files) and no associated files (`/AF`), which embedding would drop.
 - **Peppol**: the Peppol BIS rules don't run; a Peppol invoice gets CEN's EN 16931 rules and a `HAFL-PROFILE` warning.
 - **The 2017 edition only**: the model holds the terms of EN 16931-1:2017, and reading, validation and writing refuse an invoice of another edition, such as 2026, naming it; extensions, such as XRechnung's, stay in the original invoice.
-- **Factur-X EXTENDED**: an EXTENDED invoice is read as its EN 16931 part, with the EXTENDED terms an ERP system fills (the payment schedule with partial amounts and discount terms, the order dates, fax numbers, a line's delivery note and logistics service charges), and validated with FeRD's EXTENDED rules; its other values stay in the original. Some are left out with a `HAFL-DROPPED` finding: a term the model holds once but the invoice repeats, a tax other than VAT, a charge on a line's price, an item attribute's type code or measured value, and a line that groups or informs (a subtype other than `DETAIL`), which EXTENDED doesn't count in the totals. Writing EXTENDED writes them ([ITEM-017](https://github.com/Interlusion/haflinger/blob/main/docs/backlog/archive/item-017-extended-subset.md)).
+- **Factur-X EXTENDED**: an EXTENDED invoice is read as its EN 16931 part, with the EXTENDED terms ERPNext fills, listed above, and validated with FeRD's EXTENDED rules; its other values stay in the original. Some are left out with a `HAFL-DROPPED` finding: a term the model holds once but the invoice repeats, a tax other than VAT, a charge on a line's price, an item attribute's type code or measured value, and a line that groups or informs (a subtype other than `DETAIL`), which EXTENDED doesn't count in the totals. Writing EXTENDED writes them ([ITEM-017](https://github.com/Interlusion/haflinger/blob/main/docs/backlog/archive/item-017-extended-subset.md)).
 - **ZUGFeRD 1.0**: reading takes ZUGFeRD 2 and Factur-X, which are CII D16B; a ZUGFeRD 1.0 invoice (`CrossIndustryDocument`), as XML or in a PDF, is refused with `InvoiceReadError` naming the format.
 - **Nesting and other limits**: `validate` gives `HAFL-XSD` for a document nested deeper than 2,048 elements, where the XML Schema check stops, though KoSIT's validator checks it; and `validate` and `check_german_vat` refuse, with `InvoiceReadError`, an invoice that holds more than 1,000 empty elements or empty elements whose locations total more than 10,000,000 characters, a number of more than 1,000 digits, or a telephone number of more than 100 characters, on which the rules would take minutes or gigabytes.
 - **Platforms**: tested with Python 3.14 on Linux on x86 and ARM and on macOS on Apple Silicon, not on Intel Macs; the official rules run in a worker process that needs a POSIX system, so not Windows, and `saxonche` has no wheel for musl (Alpine).

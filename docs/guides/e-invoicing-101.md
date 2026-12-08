@@ -234,6 +234,8 @@ flowchart LR
 
 Red profiles are **not** e-invoices under German law (they lack the invoice lines, per the BMF); they are only booking aids. Green profiles count.
 
+EXTENDED is EN 16931 plus many more terms, which FeRD numbers `BT-X-n` and `BG-X-n`. Haflinger holds of them only those ERPNext fills, such as a payment schedule, early-payment discounts and a line's delivery note, and writes EXTENDED with them alone ([README](../../README.md#example)).
+
 ## 7. The container: plain XML or hybrid PDF
 
 | Form | What it is | Who reads it |

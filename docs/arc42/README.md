@@ -87,7 +87,7 @@ flowchart LR
 | Keeping current | Integrate, don't implement: what the standards bodies maintain is used, not rewritten; artefacts vendored per release | [ADR-003](adr/ADR-003-integrate-dont-implement.md); [ADR-008](adr/ADR-008-vendoring-official-files.md) |
 | Keeping current | The model knows editions (EN 16931-1:2017 and :2026) by BT-24; its scope grows by what the specs need | [ADR-007](adr/ADR-007-model-scope-and-editions.md) |
 | Fit into other software | No ERP code, few dependencies, PDF as an extra | [ADR-001](adr/ADR-001-library-and-app.md), [ADR-002](adr/ADR-002-toolchain.md) |
-| All | Receive everything EN 16931 allows; send CII only, as ZUGFeRD EN 16931 or XRechnung 3.0 | [ADR-003](adr/ADR-003-integrate-dont-implement.md), [REQ-004](../specs/req-004-outgoing-invoices.md) |
+| All | Receive everything EN 16931 allows; send CII only, as ZUGFeRD EN 16931, XRechnung 3.0 or Factur-X EXTENDED | [ADR-003](adr/ADR-003-integrate-dont-implement.md), [REQ-004](../specs/req-004-outgoing-invoices.md) |
 
 How the requirements are cut into specs: [ADR-004](adr/ADR-004-specs-by-direction.md).
 
@@ -141,7 +141,7 @@ flowchart TB
 | `_saxon` | Start the worker process on first use and keep it; a helper thread alone talks to it, taking the calls' requests in turn, so that a signal in a caller never interrupts an exchange; send it the document, decoded once in Python, and the stylesheets' names; enforce the time limit, killing the worker when it passes; replace a worker that died; log its stderr | Built ([ADR-010](adr/ADR-010-saxon-in-a-worker-process.md)); never imports `saxonche` |
 | `_worker` | A process of its own: compile each stylesheet once, run it on the document, reply with each output as text | Built; the only module that imports `saxonche`; Saxon opens only local files |
 | `artefacts` | KoSIT's visualisation stylesheets (the reading stylesheet) and validator stylesheets, unchanged, with provenance READMEs | Vendored: KoSIT's visualisation and validator configuration, FeRD's Factur-X Schematron and XML Schemas, SchXslt |
-| `haflinger.pdf` | Extract the XML from a ZUGFeRD PDF without parsing it; embed checked XML into a PDF/A file the caller rendered (PDF/A-3, XMP), via `factur-x` | Built, extra `pdf`: `extract_xml` inflates against the size limit itself, within limits on the tree of embedded files, on the streams it decodes and on its time (3 s); `embed` writes the EN 16931 profile, with the relationship `Alternative` |
+| `haflinger.pdf` | Extract the XML from a ZUGFeRD PDF without parsing it; embed checked XML into a PDF/A file the caller rendered (PDF/A-3, XMP), via `factur-x` | Built, extra `pdf`: `extract_xml` inflates against the size limit itself, within limits on the tree of embedded files, on the streams it decodes and on its time (3 s); `embed` writes the profiles EN 16931 and EXTENDED, with the relationship `Alternative` |
 
 Which spec owns which block: the placement map in the [specs index](../specs/README.md).
 
