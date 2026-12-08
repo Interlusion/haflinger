@@ -42,7 +42,7 @@ invoice = result.invoice
 print(invoice.number, invoice.totals and invoice.totals.amount_due, is_valid(findings))
 
 # CII, handed out only when it passes the XML Schema and the official rules
-# of its target profile: plain EN 16931 or XRechnung 3.0
+# of its target profile: plain EN 16931, XRechnung 3.0 or Factur-X EXTENDED
 xml = write_cii(replace(invoice, specification_id=TARGET_PROFILES[0]))
 ```
 
@@ -69,7 +69,8 @@ from haflinger.pdf import embed, extract_xml
 
 pdf = Path("invoice.pdf").read_bytes()
 findings = validate(extract_xml(pdf))
-zugferd = embed(Path("rendered-pdfa.pdf").read_bytes(), xml)  # PDF/A in, PDF/A-3 out; EN 16931 only
+# PDF/A in, PDF/A-3 out; the CII of the target profile EN 16931 or EXTENDED
+zugferd = embed(Path("rendered-pdfa.pdf").read_bytes(), xml)
 ```
 
 Input that can't be read is refused with `InvoiceReadError` and a reason for people. Three of its subclasses let a caller tell refusals apart without reading the reason: `NoInvoiceError`, a PDF that holds no invoice, such as a scanned paper invoice; `InputTooLargeError`, input, or an invoice embedded in a PDF, larger than `max_size`; and `TimeLimitError`, a time limit passed, no verdict on the invoice: the official rules' `timeout`, which a later try or a higher `timeout` may meet, or the 3 s of looking for the invoice in a PDF, which only a hostile or malformed PDF passes.
@@ -78,12 +79,12 @@ Input that can't be read is refused with `InvoiceReadError` and a reason for peo
 
 What Haflinger doesn't do yet ([backlog](https://github.com/Interlusion/haflinger/blob/main/docs/backlog/backlog.md)):
 
-- **Writing** targets EN 16931 and XRechnung 3.0, as CII: not XRechnung's extension or CVD, the other Factur-X profiles, or UBL. `write_cii` refuses a model whose BT-24 names another profile before it writes, as it does 8 of KoSIT's 86 test invoices, which name XRechnung's extension or CVD; written as XRechnung 3.0 instead, 4 of them fail the official rules on codes or terms only their own profile allows.
+- **Writing** targets EN 16931, XRechnung 3.0 and Factur-X EXTENDED, as CII: not XRechnung's extension or CVD, the other Factur-X profiles, or UBL; EXTENDED with the EXTENDED terms the model holds only. `write_cii` refuses a model whose BT-24 names another profile before it writes, as it does 8 of KoSIT's 86 test invoices, which name XRechnung's extension or CVD; written as XRechnung 3.0 instead, 4 of them fail the official rules on codes or terms only their own profile allows.
 - **One preceding invoice**: CII D16B holds one (BG-3), so `write_cii` refuses a model with more, as UBL invoices can carry, before it writes.
-- **ZUGFeRD PDFs**: `embed` writes the profile EN 16931 only, from a PDF that already is PDF/A-1, -2 or -3 and holds no name tree (`/Names`, such as named destinations or embedded files) and no associated files (`/AF`), which embedding would drop.
+- **ZUGFeRD PDFs**: `embed` writes the profiles EN 16931 and EXTENDED only, from a PDF that already is PDF/A-1, -2 or -3 and holds no name tree (`/Names`, such as named destinations or embedded files) and no associated files (`/AF`), which embedding would drop.
 - **Peppol**: the Peppol BIS rules don't run; a Peppol invoice gets CEN's EN 16931 rules and a `HAFL-PROFILE` warning.
 - **The 2017 edition only**: the model holds the terms of EN 16931-1:2017, and reading, validation and writing refuse an invoice of another edition, such as 2026, naming it; extensions, such as XRechnung's, stay in the original invoice.
-- **Factur-X EXTENDED**: an EXTENDED invoice is read as its EN 16931 part, with the EXTENDED terms an ERP system fills (the payment schedule with partial amounts and discount terms, the order dates, fax numbers, a line's delivery note and logistics service charges), and validated with FeRD's EXTENDED rules; its other values stay in the original. Some are left out with a `HAFL-DROPPED` finding: a term the model holds once but the invoice repeats, a tax other than VAT, a charge on a line's price, an item attribute's type code or measured value, and a line that groups or informs (a subtype other than `DETAIL`), which EXTENDED doesn't count in the totals. Writing EXTENDED, and so these terms, isn't supported yet ([ITEM-017](https://github.com/Interlusion/haflinger/blob/main/docs/backlog/item-017-extended-subset.md)).
+- **Factur-X EXTENDED**: an EXTENDED invoice is read as its EN 16931 part, with the EXTENDED terms an ERP system fills (the payment schedule with partial amounts and discount terms, the order dates, fax numbers, a line's delivery note and logistics service charges), and validated with FeRD's EXTENDED rules; its other values stay in the original. Some are left out with a `HAFL-DROPPED` finding: a term the model holds once but the invoice repeats, a tax other than VAT, a charge on a line's price, an item attribute's type code or measured value, and a line that groups or informs (a subtype other than `DETAIL`), which EXTENDED doesn't count in the totals. Writing EXTENDED writes them ([ITEM-017](https://github.com/Interlusion/haflinger/blob/main/docs/backlog/archive/item-017-extended-subset.md)).
 - **ZUGFeRD 1.0**: reading takes ZUGFeRD 2 and Factur-X, which are CII D16B; a ZUGFeRD 1.0 invoice (`CrossIndustryDocument`), as XML or in a PDF, is refused with `InvoiceReadError` naming the format.
 - **Nesting and other limits**: `validate` gives `HAFL-XSD` for a document nested deeper than 2,048 elements, where the XML Schema check stops, though KoSIT's validator checks it; and `validate` and `check_german_vat` refuse, with `InvoiceReadError`, an invoice that holds more than 1,000 empty elements or empty elements whose locations total more than 10,000,000 characters, a number of more than 1,000 digits, or a telephone number of more than 100 characters, on which the rules would take minutes or gigabytes.
 - **Platforms**: tested with Python 3.14 on Linux on x86 and ARM and on macOS on Apple Silicon, not on Intel Macs; the official rules run in a worker process that needs a POSIX system, so not Windows, and `saxonche` has no wheel for musl (Alpine).

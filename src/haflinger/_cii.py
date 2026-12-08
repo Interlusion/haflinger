@@ -957,18 +957,21 @@ _HASH_RUN = re.compile("#.+#")
 
 
 def write(invoice: Invoice) -> bytes:
-    """The model as CII D16B, UTF-8 with an XML declaration."""
+    """The model as CII D16B, UTF-8 with an XML declaration; Factur-X EXTENDED's terms only
+    for an invoice of that profile (REQ-004-PRS-F003)."""
+    extended = invoice.specification_id in FACTUR_X_EXTENDED
     contacts = [getattr(party, "contact", None) for party in (invoice.seller, invoice.buyer)]
-    _refuse_extended(
-        {
-            "BT-20-00, the payment schedule": invoice.payment_schedule,
-            "BT-X-147, the purchase order date": invoice.purchase_order_date,
-            "BT-X-146, the sales order date": invoice.sales_order_date,
-            "BT-X-107, the seller contact's fax number": getattr(contacts[0], "fax", None),
-            "BT-X-115, the buyer contact's fax number": getattr(contacts[1], "fax", None),
-            "BG-X-42, the logistics service charges": invoice.logistics_charges,
-        }
-    )
+    if not extended:
+        _refuse_extended(
+            {
+                "BT-20-00, the payment schedule": invoice.payment_schedule,
+                "BT-X-147, the purchase order date": invoice.purchase_order_date,
+                "BT-X-146, the sales order date": invoice.sales_order_date,
+                "BT-X-107, the seller contact's fax number": getattr(contacts[0], "fax", None),
+                "BT-X-115, the buyer contact's fax number": getattr(contacts[1], "fax", None),
+                "BG-X-42, the logistics service charges": invoice.logistics_charges,
+            }
+        )
     root = Element(f"rsm:{ROOT}", {f"xmlns:{prefix}": uri for prefix, uri in NAMESPACES.items()})
     context = SubElement(root, "rsm:ExchangedDocumentContext")
     _put_text(
@@ -998,7 +1001,8 @@ def write(invoice: Invoice) -> bytes:
     transaction = SubElement(root, "rsm:SupplyChainTradeTransaction")
     for position, line in enumerate(_group(invoice.lines, InvoiceLine, "BG-25"), start=1):
         try:
-            _write_line(SubElement(transaction, "ram:IncludedSupplyChainTradeLineItem"), line)
+            item = SubElement(transaction, "ram:IncludedSupplyChainTradeLineItem")
+            _write_line(item, line, extended=extended)
         except InvoiceWriteError as error:
             # REQ-001-PRS-F005: the line too, so that a caller with many needn't search them.
             named = "without BT-126" if line.id is None else f"BT-126 {quoted(line.id)}"
@@ -1077,18 +1081,16 @@ def write(invoice: Invoice) -> bytes:
     _write_period(settlement, invoice.invoicing_period, INVOICING_PERIOD)
     _write_allowance_charges(settlement, invoice.allowances, ALLOWANCE)
     _write_allowance_charges(settlement, invoice.charges, CHARGE)
-    terms = SubElement(settlement, "ram:SpecifiedTradePaymentTerms")
-    payment_terms = _checked_text(invoice.payment_terms, "BT-20")
-    if payment_terms is not None and _ends_with_discount_terms(payment_terms):
-        payment_terms += "\n"
-    _leaf(terms, "ram:Description", payment_terms, {})
-    _put_date(terms, "ram:DueDateDateTime", invoice.due_date, "BT-9")
-    _put_text(
-        terms,
-        "ram:DirectDebitMandateID",
-        None if debit is None else debit.mandate_reference,
-        "BT-89",
-    )
+    _write_logistics_charges(settlement, invoice.logistics_charges)
+    mandate = None if debit is None else debit.mandate_reference
+    schedule = _group(invoice.payment_schedule, PaymentTerm, "BT-20-00", "a payment term")
+    if schedule:
+        _write_payment_schedule(settlement, invoice, schedule, mandate)
+    else:
+        terms = SubElement(settlement, "ram:SpecifiedTradePaymentTerms")
+        _put_payment_terms(terms, invoice.payment_terms)
+        _put_date(terms, "ram:DueDateDateTime", invoice.due_date, "BT-9")
+        _put_text(terms, "ram:DirectDebitMandateID", mandate, "BT-89")
     _write_totals(settlement, invoice)
     if preceding is not None:
         reference = SubElement(settlement, "ram:InvoiceReferencedDocument")
@@ -1108,15 +1110,103 @@ def write(invoice: Invoice) -> bytes:
     return b'<?xml version="1.0" encoding="UTF-8"?>\n' + body
 
 
+def _put_payment_terms(terms: Element, value: object) -> None:
+    """BT-20, with a line feed after XRechnung's discount terms (REQ-004-PRS-F003)."""
+    payment_terms = _checked_text(value, "BT-20")
+    if payment_terms is not None and _ends_with_discount_terms(payment_terms):
+        payment_terms += "\n"
+    _leaf(terms, "ram:Description", payment_terms, {})
+
+
+def _write_payment_schedule(
+    settlement: Element, invoice: Invoice, schedule: list[PaymentTerm], mandate: object
+) -> None:
+    """Factur-X EXTENDED's payment schedule, one payment term each, in place of BT-9 and BT-20,
+    which are missing or the schedule's (REQ-004-PRS-F003); the direct debit mandate (BT-89) in
+    the first. A schedule reading wouldn't give back is refused."""
+    if len(schedule) == 1 and schedule[0].partial_amount is None and schedule[0].discount is None:
+        raise InvoiceWriteError(
+            "BT-20-00 of one payment term without a partial amount (BT-X-275) or discount terms"
+            " (BG-X-44) is no payment schedule; give it as BT-9 and BT-20"
+        )
+    for name, term, value in (
+        ("due_date", "BT-9", _checked_date(invoice.due_date, "BT-9")),
+        ("description", "BT-20", _checked_text(invoice.payment_terms, "BT-20")),
+    ):
+        held = [getattr(each, name) for each in schedule if getattr(each, name) is not None]
+        if value is None:
+            continue
+        if not held:
+            raise InvoiceWriteError(
+                f"{term} {quoted(value)} is given, but no payment term of the schedule (BT-20-00)"
+                " holds one"
+            )
+        if value != held[0]:
+            raise InvoiceWriteError(
+                f"{term} {quoted(value)} differs from the payment schedule's (BT-20-00), "
+                f"{quoted(held[0])}, its first payment term's holding one"
+            )
+    for index, scheduled in enumerate(schedule):
+        terms = SubElement(settlement, "ram:SpecifiedTradePaymentTerms")
+        _put_payment_terms(terms, scheduled.description)
+        _put_date(terms, "ram:DueDateDateTime", scheduled.due_date, "BT-9")
+        if index == 0:
+            _put_text(terms, "ram:DirectDebitMandateID", mandate, "BT-89")
+        _put_amount(terms, "ram:PartialPaymentAmount", scheduled.partial_amount, "BT-X-275")
+        discount = _checked_group(scheduled.discount, PaymentDiscount, "BG-X-44", "a discount term")
+        if discount is not None:
+            if discount.basis_period_unit is not None and discount.basis_period is None:
+                raise InvoiceWriteError(
+                    "BT-X-284 needs the basis period (BT-X-283), which is missing"
+                )
+            element = SubElement(terms, "ram:ApplicableTradePaymentDiscountTerms")
+            _put_date(element, "ram:BasisDateTime", discount.basis_date, "BT-X-282")
+            _put_amount(
+                element,
+                "ram:BasisPeriodMeasure",
+                discount.basis_period,
+                "BT-X-283",
+                unitCode=_checked_text(discount.basis_period_unit, "BT-X-284"),
+            )
+            _put_amount(element, "ram:BasisAmount", discount.basis_amount, "BT-X-285")
+            _put_amount(element, "ram:CalculationPercent", discount.percent, "BT-X-286")
+            _put_amount(element, "ram:ActualDiscountAmount", discount.amount, "BT-X-287")
+
+
+def _write_logistics_charges(settlement: Element, charges: object) -> None:
+    """Factur-X EXTENDED's logistics service charges (BG-X-42), after the document's charges,
+    each with its VAT (REQ-004-PRS-F003)."""
+    for charge in _group(charges, LogisticsCharge, "BG-X-42", "a logistics service charge"):
+        element = SubElement(settlement, "ram:SpecifiedLogisticsServiceCharge")
+        _put_text(element, "ram:Description", charge.description, "BT-X-271")
+        _put_amount(element, "ram:AppliedAmount", charge.amount, "BT-X-272")
+        tax = SubElement(element, "ram:AppliedTradeTax")
+        SubElement(tax, "ram:TypeCode").text = "VAT"
+        _put_text(tax, "ram:CategoryCode", charge.vat_category_code, "BT-X-273")
+        _put_amount(tax, "ram:RateApplicablePercent", charge.vat_rate, "BT-X-274")
+
+
 def _write_references(agreement: Element, invoice: Invoice) -> None:
     """BT-14, BT-13, BT-12, BT-17, BT-18, BG-24 and BT-11 after the buyer, in the XML Schema's
     order (REQ-004-PRS-F003)."""
-    for path, value, term in (
-        ("ram:SellerOrderReferencedDocument", invoice.sales_order_reference, "BT-14"),
-        ("ram:BuyerOrderReferencedDocument", invoice.purchase_order_reference, "BT-13"),
-        ("ram:ContractReferencedDocument", invoice.contract_reference, "BT-12"),
+    for path, value, term, (day, day_term) in (
+        (
+            "ram:SellerOrderReferencedDocument",
+            invoice.sales_order_reference,
+            "BT-14",
+            (invoice.sales_order_date, "BT-X-146"),
+        ),
+        (
+            "ram:BuyerOrderReferencedDocument",
+            invoice.purchase_order_reference,
+            "BT-13",
+            (invoice.purchase_order_date, "BT-X-147"),
+        ),
+        ("ram:ContractReferencedDocument", invoice.contract_reference, "BT-12", (None, "")),
     ):
-        _put_text(agreement, f"{path}/ram:IssuerAssignedID", value, term)
+        document = SubElement(agreement, path)
+        _put_text(document, "ram:IssuerAssignedID", value, term)
+        _put_date(document, "ram:FormattedIssueDateTime", day, day_term, "qdt")
     tender = _checked_text(invoice.tender_or_lot_reference, "BT-17")
     if tender is not None:
         _write_additional_document(agreement, tender, "50")
@@ -1429,6 +1519,7 @@ def _write_contact(party: Element, contact: object, terms: PartyTerms) -> None:
         contact.telephone,
         terms.telephone,
     )
+    _put_text(element, "ram:FaxUniversalCommunication/ram:CompleteNumber", contact.fax, terms.fax)
     _put_text(element, "ram:EmailURIUniversalCommunication/ram:URIID", contact.email, terms.email)
 
 
@@ -1545,12 +1636,13 @@ def _refuse_extended(terms: dict[str, object]) -> None:
     """Refuse the first of `terms` that holds a value: a Factur-X EXTENDED term, which no target
     profile has (REQ-004-PRS-F003)."""
     for name, value in terms.items():
-        if value is not None and value != () and value != []:
+        if value is not None and value != ():  # a list, an empty one too, is a value here
             raise InvoiceWriteError(f"{name}, is Factur-X EXTENDED's, which no target profile has")
 
 
-def _write_line(item: Element, line: InvoiceLine) -> None:
-    _refuse_extended({"BG-X-83, the line's delivery note": line.delivery_note})
+def _write_line(item: Element, line: InvoiceLine, *, extended: bool) -> None:
+    if not extended:
+        _refuse_extended({"BG-X-83, the line's delivery note": line.delivery_note})
     document = SubElement(item, "ram:AssociatedDocumentLineDocument")
     _put_text(document, "ram:LineID", line.id, "BT-126")
     _put_text(document, "ram:IncludedNote/ram:Content", line.note, "BT-127")
@@ -1565,13 +1657,20 @@ def _write_line(item: Element, line: InvoiceLine) -> None:
     _write_price(agreement, line)
     if line.unit_code is not None and line.quantity is None:
         raise InvoiceWriteError("BT-130 needs the invoiced quantity (BT-129), which is missing")
+    delivery = SubElement(item, "ram:SpecifiedLineTradeDelivery")
     _put_amount(
-        item,
-        "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity",
+        delivery,
+        "ram:BilledQuantity",
         line.quantity,
         "BT-129",
         unitCode=_checked_text(line.unit_code, "BT-130"),
     )
+    note = _checked_group(line.delivery_note, DeliveryNote, "BG-X-83", "a delivery note")
+    if note is not None:
+        document = SubElement(delivery, "ram:DeliveryNoteReferencedDocument")
+        _put_text(document, "ram:IssuerAssignedID", note.reference, "BT-X-92")
+        _put_text(document, "ram:LineID", note.line_id, "BT-X-93")
+        _put_date(document, "ram:FormattedIssueDateTime", note.date, "BT-X-94", "qdt")
     settlement = SubElement(item, "ram:SpecifiedLineTradeSettlement")
     if line.vat_category_code is not None or line.vat_rate is not None:
         tax = SubElement(settlement, "ram:ApplicableTradeTax")

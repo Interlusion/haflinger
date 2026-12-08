@@ -420,6 +420,21 @@ def xmp_values(pdf: bytes, namespace: str) -> dict[str, list[str]]:
     return values
 
 
+EXTENDED_INVOICE = replace(
+    INVOICE, specification_id="urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"
+)
+EXTENDED_XML = write_cii(EXTENDED_INVOICE)
+
+
+@pytest.mark.parametrize("incremental", [False, True], ids=["pdfa", "incrementally updated"])
+def test_embeds_an_extended_invoice(incremental: bool) -> None:
+    """REQ-004-PRS-F007: EXTENDED is the second profile embed writes."""
+    result = embed(incrementally_updated(PDFA) if incremental else PDFA, EXTENDED_XML)
+    assert extract_xml(result) == EXTENDED_XML
+    assert read_invoice(result).invoice == EXTENDED_INVOICE
+    assert xmp_values(result, FACTUR_X)["ConformanceLevel"] == ["EXTENDED"]
+
+
 @pytest.mark.parametrize("incremental", [False, True], ids=["pdfa", "incrementally updated"])
 def test_embeds_an_invoice_into_a_pdfa_file(incremental: bool) -> None:
     result = embed(incrementally_updated(PDFA) if incremental else PDFA, XML)
@@ -455,11 +470,12 @@ def pdfa_3(pdf: bytes) -> tuple[int, str]:
 
 @pytest.mark.skipif(verapdf() is None, reason="veraPDF isn't installed")
 @pytest.mark.parametrize("incremental", [False, True], ids=["pdfa", "incrementally updated"])
-def test_verapdf_finds_the_result_pdfa_3(incremental: bool) -> None:
+@pytest.mark.parametrize("extended", [False, True], ids=["en16931", "extended"])
+def test_verapdf_finds_the_result_pdfa_3(incremental: bool, extended: bool) -> None:
     """veraPDF, the reference PDF/A validator, as the oracle; it runs where it is installed (on
     PATH, or named by HAFLINGER_VERAPDF), and in CI (`scripts/verapdf.sh`)."""
     pdf = incrementally_updated(PDFA) if incremental else PDFA
-    status, output = pdfa_3(embed(pdf, XML))
+    status, output = pdfa_3(embed(pdf, EXTENDED_XML if extended else XML))
     assert (status, output.split()[:1]) == (0, ["PASS"]), output
 
 

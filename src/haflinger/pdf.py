@@ -44,7 +44,7 @@ from haflinger._errors import (
 from haflinger._input import open_invoice
 from haflinger._model import Invoice
 from haflinger._validation import CEN_ONLY, rule_set
-from haflinger._write import EN16931
+from haflinger._write import EN16931, EXTENDED
 from haflinger._xml import MAX_SIZE, check_bytes, check_size, decode, parse, quoted
 
 __all__ = ["embed", "extract_xml"]
@@ -53,9 +53,9 @@ __all__ = ["embed", "extract_xml"]
 INVOICE_NAMES = frozenset(
     {"factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml", "ZUGFeRD-invoice.xml"}
 )
-# REQ-004-PRS-F007: the target profile embed writes, with its Factur-X level as `factur-x` takes
+# REQ-004-PRS-F007: the target profiles embed writes, with their Factur-X level as `factur-x` takes
 # it and as the XMP metadata names it.
-_EMBED_LEVELS = {EN16931: ("en16931", "EN 16931")}
+_EMBED_LEVELS = {EN16931: ("en16931", "EN 16931"), EXTENDED: ("extended", "EXTENDED")}
 # The namespaces of XMP metadata: RDF's, PDF/A's identification and extension schemas', Factur-X's.
 _RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 _PDFA_ID = "http://www.aiim.org/pdfa/ns/id/"
@@ -149,8 +149,9 @@ def embed(pdf: bytes, xml: bytes, *, timeout: float | None = None) -> bytes:
     embedded as `factur-x.xml`, its XMP metadata and document information replaced by the
     invoice's, when `pdf` holds no name tree (`/Names`: embedded files, named destinations and
     the others) and no associated files (`/AF`), which embedding would drop, and `xml` is a CII
-    invoice of the target profile embed writes and passes the XML Schema and the official rules,
-    which end within `timeout` seconds, by default `HAFLINGER_RULES_TIMEOUT` or 60
+    invoice of a target profile embed writes, EN 16931 or EXTENDED, and passes the XML Schema
+    and the official rules, which end within `timeout` seconds, by default
+    `HAFLINGER_RULES_TIMEOUT` or 60
     (REQ-002-PRS-NF004). Raises `InvoiceWriteError` otherwise (REQ-004-PRS-F007)."""
     for argument, value in (("PDF", cast(object, pdf)), ("XML", cast(object, xml))):
         if not isinstance(value, bytes):
