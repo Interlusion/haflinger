@@ -4,6 +4,8 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
 ### Added
 
 - The Factur-X EXTENDED terms ERPNext fills, by FeRD's IDs, read from CII: `Invoice.payment_schedule`, each payment term a `PaymentTerm` with its description (BT-20), due date (BT-9), partial amount (BT-X-275) and discount terms (`PaymentDiscount`, BG-X-44), read in every profile where an invoice holds more than one payment term or one with a partial amount or discount terms; `Invoice.purchase_order_date` (BT-X-147) and `sales_order_date` (BT-X-146); `Contact.fax` (BT-X-107, BT-X-115); `InvoiceLine.delivery_note` (`DeliveryNote`, BG-X-83); and in EXTENDED, `Invoice.logistics_charges` (`LogisticsCharge`, BG-X-42). A finding's `terms` can name these IDs. `write_cii` writes them for the new target profile EXTENDED and refuses them for EN 16931 and XRechnung, which don't have them.
@@ -121,4 +123,5 @@ The first release, an alpha; the README lists its known limits.
 [0.4.0]: https://github.com/Interlusion/haflinger/compare/v0.3.1...v0.4.0
 [0.5.0]: https://github.com/Interlusion/haflinger/compare/v0.4.0...v0.5.0
 [0.6.0]: https://github.com/Interlusion/haflinger/compare/v0.5.0...v0.6.0
-[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.6.0...HEAD
+[0.7.0]: https://github.com/Interlusion/haflinger/compare/v0.6.0...v0.7.0
+[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.7.0...HEAD
