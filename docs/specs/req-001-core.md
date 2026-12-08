@@ -4,7 +4,7 @@
 | :- | :- |
 | **Status** | Baselined |
 | **Version** | 0.39 |
-| **Date** | 2026-12-07 |
+| **Date** | 2026-12-08 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -63,7 +63,7 @@ Key constraints: few runtime dependencies, installable next to the versions its 
 General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary](../guides/e-invoicing-101.md#glossary).
 
 - **Business term**: a value defined by EN 16931-1, with its ID (`BT-n`); a **business group** (`BG-n`) is a set of them. A field ERPNext has but EN 16931 doesn't define is not one.
-- **Factur-X EXTENDED term**: a value the Factur-X EXTENDED profile defines beyond EN 16931, identified by FeRD's ID (`BT-X-n`, `BG-X-n`, and `BT-20-00` for the repeated payment terms). The model holds those REQ-001-PRS-F001's table lists, the ones an ERP system fills ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); the others stay in the original.
+- **Factur-X EXTENDED term**: a value the Factur-X EXTENDED profile defines beyond EN 16931, identified by FeRD's ID (`BT-X-n`, `BG-X-n`, and `BT-20-00` for the repeated payment terms). The model holds those REQ-001-PRS-F001's table lists, the ones ERPNext fills ([ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)); the others stay in the original.
 - **CII**: the UN/CEFACT Cross Industry Invoice syntax, version D16B, root `rsm:CrossIndustryInvoice` in namespace `urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100`. ZUGFeRD, Factur-X and XRechnung use it. ZUGFeRD 1.0's `CrossIndustryDocument` is not CII in this sense.
 - **UBL**: the OASIS UBL 2.1 syntax, roots `Invoice` and `CreditNote` in their UBL 2.1 namespaces. Peppol BIS and XRechnung use it.
 - **Edition**: the version of EN 16931-1 an invoice follows, as its specification identifier (BT-24) names it. A BT-24 that starts with `urn:cen.eu:en16931:` names the four-digit year that follows as its edition (`urn:cen.eu:en16931:2017#compliant#…` and `urn:cen.eu:en16931:2017:compliant:…` name 2017). The identifiers of REQ-002-PRS-F003 that don't start that way (Factur-X and ZUGFeRD MINIMUM and BASIC WL) name 2017. Any other BT-24, or none, names no edition.
