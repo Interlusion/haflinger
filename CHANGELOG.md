@@ -4,6 +4,10 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Changed
+
+- The findings of the Peppol rules XRechnung includes for a missing electronic address, `PEPPOL-EN16931-R010` (the buyer's) and `PEPPOL-EN16931-R020` (the seller's), and for a direct debit without a mandate reference, `PEPPOL-EN16931-R061`, name their terms: BT-49, BT-34 and BT-89. Their texts name none and they are located at an element that gives no field, so `Finding.terms` was empty.
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
