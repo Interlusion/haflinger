@@ -2,15 +2,15 @@
 
 | Meta | Value |
 | :- | :- |
-| **Status** | CANDIDATE |
+| **Status** | DONE on 2026-12-14: `PEPPOL-EN16931-R010`, `-R020` and `-R061` name BT-49, BT-34 and BT-89 ([REQ-002-PRS-F016](../../specs/req-002-conformance.md#req-002-prs-f016-the-terms-of-a-finding)) |
 | **Type** | feature |
-| **Origin** | Requested by Haflinger Saddle, 2026-12-14; [REQ-002-PRS-F016](../specs/req-002-conformance.md#req-002-prs-f016-the-terms-of-a-finding) |
+| **Origin** | Requested by Haflinger Saddle, 2026-12-14; [REQ-002-PRS-F016](../../specs/req-002-conformance.md#req-002-prs-f016-the-terms-of-a-finding) |
 | **Created** | 2026-12-14 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Summary
 
-The findings of `PEPPOL-EN16931-R010`, `-R020` and `-R061` carry the business terms they concern, BT-49, BT-34 and BT-89, from a short table of rules whose text names no term, consulted before the terms of the element the location selects ([REQ-002-PRS-F016](../specs/req-002-conformance.md#req-002-prs-f016-the-terms-of-a-finding)).
+The findings of `PEPPOL-EN16931-R010`, `-R020` and `-R061` carry the business terms they concern, BT-49, BT-34 and BT-89, from a short table of rules whose text names no term, consulted before the terms of the element the location selects ([REQ-002-PRS-F016](../../specs/req-002-conformance.md#req-002-prs-f016-the-terms-of-a-finding)).
 
 ## Context / Motivation
 

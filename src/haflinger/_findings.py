@@ -30,6 +30,21 @@ def named_terms(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(TERM.findall(text)))
 
 
+# The terms of rules whose text names none and whose location gives none: each checks that a
+# term is there and is located at the element of its party or payment means (REQ-002-PRS-F016).
+RULE_TERMS: dict[str, tuple[str, ...]] = {
+    "PEPPOL-EN16931-R010": ("BT-49",),  # the buyer's electronic address
+    "PEPPOL-EN16931-R020": ("BT-34",),  # the seller's electronic address
+    "PEPPOL-EN16931-R061": ("BT-89",),  # a direct debit's mandate reference
+}
+
+
+def rule_terms(finding: Finding) -> tuple[str, ...]:
+    """The terms a rule's finding concerns by the rule alone: those its text names, or else
+    those the table above gives its rule."""
+    return named_terms(finding.text) or RULE_TERMS.get(finding.rule, ())
+
+
 # The flags that make an invoice invalid (REQ-002-PRS-F002).
 INVALID: frozenset[Flag] = frozenset({"fatal", "error"})
 
