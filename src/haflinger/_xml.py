@@ -18,7 +18,7 @@ import defusedxml.ElementTree
 from defusedxml import DefusedXmlException
 
 from haflinger._errors import InputTooLargeError, InvoiceReadError
-from haflinger._findings import TERM, Finding, Flag, named_terms
+from haflinger._findings import TERM, Finding, Flag, named_terms, rule_terms
 
 MAX_SIZE = 100 * 1024 * 1024  # REQ-001-PRS-NF003
 
@@ -201,15 +201,15 @@ class Reading:
 
     def with_terms(self, findings: Iterable[Finding]) -> tuple[Finding, ...]:
         """`findings`, each with the terms it concerns (REQ-002-PRS-F016): those it was made
-        with, or for a rule's finding those its text names, or else the fields read from the
-        element its location selects. The text of Haflinger's own findings quotes the invoice's
-        values, so it gives none."""
+        with, or for a rule's finding those its text names or its rule is known for, or else the
+        fields read from the element its location selects. The text of Haflinger's own findings
+        quotes the invoice's values, so it gives none."""
         return tuple(
             finding
             if finding.terms
             else replace(
                 finding,
-                terms=(() if finding.rule.startswith("HAFL-") else named_terms(finding.text))
+                terms=(() if finding.rule.startswith("HAFL-") else rule_terms(finding))
                 or self._terms_at(finding.location),
             )
             for finding in findings

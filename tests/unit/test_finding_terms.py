@@ -69,6 +69,58 @@ def test_a_rule_on_an_attribute_names_its_elements_fields() -> None:
     assert terms(validate(data), "BR-CL-23") == [("BT-129", "BT-130")]
 
 
+CII_BUYER_ADDRESS = re.compile(
+    rb"<ram:URIUniversalCommunication>\s*<ram:URIID[^>]*>buyer@info\.de</ram:URIID>\s*"
+    rb"</ram:URIUniversalCommunication>"
+)
+CII_SELLER_ADDRESS = re.compile(
+    rb"<ram:URIUniversalCommunication>\s*<ram:URIID[^>]*>seller@email\.de</ram:URIID>\s*"
+    rb"</ram:URIUniversalCommunication>"
+)
+
+
+def removed(data: bytes, pattern: re.Pattern[bytes]) -> bytes:
+    edited, count = pattern.subn(b"", data)
+    assert count == 1
+    return edited
+
+
+@pytest.mark.parametrize(
+    ("data", "rule", "expected"),
+    [
+        (removed(CII, CII_BUYER_ADDRESS), "PEPPOL-EN16931-R010", ("BT-49",)),
+        (
+            edited(UBL, b'<cbc:EndpointID schemeID="EM">buyer@info.de</cbc:EndpointID>', b""),
+            "PEPPOL-EN16931-R010",
+            ("BT-49",),
+        ),
+        (removed(CII, CII_SELLER_ADDRESS), "PEPPOL-EN16931-R020", ("BT-34",)),
+        (
+            edited(UBL, b'<cbc:EndpointID schemeID="EM">seller@email.de</cbc:EndpointID>', b""),
+            "PEPPOL-EN16931-R020",
+            ("BT-34",),
+        ),
+        (
+            edited(CII, b"<ram:TypeCode>58</ram:TypeCode>", b"<ram:TypeCode>59</ram:TypeCode>"),
+            "PEPPOL-EN16931-R061",
+            ("BT-89",),
+        ),
+        (
+            edited(UBL, b"<cbc:PaymentMeansCode>58", b"<cbc:PaymentMeansCode>59"),
+            "PEPPOL-EN16931-R061",
+            ("BT-89",),
+        ),
+    ],
+    ids=["r010-cii", "r010-ubl", "r020-cii", "r020-ubl", "r061-cii", "r061-ubl"],
+)
+def test_a_missing_term_peppols_text_doesnt_name(
+    data: bytes, rule: str, expected: tuple[str, ...]
+) -> None:
+    """A missing electronic address or mandate reference: Peppol's rule names no term and is
+    located at the party's or the payment means' element, which gives no field."""
+    assert terms(validate(data), rule) == [expected]
+
+
 def test_the_xml_schema_checks_findings() -> None:
     data = edited(UBL, b"<cbc:IssueDate>2016-04-04", b"<cbc:IssueDate>x")
     assert terms(validate(data), "HAFL-XSD") == [("BT-2",)]
