@@ -4,6 +4,10 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+### Fixed
+
+- A PDF that gives the invoice's file name, its embedded file, the filter or a decode parameter as `null`, or as a reference to an object that isn't there, reads as if that value weren't given, as the PDF format has it. Such a file name was refused with `NoInvoiceError`, though the PDF held the invoice.
+
 ## [0.7.1] - 2026-12-15
 
 ### Changed

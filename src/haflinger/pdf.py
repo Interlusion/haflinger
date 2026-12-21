@@ -384,6 +384,12 @@ def _absent(resolved: object) -> bool:
     return resolved is None or isinstance(resolved, NullObject)
 
 
+def _first[T](container: DictionaryObject, kind: type[T], *keys: str) -> T | None:
+    """The value of the first of `keys` given as a `kind`, resolved; an empty text is none."""
+    values = (_resolved(container.get(key)) for key in keys)
+    return next((value for value in values if isinstance(value, kind) and value != ""), None)
+
+
 def _dictionary(value: object) -> DictionaryObject | None:
     """`value`, resolved if it is a reference, when it is a dictionary."""
     resolved = _resolved(value)
@@ -447,14 +453,13 @@ def _embedded_files(reader: PdfReader) -> tuple[list[tuple[str, DictionaryObject
                         raise InvoiceReadError(
                             f"the PDF's tree of embedded files has more than {_MAX_ENTRIES} entries"
                         )
-                    files.append((str(spec.get("/UF") or spec.get("/F") or key), spec))
+                    files.append((str(_first(spec, str, "/UF", "/F") or key), spec))
     return files, broken
 
 
 def _stream(name: str, spec: DictionaryObject) -> StreamObject:
     ef = _dictionary(spec.get("/EF"))
-    value = None if ef is None else ef.get("/UF") or ef.get("/F")
-    stream: object = None if value is None else value.get_object()
+    stream = None if ef is None else _first(ef, StreamObject, "/UF", "/F")
     if not isinstance(stream, StreamObject):
         raise InvoiceReadError(f"the PDF's {name} has no embedded file stream")
     return stream
@@ -469,13 +474,14 @@ def _no_parameters(value: object) -> bool:
     if isinstance(value, ArrayObject):
         return len(value) == 1 and _no_parameters(value[0])
     resolved = _dictionary(value)
-    if value is None or isinstance(value, NullObject):
+    if _absent(value):
         return True
     if resolved is None:
         return False
     return all(
-        key == "/Predictor" and isinstance(number := _resolved(entry), NumberObject) and number == 1
+        key == "/Predictor" and isinstance(number, NumberObject) and number == 1
         for key, entry in resolved.items()
+        if not _absent(number := _resolved(entry))
     )
 
 
@@ -485,7 +491,7 @@ def _inflate(name: str, stream: StreamObject, max_size: int) -> bytes:
     filters = _resolved(stream.get("/Filter"))
     listed: list[object] = list(filters) if isinstance(filters, ArrayObject) else [filters]
     names = [str(f) for f in listed]
-    if filters is None:
+    if _absent(filters):
         data = raw
     elif names == ["/FlateDecode"] and _no_parameters(stream.get("/DecodeParms")):
         inflater = zlib.decompressobj()
