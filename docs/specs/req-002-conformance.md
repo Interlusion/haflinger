@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.28 |
+| **Version** | 0.29 |
 | **Date** | 2026-12-21 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -355,7 +355,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
   - for a Factur-X profile FeRD's XML Schema of the profile.
 - **Text**: The check SHALL read the text Saxon gets, decoded once by the byte order mark or the declared encoding, so that the schema, the rules and the reader see the same characters.
 - **Findings**: Each violation SHALL be a `HAFL-XSD` finding (REQ-002-PRS-F010), its text shortened where the schema check quotes a long value, such as an attached document's Base64.
-- **Rules**: The rules SHALL run only on an invoice that passes the schema.
+- **Rules**: For these calls, the rules SHALL run only on an invoice that passes the schema.
 - **Limits**: Saxon SHALL parse such an invoice, an invoice that passes the schema, as KoSIT's validator does, within the limits of the check. SaxonC parses with the JDK's strict limits, 100 levels (`jdk.xml.maxElementDepth`) and 200 attributes an element, namespace declarations counted (`jdk.xml.elementAttributeLimit`), which a UBL invoice can pass the schema beyond, since UBL's extensions (`ext:ExtensionContent`) take any foreign elements; KoSIT's validator has Java's defaults, no depth limit and 10,000 attributes. Haflinger's limits:
   - Haflinger SHALL set 2,048 levels, where the check itself stops: it runs with libxml2, which parses no deeper, so that a deeper invoice is a `HAFL-XSD` finding, where KoSIT's validator checks it.
   - It SHALL set 10,000 attributes, beyond which both reject the invoice, Haflinger with `HAFL-RULES`, KoSIT's validator with a processing error.
@@ -388,7 +388,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - **Check**: `haflinger.check_german_vat(data: bytes, *, max_size: int = …, timeout: float = …) -> tuple[Finding, ...]` SHALL check a CII invoice or a UBL invoice or credit note for what §14(4) UStG asks of it beyond the rules of its profile, and return its findings.
 - **Refusals**: `check_german_vat` SHALL refuse what `validate` refuses (REQ-002-PRS-F001), with `InvoiceReadError` and the same reasons, a PDF's saying to check the XML that `haflinger.pdf.extract_xml` gives.
 - **Schema**: `check_german_vat` SHALL then check the invoice against the XML Schema `validate` checks it against (REQ-002-PRS-F011), and where the schema fails, return its `HAFL-XSD` findings and nothing else.
-- **Rules**: Where REQ-002-PRS-F003 chooses the rules of Factur-X MINIMUM or BASIC WL for the invoice, `check_german_vat` SHALL return one `HAFL-DE-PROFILE` finding (REQ-002-PRS-F010) and run no rules; otherwise the rules of REQ-002-PRS-F013, with the exceptions of REQ-002-PRS-F014.
+- **Rules**: Where REQ-002-PRS-F003 chooses the rules of Factur-X MINIMUM or BASIC WL for the invoice, `check_german_vat` SHALL return one `HAFL-DE-PROFILE` finding (REQ-002-PRS-F010) and run no rules; otherwise it SHALL run the rules of REQ-002-PRS-F013, with the exceptions of REQ-002-PRS-F014.
 - **Limits**: `check_german_vat`'s time limit and worker SHALL be `validate`'s (REQ-002-PRS-NF004, REQ-002-PRS-NF005).
 - **Scope**: `check_german_vat` SHALL check any invoice it is given: whether German invoicing law governs the invoice is the caller's to decide.
 
@@ -408,7 +408,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Description**:
 
-- **Stylesheet**: The check SHALL run KoSIT's XRechnung 3.0 stylesheet for the invoice's syntax, as vendored (`XRechnung-CII-validation.xsl`, `XRechnung-UBL-validation.xsl` for invoices and credit notes), unchanged, whatever BT-24 names.
+- **Stylesheet**: The check SHALL run KoSIT's XRechnung 3.0 stylesheet for the invoice's syntax, as vendored (`XRechnung-CII-validation.xsl`, `XRechnung-UBL-validation.xsl` for invoices and credit notes), unchanged, whatever BT-24 names, but for Factur-X MINIMUM and BASIC WL (REQ-002-PRS-F012).
 - **Findings**: The check SHALL return of the stylesheet's findings only those of these rules, with their IDs, flags, locations and texts as REQ-002-PRS-F002 gives them; KoSIT's scenario sets no level for them (REQ-002-PRS-F005):
 
 | Rule | Flag | What it asks for | §14(4) UStG |
@@ -466,13 +466,13 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - that the time of supply is missing on many proper invoices, as the invoice date may give it (UStAE 15.2a (1a));
 - what it doesn't check:
   - the street or post office box (BT-35, BT-50);
-  - price reductions agreed in advance, such as a cash discount (no. 7);
+  - price reductions agreed in advance, such as a cash discount (§14(4) UStG, no. 7);
   - the date of an advance payment (no. 6);
   - the notes of nos. 9 and 10;
   - the buyer's VAT identifier on a reverse charge for a service in another member state (§14a(1) UStG);
   - the line delivery dates of Factur-X EXTENDED, which `BR-DE-TMP-32` doesn't see;
   - distance sales among small invoices (§3c UStG);
-  - credit notes of other types than `381`, which keep `BR-DE-TMP-32`;
+  - whether a credit note of another type than `381` needs a time of supply: it keeps `BR-DE-TMP-32`;
 - that a buyer in a country without post codes gets `BR-DE-9`;
 - that it states what it checks, not that an invoice meets the law.
 
@@ -541,7 +541,8 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Description**:
 
-- **Validation**: The first validation of a KoSIT test file with a rule set in a process, compiling that rule set included, SHALL take at most 2 s. After that, validating a file of the KoSIT test suite SHALL take at most 50 ms, and the 25.7 MB Peppol invoice of the ZUGFeRD corpus (`PEPPOL/Valid/Qvalia/Large_Invoice_sample1.xml`, 26,813 lines, at corpus commit `82e886f`) at most 30 s, on the reference machine.
+- **Machine**: The limits hold on the reference machine, the one the figures are recorded with.
+- **Validation**: The first validation of a KoSIT test file with a rule set in a process, compiling that rule set included, SHALL take at most 2 s. After that, validating a file of the KoSIT test suite SHALL take at most 50 ms, and the 25.7 MB Peppol invoice of the ZUGFeRD corpus (`PEPPOL/Valid/Qvalia/Large_Invoice_sample1.xml`, 26,813 lines, at corpus commit `82e886f`) at most 30 s.
 - **61.1 MB invoice**: Validating the 61.1 MB Peppol invoice (`PEPPOL/Valid/Qvalia/Large_Invoice_sample2.xml`) SHALL take at most 60 s, and its peak memory SHALL be measured.
 - **German VAT check**: The German VAT check of a file of the KoSIT test suite SHALL take at most 50 ms after its first call in a process.
 
@@ -572,7 +573,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
   - When `timeout` passes while the call still waits for its turn, the worker SHALL be left to the other call.
 - **Refusal**:
   - Either way (**Limit**), `validate` and `check_german_vat` SHALL raise `haflinger.TimeLimitError`, a subclass of `InvoiceReadError`, and `write_cii` and `embed` `InvoiceWriteError` (REQ-004-PRS-F001, REQ-004-PRS-F007), with a reason that says the rules took longer than the limit and names it.
-  - No other refusal SHALL be a `TimeLimitError`: a worker that dies, can't be started or doesn't stop raises `InvoiceReadError` (REQ-002-PRS-NF005).
+  - No other refusal SHALL be a `TimeLimitError`: a worker that dies, can't be started or doesn't stop raises `InvoiceReadError`, from `write_cii` and `embed` `InvoiceWriteError` (REQ-002-PRS-NF005).
 - **Invalid**: A `timeout` (a `bool` included) that isn't such a number of seconds, or, where no `timeout` is given, a `HAFLINGER_RULES_TIMEOUT` that isn't one, SHALL be refused with `InvoiceReadError`, from `write_cii` and `embed` `InvoiceWriteError`, with a reason that names it, before the rules run.
 
 **Related URS**: REQ-002-URS-NF004 | **Rationale**: The default lies well above the largest real invoice's time (the 61.1 MB invoice of REQ-002-PRS-NF002 validated in 18.5 s on the development machine; a usual invoice takes milliseconds) and below what hostile input takes. A caller that validates invoices of tens of megabytes on a slower machine passes a higher one. A limit must leave room for starting the worker and compiling a rule set, up to about 1 s, which it includes; a year is longer than any validation, and the platform's own limits on waiting lie beyond it. The variable lets a host set the limit without code. A time limit passed is no verdict on the invoice, which may validate on a later try or with a higher limit: a class of its own lets a caller retry it or say so, without matching the reason's text; for writing, no caller has asked for one.
@@ -601,14 +602,14 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - **Exchange**: Between the worker process and the calling process SHALL pass only text, the invoice and the names of vendored stylesheets one way and their output or an error message the other, never pickled objects.
 - **Lifetime**: Each calling process SHALL have one worker, started on its first validation and kept with its compiled rule sets while it has calls: a worker that has had no request for `HAFLINGER_WORKER_IDLE` seconds since its last reply SHALL end, within a second more, and the next call SHALL start a new one; 0 keeps it (**Idle time**).
 - **Idle time**: The variable `HAFLINGER_WORKER_IDLE` SHALL be read on each call, the last call's value counting, and SHALL be a number of seconds from 0 to a year (31,536,000 s), 0 keeping the worker as long as the calling process lives; where it isn't set, 300 s. One that isn't such a number SHALL be refused as REQ-002-PRS-NF004 refuses an invalid `HAFLINGER_RULES_TIMEOUT`, naming it, before the rules run.
-- **Helper threads**: Threads that start the worker at the same moment, on a first call or after the helper thread that talks to it ended, may each start one, and each one not kept SHALL end, with its worker, once it has had no request for a second.
+- **Helper threads**: A helper thread talks to the worker. Threads that call at the same moment, on a first call or after the helper thread ended, may each start a helper thread with a worker of its own, and each helper thread not kept SHALL end, with its worker, once it has had no request for a second.
 - **Turns**: Calls on one worker SHALL take turns, and calls from several threads SHALL each get the findings of its own invoice.
 - **Early end**: A call that ends early, by any exception, a signal handler's included, SHALL reach the caller as it is and leave the worker in step and no lock held; where its rules run, the worker SHALL be killed within a second: no later call SHALL take its reply for its own, wait for it, or fail because of it.
 - **Import path**: The worker SHALL import the same Haflinger and `saxonche` as the caller, found on the caller's import path.
 - **Bytecode cache**: The worker SHALL write Python's bytecode cache as the caller does: none where the caller writes none, and below the caller's cache prefix where it has one.
-- **Failure**: A worker that dies during a call SHALL be reported as REQ-002-PRS-NF004 reports a time limit passed, with the reason saying that the worker died and holding what it wrote to stderr during that call, and SHALL be replaced on the next call. A worker that can't be started, and a vendored stylesheet that can't be compiled, SHALL be reported the same way, saying so; neither is a finding about the invoice.
+- **Failure**: A worker that dies during a call SHALL be a refusal, `InvoiceReadError` from `validate` and `check_german_vat` and `InvoiceWriteError` from `write_cii` and `embed`, never a `TimeLimitError` (REQ-002-PRS-NF004), with a reason that says that the worker died and holds what it wrote to stderr during that call, and the worker SHALL be replaced on the next call. A worker that can't be started, and a vendored stylesheet that can't be compiled, SHALL be refused the same way, saying so; neither is a finding about the invoice.
 - **Open files**: Calls SHALL work however many files the caller has open.
-- **Logging**: What the worker writes to stderr otherwise than during a call it dies in SHALL go to Python's logging, logger `haflinger`.
+- **Logging**: What the worker writes to stderr, except during a call it dies in, SHALL go to Python's logging, logger `haflinger`.
 - **Fork**: A process forked from the caller after its worker started SHALL start a worker of its own, also when another thread of the caller was in a call at the fork, and SHALL hold no pipe of the caller's workers, also of one being started at the fork.
 
 **Related URS**: REQ-002-URS-NF005 | **Rationale**: [ADR-010](../arc42/adr/ADR-010-saxon-in-a-worker-process.md). Background jobs end with a signal handler's exception (RQ's job timeout), which Python raises between any two steps of the calling thread. Rules left running for a call that ended early would hold up the next job for up to its time limit; killing the worker costs that job a compile instead, about 1 s at most. A worker shared across a fork would get the requests of two processes on one pipe, and a child forked during another thread's call inherits a lock that no thread of its own will release; a child that holds a worker's stdin keeps it from ending with the caller. A broken installation reported as `HAFL-RULES` would make every invoice look invalid. A lock that let only one thread start the worker could be left held, by a signal handler's exception between taking and releasing it or in a child forked while another thread holds it; a second worker for a moment costs its memory and a compile instead. A long-lived host, such as each gunicorn worker of a Frappe bench, would otherwise hold a worker of about 215 MB for good once it validated, though invoices are written rarely; after an idle time, the next call pays a start and a compile instead, 0.3 to 1.1 s.
