@@ -131,7 +131,7 @@ def choose_vat_totals[T](
     """The candidates for BT-110 and BT-111, by the currency of their amount: the first in the
     invoice currency (BT-5) and the first in the VAT accounting currency (BT-6); where the two
     currencies are the same, the first and the second in it. An amount without `currencyID` is in
-    the invoice currency. Every other amount is left out with a finding (REQ-003-PRS-F002)."""
+    the invoice currency. Every other amount is left out with a finding (REQ-003-PRS-F010)."""
     chosen: dict[str, T] = {}
     for candidate, amount in candidates:
         if amount.plain("BT-110 or BT-111") is None:
@@ -426,7 +426,7 @@ def quoted(value: object) -> str:
 def shown(node: Node, term: str, value: str | None = None) -> str:
     """`value`, by default the element's, as a finding names it: quoted, and an attached
     document (BT-125) by its file name, shortened, and the length of its Base64 text, not by its
-    content (REQ-003-PRS-F002)."""
+    content (REQ-003-PRS-F012)."""
     value = node.value if value is None else value
     if term == "BT-125":
         return f"{quoted(node.attribute('filename'))} ({len(value or ''):,} characters of Base64)"
@@ -483,7 +483,7 @@ def identifier_only(documents: list[Node], terms: tuple[tuple[str, str], ...], l
     """`documents` are the additional documents of a reference, such as BT-18's, which hold only
     its identifier: each value at the paths of `terms`, the paths and IDs of the terms only a
     supporting document holds, is left out with a finding naming its term and `label`
-    (REQ-003-PRS-F002)."""
+    (REQ-003-PRS-F012)."""
     for document in documents:
         for path, term in terms:
             for node in document.holding(term, path):
@@ -495,7 +495,7 @@ def of_code(
 ) -> list[Node]:
     """The documents of the type code `code`, to which EN 16931 binds what `label` names (BG-24,
     BT-128); each other one holding a value at one of `paths` is left out with a finding
-    (REQ-003-PRS-F002)."""
+    (REQ-003-PRS-F012, REQ-003-PRS-F014)."""
     for other, nodes in documents.items():
         if other == code:
             continue

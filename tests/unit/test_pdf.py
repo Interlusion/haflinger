@@ -58,6 +58,7 @@ INVOICE = replace(read_invoice(CII).invoice, specification_id=EN16931)
 XML = write_cii(INVOICE)
 
 VALID = sorted(MUSTANG.glob("*.pdf"))
+EXTENDED_PDF = FAIL / "Mustangproject/MustangGnuaccountingBeispielRE-20171118_506.pdf"
 
 
 def attached(name: str, data: bytes, base: bytes = PDFA) -> bytes:
@@ -104,7 +105,8 @@ def with_embedded_stream(name: bytes, stream: bytes, dictionary: bytes = b"") ->
 # REQ-003-PRS-F007: extracting and reading
 
 
-@pytest.mark.parametrize("path", VALID, ids=lambda path: path.name)
+# REQ-003-D185, REQ-003-D188
+@pytest.mark.parametrize("path", [*VALID, EXTENDED_PDF], ids=lambda path: path.name)
 def test_extracts_the_embedded_invoice_byte_for_byte(path: Path) -> None:
     data = path.read_bytes()
     (embedded,) = [
@@ -122,12 +124,14 @@ def test_keeps_a_byte_order_mark() -> None:
     assert extract_xml(data).startswith(b"\xef\xbb\xbf<?xml")
 
 
+# REQ-003-D187
 def test_reads_ubl_embedded_as_xrechnung() -> None:
     result = read_invoice(attached("xrechnung.xml", UBL))
     assert result.invoice.syntax == "ubl"
     assert result == read_invoice(UBL)
 
 
+# REQ-003-D192, REQ-003-D196
 @pytest.mark.parametrize(
     ("data", "reason"),
     [
@@ -163,6 +167,7 @@ def test_extract_refusals(data: bytes, reason: str) -> None:
     assert not isinstance(refused.value, TimeLimitError)
 
 
+# REQ-003-D192
 def test_extract_refuses_more_than_max_size() -> None:
     data = VALID[0].read_bytes()
     with pytest.raises(InputTooLargeError, match="larger than max_size"):
@@ -174,6 +179,7 @@ def test_extract_refuses_more_than_max_size() -> None:
 # REQ-003-PRS-F006: refusals of read_invoice for PDFs
 
 
+# REQ-003-D175
 @pytest.mark.parametrize(
     ("path", "reason"),
     [
@@ -194,6 +200,7 @@ def test_read_refusals(path: Path, reason: str) -> None:
         read_invoice(path.read_bytes())
 
 
+# REQ-003-D177, REQ-003-D203
 def test_without_the_extra() -> None:
     """`read_invoice` refuses a PDF, naming the extra; importing `haflinger.pdf` fails, naming
     it too."""
@@ -221,6 +228,7 @@ else:
 # REQ-003-PRS-NF001
 
 
+# REQ-003-D214
 def test_an_embedded_file_counts_against_max_size_as_it_is_inflated() -> None:
     """A PDF of a few kB whose embedded file inflates to 64 MiB is refused with max_size 1 MiB,
     without inflating more than that."""
@@ -241,12 +249,14 @@ def test_an_embedded_file_counts_against_max_size_as_it_is_inflated() -> None:
 # REQ-003-PRS-NF003
 
 
+# REQ-003-D216
 @pytest.mark.parametrize("path", sorted(CORPUS.rglob("*.pdf")), ids=lambda path: path.name)
 def test_every_corpus_pdf_reads_or_is_refused(path: Path) -> None:
     with contextlib.suppress(InvoiceReadError):
         read_invoice(path.read_bytes())
 
 
+# REQ-003-D216
 @pytest.mark.parametrize("cut", [0.1, 0.5, 0.99])
 def test_a_truncated_pdf_is_refused(cut: float) -> None:
     data = VALID[0].read_bytes()
@@ -254,11 +264,29 @@ def test_a_truncated_pdf_is_refused(cut: float) -> None:
         read_invoice(data[: int(len(data) * cut)])
 
 
+def refused_in_bounds(data: bytes, match: str | None = None) -> None:
+    """Refused within the 5 s and 200 MB of REQ-003-PRS-NF003."""
+    tracemalloc.start()
+    start = time.monotonic()
+    try:
+        with pytest.raises(InvoiceReadError, match=match):
+            read_invoice(data)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert time.monotonic() - start < 5
+    assert peak < 200 * 1024 * 1024
+
+
+# REQ-003-D207, REQ-003-D216
 def test_an_embedded_file_that_isnt_xml_is_refused() -> None:
+    data = attached("factur-x.xml", b"%%not XML")
+    assert extract_xml(data) == b"%%not XML"
     with pytest.raises(InvoiceReadError, match="not well-formed XML"):
-        read_invoice(attached("factur-x.xml", b"%%not XML"))
+        read_invoice(data)
 
 
+# REQ-003-D217
 @pytest.mark.parametrize(
     "data",
     [
@@ -275,8 +303,7 @@ def test_an_embedded_file_that_isnt_xml_is_refused() -> None:
     ids=["nested-arrays", "nested-name-tree"],
 )
 def test_deeply_nested_objects_are_refused(data: bytes) -> None:
-    with pytest.raises(InvoiceReadError):
-        read_invoice(data)
+    refused_in_bounds(data)
 
 
 def name_tree_of_depth(depth: int) -> bytes:
@@ -294,6 +321,7 @@ def name_tree_of_depth(depth: int) -> bytes:
     )
 
 
+# REQ-003-D192, REQ-003-D200
 def test_a_tree_of_embedded_files_32_levels_deep_is_read_and_33_refused() -> None:
     """The limit of REQ-003-PRS-F007 on its own, far below the limit on entries."""
     assert extract_xml(name_tree_of_depth(32)) == XML
@@ -321,6 +349,7 @@ def deflated(entries: bytes) -> bytes:
 LEAF = b"<< /Names [(factur-x.xml) 4 0 R] >>"
 
 
+# REQ-003-D188
 @pytest.mark.parametrize(
     "objects",
     [
@@ -378,6 +407,7 @@ def test_values_given_as_references_are_read(objects: tuple[bytes, ...]) -> None
     assert read_invoice(data) == read_invoice(XML)
 
 
+# REQ-003-D218
 def test_mutated_pdfs_read_or_are_refused_in_time() -> None:
     """Random bytes changed in copies of the test PDFs: each read gives a result or
     `InvoiceReadError`, within 5 s."""
@@ -529,6 +559,7 @@ def test_embed_refuses_an_invalid_invoice_with_its_findings() -> None:
     assert refusal.value.document == xml
 
 
+# REQ-003-D192
 def test_two_embedded_files_of_one_name_are_two_invoices() -> None:
     writer = PdfWriter(clone_from=io.BytesIO(PDFA))
     writer.add_attachment("factur-x.xml", XML)
@@ -623,12 +654,14 @@ def test_embed_refuses_arguments_that_arent_bytes(pdf: object, xml: object) -> N
         embed(pdf, xml)  # type: ignore[arg-type]
 
 
+# REQ-003-D192
 @pytest.mark.parametrize("data", [None, "%PDF-1.7", bytearray(b"%PDF-1.7")])
 def test_extract_refuses_arguments_that_arent_bytes(data: object) -> None:
     with pytest.raises(InvoiceReadError, match="bytes"):
         extract_xml(data)  # type: ignore[arg-type]
 
 
+# REQ-003-D201
 @pytest.mark.parametrize("parameters", [b"/DecodeParms null ", b"/DecodeParms << >> "])
 def test_extract_takes_flate_with_empty_parameters(parameters: bytes) -> None:
     data = with_embedded_stream(
@@ -723,6 +756,7 @@ def object_stream_bomb(entries: int, size: int, listed: int = 1, filler: bytes =
     return bytes(body)
 
 
+# REQ-003-D220
 def test_a_wide_tree_of_embedded_files_is_refused_in_bounds() -> None:
     """REQ-003-PRS-NF003: ten object streams of 20 MB each, behind a PDF of a few kB."""
     data = object_stream_bomb(10, 20_000_000)
@@ -739,6 +773,7 @@ def test_a_wide_tree_of_embedded_files_is_refused_in_bounds() -> None:
     assert peak < 100 * 1024 * 1024
 
 
+# REQ-003-D217
 def test_a_tree_with_thousands_of_entries_is_refused() -> None:
     data = raw_pdf(
         b"<< /Type /Catalog /Names << /EmbeddedFiles 2 0 R >> >>",
@@ -746,10 +781,10 @@ def test_a_tree_with_thousands_of_entries_is_refused() -> None:
         + b" ".join(b"(f%d.txt) << /F (f%d.txt) >>" % (i, i) for i in range(5000))
         + b"] >>",
     )
-    with pytest.raises(InvoiceReadError, match="entries"):
-        extract_xml(data)
+    refused_in_bounds(data, "entries")
 
 
+# REQ-003-D177
 def test_read_invoice_hands_max_size_to_the_pdf() -> None:
     """REQ-001-PRS-NF003: a PDF read with a lower max_size limits its embedded file to it."""
     bomb = zlib.compressobj(9)
@@ -761,6 +796,7 @@ def test_read_invoice_hands_max_size_to_the_pdf() -> None:
         read_invoice(data, max_size=1024 * 1024)
 
 
+# REQ-003-D175
 def test_fatturapa_inside_a_pdf_is_named() -> None:
     fattura = b'<?xml version="1.0"?><p:FatturaElettronica xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2"/>'
     with pytest.raises(InvoiceReadError, match="FatturaPA"):
@@ -774,6 +810,7 @@ def test_an_external_entity_inside_a_pdf_is_refused() -> None:
         read_invoice(attached("factur-x.xml", xml))
 
 
+# REQ-003-D192, REQ-003-D199
 def test_a_file_specification_pointing_outside_isnt_opened(tmp_path: Path) -> None:
     """A file specification naming a file outside the PDF, without an embedded stream."""
     outside = tmp_path / "factur-x.xml"
@@ -794,6 +831,7 @@ DESCRIPTION = (
 )
 
 
+# REQ-003-D217
 @pytest.mark.parametrize(
     ("entries", "listed", "filler"),
     [(8, 490_000, b"7 0 "), (1, 4_000, b"7 2 ")],
@@ -808,12 +846,10 @@ def test_object_streams_just_under_the_limits_are_refused_in_time(
     time limit refuses the PDF."""
     data = object_stream_bomb(entries, 1_990_000, listed=listed, filler=filler)
     assert len(data) < 100 * 1024
-    start = time.monotonic()
-    with pytest.raises(InvoiceReadError, match=r"takes more than|isn't a readable PDF"):
-        extract_xml(data)
-    assert time.monotonic() - start < 5
+    refused_in_bounds(data, r"takes more than|isn't a readable PDF")
 
 
+# REQ-003-D177, REQ-003-D196
 def test_the_time_limit_refuses_a_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-003-PRS-NF003: the time limit, whatever shapes pypdf itself refuses."""
     monkeypatch.setattr("haflinger.pdf._TIME_LIMIT", 0.0)
@@ -837,6 +873,7 @@ class ProfilerState:
     """What `sys.getprofile()` gives while a C profiler is set: its own object, no function."""
 
 
+# REQ-003-D195
 def test_extracts_while_a_c_profiler_is_set_and_leaves_it_set() -> None:
     """REQ-003-PRS-F007: the time limit isn't applied while a profiler is set."""
     data = attached("factur-x.xml", XML)
@@ -856,8 +893,13 @@ def test_extracts_while_a_c_profiler_is_set_and_leaves_it_set() -> None:
     assert calls > 0
 
 
-def test_extracts_while_a_profile_function_is_set_and_leaves_it_set() -> None:
-    """REQ-003-PRS-F007: the profile function keeps being called meanwhile, in pypdf too."""
+# REQ-003-D202
+def test_extracts_while_a_profile_function_is_set_and_leaves_it_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """REQ-003-PRS-F007: the profile function keeps being called meanwhile, in pypdf too; the
+    time limit, passed at once here, isn't applied."""
+    monkeypatch.setattr("haflinger.pdf._TIME_LIMIT", 0.0)
     data = attached("factur-x.xml", XML)
     files: set[str] = set()
     sys.setprofile(lambda frame, _event, _arg: files.add(frame.f_code.co_filename))
@@ -871,6 +913,7 @@ def test_extracts_while_a_profile_function_is_set_and_leaves_it_set() -> None:
     assert any(file.endswith(f"{os.sep}pypdf{os.sep}_reader.py") for file in files)
 
 
+# REQ-003-D201
 @pytest.mark.parametrize(
     "dictionary",
     [
@@ -885,6 +928,7 @@ def test_extract_takes_flate_with_parameters_that_change_nothing(dictionary: byt
     assert extract_xml(data) == XML
 
 
+# REQ-003-D192
 @pytest.mark.parametrize(
     "parameters",
     [b"<< /Predictor 12 /Columns 5 >>", b"<< /Columns 4 >>", b"[<< /Predictor 2 >>]"],
@@ -1252,6 +1296,7 @@ def test_extract_reads_input_as_large_as_max_size() -> None:
 # The mutation run of 2026-12-01
 
 
+# REQ-003-D177, REQ-003-D191
 @pytest.mark.parametrize(
     ("data", "found"),
     [
@@ -1286,14 +1331,40 @@ def test_extract_names_the_embedded_files_when_none_is_the_invoice(data: bytes, 
         read_invoice(data)
 
 
+# REQ-003-D189
 def test_extracts_the_invoice_among_other_embedded_files() -> None:
     data = attached("factur-x.xml", XML, base=attached("b.pdf", b"b", base=attached("a.pdf", b"a")))
     assert extract_xml(data) == XML
 
 
+# REQ-003-D189
 def test_the_file_specification_names_the_invoice_not_the_trees_key() -> None:
     data = raw_pdf(CATALOGUE, PAGES, b"<< /Names [(Attachment 1) 4 0 R] >>", FILESPEC % 5, STREAM)
     assert extract_xml(data) == XML
+
+
+# REQ-003-D204
+def test_the_trees_key_names_the_invoice_where_the_file_specification_has_no_name() -> None:
+    specification = b"<< /Type /Filespec /EF << /F 5 0 R >> >>"
+    assert extract_xml(raw_pdf(CATALOGUE, PAGES, LEAF, specification, STREAM)) == XML
+
+
+# REQ-003-D205
+def test_an_invoice_outside_the_tree_of_embedded_files_isnt_looked_for() -> None:
+    """The catalogue's /AF alone names it."""
+    data = raw_pdf(b"<< /Type /Catalog /Pages 2 0 R /AF [3 0 R] >>", PAGES, FILESPEC % 4, STREAM)
+    with pytest.raises(NoInvoiceError, match="its embedded files: none"):
+        extract_xml(data)
+
+
+# REQ-003-D206
+def test_an_object_stream_of_more_than_2_mb_is_refused() -> None:
+    """Just under it, the PDF is read, and holds no invoice."""
+    with pytest.raises(NoInvoiceError):
+        extract_xml(object_stream_bomb(1, 1_990_000))
+    with pytest.raises(InvoiceReadError) as refused:
+        extract_xml(object_stream_bomb(1, 2_100_000))
+    assert not isinstance(refused.value, NoInvoiceError)
 
 
 def tree_of_leaves(leaves: int, invoice: int) -> bytes:
@@ -1316,6 +1387,7 @@ def tree_of_leaves(leaves: int, invoice: int) -> bytes:
     )
 
 
+# REQ-003-D190
 @pytest.mark.parametrize("invoice", [0, 97], ids=["invoice-in-first-leaf", "invoice-in-last-leaf"])
 def test_a_tree_of_100_entries_is_read_and_101_refused(invoice: int) -> None:
     """REQ-003-PRS-F007: nodes count as entries; the invoice in the first leaf and in the last
@@ -1425,6 +1497,7 @@ def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
 # ITEM-014: refusals a caller tells apart
 
 
+# REQ-003-D192, REQ-003-D198
 def test_the_refusals_a_caller_tells_apart_are_read_refusals() -> None:
     """REQ-003-PRS-F007, REQ-001-PRS-NF003: a caller catching InvoiceReadError still catches
     them."""
@@ -1434,12 +1507,14 @@ def test_the_refusals_a_caller_tells_apart_are_read_refusals() -> None:
     assert not issubclass(InputTooLargeError, NoInvoiceError)
 
 
+# REQ-003-D197
 def test_an_xml_under_another_name_is_no_invoice() -> None:
     """REQ-003-PRS-F007: the four names set what Haflinger takes for the invoice."""
     with pytest.raises(NoInvoiceError, match=re.escape("its embedded files: invoice.xml")):
         extract_xml(attached("invoice.xml", XML))
 
 
+# REQ-003-D193
 @pytest.mark.parametrize(
     "data",
     [
@@ -1471,6 +1546,7 @@ def test_a_broken_tree_is_no_proof_of_no_invoice(data: bytes) -> None:
     assert not isinstance(refused.value, NoInvoiceError)
 
 
+# REQ-003-D194
 @pytest.mark.parametrize(
     "data",
     [

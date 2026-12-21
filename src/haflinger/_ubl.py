@@ -377,7 +377,7 @@ def _tax_identifiers(
     where `tax_term` names one, its tax registration identifier, of another tax scheme. A tax
     scheme without an ID, which CEN's rules count for neither, is left out with a finding, as
     CII's tax registration without `schemeID`, and so, with `other_left_out`, is another tax
-    scheme where the party has no tax registration identifier (REQ-003-PRS-F002)."""
+    scheme where the party has no tax registration identifier (REQ-003-PRS-F011)."""
     terms = [term for term in (vat_term, tax_term) if term]
     taxes = ", ".join(terms)
     vat_ids: list[Node] = []
@@ -453,7 +453,7 @@ def _address(address: Node | None, terms: AddressTerms) -> Address:
 
 
 # The elements of BG-13's terms and of BG-14's or BG-26's, which make a cac:Delivery or a
-# cac:InvoicePeriod the group (REQ-003-PRS-F002).
+# cac:InvoicePeriod the group (REQ-003-PRS-F012).
 _DELIVERY = (
     "cac:DeliveryParty/cac:PartyName/cbc:Name",
     "cac:DeliveryLocation/cbc:ID",
@@ -513,7 +513,7 @@ def _payment_instructions(
     root: Node, payee: Node | None, seller: Node | None
 ) -> PaymentInstructions | None:
     """BG-16 from the payment means, repeated for each account, and the creditor identifier of
-    the payee and the seller read (REQ-003-PRS-F002)."""
+    the payee and the seller read (REQ-003-PRS-F013)."""
     means, code = payment_means(
         root.findall("cac:PaymentMeans"), lambda node: node.text("cbc:PaymentMeansCode", "BT-81")
     )
@@ -560,7 +560,7 @@ def _direct_debit(
 ) -> DirectDebit | None:
     """BG-19 from the mandate and the creditor identifier: the payee's, or else the seller's,
     identifier with scheme SEPA, which without a mandate is no direct debit's
-    (REQ-003-PRS-F002)."""
+    (REQ-003-PRS-F013)."""
     creditors = [
         node
         for party in (payee, seller)
@@ -618,7 +618,7 @@ def _totals(
 
 def _allowance_charge(node: Node, terms: AllowanceChargeTerms) -> AllowanceCharge:
     """BG-20, BG-21, or of a line BG-27, BG-28, whose cac:TaxCategory EN 16931 doesn't give it
-    and isn't read (REQ-003-PRS-F002)."""
+    and isn't read (REQ-003-PRS-F014)."""
     vat_category_code = vat_rate = None
     if terms.vat is not None:
         label = f"{terms.vat} (cac:TaxCategory)"

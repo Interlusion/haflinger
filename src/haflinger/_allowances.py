@@ -1,7 +1,7 @@
 """Allowances and charges, document level and of a line: the business term IDs of their fields,
 which reading, writing and findings name (REQ-001-PRS-F001), and how reading tells them apart
-across the syntaxes (REQ-003-PRS-F002); and the allowance on a line's price, which gives its
-discount."""
+across the syntaxes (REQ-003-PRS-F010, REQ-003-PRS-F014); and the allowance on a line's price,
+which gives its discount."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -127,7 +127,7 @@ def price_allowance(
     `nodes` holding a value at one of the paths `amounts` whose charge indicator at the path
     `indicator` is false, or that has no charge indicator, since EN 16931 has no charge on a
     price. A charge, one whose indicator is neither, empty included, and a further allowance are
-    left out with a finding naming `label` (REQ-003-PRS-F002)."""
+    left out with a finding naming `label` (REQ-003-PRS-F014)."""
     allowances: list[Node] = []
     for node in nodes:
         if not any(amount.holds_value() for path in amounts for amount in node.findall(path)):

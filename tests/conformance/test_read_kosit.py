@@ -1,6 +1,6 @@
 """Reading the KoSIT test suite and CEN's UBL credit note.
 
-REQ-003-PRS-F001, REQ-003-PRS-F002 (VAT totals by currency), REQ-003-PRS-F004; REQ-001-PRS-F001;
+REQ-003-PRS-F001, REQ-003-PRS-F010 (VAT totals by currency), REQ-003-PRS-F004; REQ-001-PRS-F001;
 REQ-002-PRS-F008 for the differences between the CII and UBL files of a business case.
 """
 
@@ -225,6 +225,7 @@ def test_the_suite_is_there() -> None:
     assert len(CASES) == 40
 
 
+# REQ-003-D001
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_every_file_reads_with_its_syntax_and_without_findings(path: Path) -> None:
     result = read_invoice(path.read_bytes())
@@ -232,12 +233,14 @@ def test_every_file_reads_with_its_syntax_and_without_findings(path: Path) -> No
     assert result.findings == ()
 
 
+# REQ-003-D166, REQ-003-D167
 @pytest.mark.parametrize("case", CASES)
 def test_cii_and_ubl_agree(case: str) -> None:
     cii, ubl = CASES[case]
     assert comparable(read(cii), case) == comparable(read(ubl), case)
 
 
+# REQ-003-D167
 @pytest.mark.parametrize(
     ("case", "path"), [(case, path) for case, paths in KNOWN_DIFFERENCES.items() for path in paths]
 )
@@ -247,6 +250,7 @@ def test_known_differences_are_still_there(case: str, path: str) -> None:
     assert term(read(cii), path) != term(read(ubl), path)
 
 
+# REQ-003-D167
 @pytest.mark.parametrize(
     ("case", "path"), [(case, path) for case, paths in ORDER_DIFFERENCES.items() for path in paths]
 )
@@ -347,12 +351,14 @@ EXPECTED_01_01A = Invoice(
 )
 
 
+# REQ-003-D004, REQ-003-D017, REQ-003-D067, REQ-003-D125
 @pytest.mark.parametrize("syntax", ["cii", "ubl"])
 def test_01_01a_reads_to_the_exact_model(syntax: str) -> None:
     cii, ubl = CASES["standard/01.01a-INVOICE"]
     assert read(cii if syntax == "cii" else ubl) == EXPECTED_01_01A
 
 
+# REQ-003-D032
 @pytest.mark.parametrize("syntax", ["cii", "ubl"])
 def test_vat_totals_by_currency(syntax: str) -> None:
     cii, ubl = CASES["standard/02.01a-INVOICE"]
@@ -363,6 +369,7 @@ def test_vat_totals_by_currency(syntax: str) -> None:
     assert invoice.totals.vat_total_in_tax_currency == Decimal("2048.44")
 
 
+# REQ-003-D003
 def test_reads_a_ubl_credit_note() -> None:
     result = read_invoice(CREDIT_NOTE.read_bytes())
     assert result.invoice.syntax == "ubl"

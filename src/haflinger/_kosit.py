@@ -146,8 +146,9 @@ def comparable(ours: Invoice, theirs: Invoice) -> tuple[Invoice, Invoice]:
     (BT-128-1), left out of `ours` where `theirs` holds the identifier without one. KoSIT's CII
     stylesheet gives `ram:ReferenceTypeCode` as the scheme only where the `ram:IssuerAssignedID`
     has a `schemeID` too (the template `identifier-with-scheme` in `common-xr.xsl` tests
-    `@schemeID`), where REQ-003-PRS-F002 reads it; every scheme it gives is still compared, and
-    the CII and UBL files of a case agree on it (REQ-003-PRS-F004, ITEM-006)."""
+    `@schemeID`), where reading takes it (REQ-003-PRS-F012, REQ-003-PRS-F014); every scheme it
+    gives is still compared, and the CII and UBL files of a case agree on it (REQ-003-PRS-F004,
+    ITEM-006)."""
     if theirs.syntax == "ubl":
         return ours, _with_subject_codes(theirs)
     if theirs.syntax != "cii":
@@ -406,7 +407,7 @@ def _payment_instructions(payment: Node | None) -> PaymentInstructions | None:
 def _supporting_documents(invoice: Node) -> tuple[SupportingDocument, ...]:
     """BG-24. KoSIT's stylesheets give BT-17's and BT-18's additional documents as supporting
     documents too, the CII ones where they hold a description or location, where
-    REQ-003-PRS-F002 reads neither as one: one that BT-17's or BT-18's source path lies in is
+    REQ-003-PRS-F012 reads neither as one: one that BT-17's or BT-18's source path lies in is
     left out (REQ-003-PRS-F005)."""
     references = [
         _source(node) for term in ("BT-17", "BT-18") for node in invoice.findall(_term(term))
@@ -439,7 +440,7 @@ def _source(node: Node) -> str:
 
 def _account(transfer: Node) -> str | None:
     """BT-84. KoSIT's stylesheet gives a CII account's `ram:ProprietaryID` and `ram:IBANID` both
-    as BT-84, the first first, where REQ-003-PRS-F002 reads the IBAN: the one from `ram:IBANID`
+    as BT-84, the first first, where REQ-003-PRS-F013 reads the IBAN: the one from `ram:IBANID`
     is taken (REQ-003-PRS-F005)."""
     accounts = transfer.holding("BT-84", _term("BT-84"))
     ibans = [node for node in accounts if _IBAN_SOURCE.search(_source(node))]

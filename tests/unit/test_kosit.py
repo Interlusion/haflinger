@@ -37,6 +37,7 @@ def test_a_malformed_value_is_missing_with_a_finding() -> None:
     ]
 
 
+# REQ-003-D182
 def test_reads_the_encoding_the_input_declares() -> None:
     text = CII.read_text(encoding="utf-8").replace("[Seller name]", "Exämple GmbH")
     data = text.replace('encoding="UTF-8"', 'encoding="windows-1252"', 1).encode("cp1252")

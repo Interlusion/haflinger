@@ -1,5 +1,5 @@
 """The item of an invoice line (BG-31): what reading it shares across the syntaxes and with the
-tests' second reader (REQ-003-PRS-F002, REQ-003-PRS-F005)."""
+tests' second reader (REQ-003-PRS-F014, REQ-003-PRS-F005)."""
 
 from haflinger._model import ItemAttribute, ItemClassification
 from haflinger._xml import Node, none_if_empty
@@ -11,7 +11,7 @@ def attributes(
     """The item attributes (BG-32) `nodes` hold, each with its name (BT-160) at the path `name`
     and its value (BT-161) at the path `value`; one holding neither is missing. A value at one of
     the paths of `others`, each with the term it gives in another form, such as Factur-X
-    EXTENDED's, is left out with a finding (REQ-003-PRS-F002)."""
+    EXTENDED's, is left out with a finding (REQ-003-PRS-F014)."""
     for node in nodes:
         for path, term in others:
             for other in node.holding(term, path):
