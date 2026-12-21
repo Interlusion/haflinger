@@ -22,6 +22,7 @@ from haflinger import (
     DirectDebit,
     Identifier,
     Invoice,
+    InvoiceLine,
     InvoiceReadError,
     InvoiceWriteError,
     ItemAttribute,
@@ -37,6 +38,7 @@ from haflinger import (
     PrecedingInvoice,
     SupportingDocument,
     TaxRepresentative,
+    VatBreakdown,
     read_invoice,
     validate,
     write_cii,
@@ -77,6 +79,7 @@ def written(invoice: Any) -> bytes:
 # REQ-004-PRS-F001
 
 
+# REQ-004-D001
 def test_writes_a_valid_invoice() -> None:
     document = write_cii(INVOICE)
     assert document.startswith(b'<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice')
@@ -84,6 +87,7 @@ def test_writes_a_valid_invoice() -> None:
     assert read_invoice(document).invoice == INVOICE
 
 
+# REQ-004-D002
 def test_refuses_an_invalid_invoice_after_writing() -> None:
     invoice = replace(INVOICE, totals=replace(TOTALS, total_with_vat=Decimal("336.91")))
     with pytest.raises(InvoiceWriteError, match="BR-CO-15") as refusal:
@@ -93,6 +97,8 @@ def test_refuses_an_invalid_invoice_after_writing() -> None:
     assert read_invoice(refusal.value.document).invoice == invoice
 
 
+# REQ-004-D014, REQ-004-D015, REQ-004-D018, REQ-004-D019, REQ-004-D020, REQ-004-D022, REQ-004-D023,
+# REQ-004-D026, REQ-004-D027, REQ-004-D029, REQ-004-D041, REQ-004-D042, REQ-004-D043
 @pytest.mark.parametrize(
     ("invoice", "reason"),
     [
@@ -301,6 +307,7 @@ def test_refuses_before_writing(invoice: Any, reason: str) -> None:
     assert refusal.value.document is None
 
 
+# REQ-004-D041, REQ-004-D044
 @pytest.mark.parametrize(
     ("line_id", "named"),
     [("L-2", "invoice line 2 (BT-126 'L-2')"), (None, "invoice line 2 (without BT-126)")],
@@ -318,6 +325,7 @@ def test_a_refusal_within_a_line_names_the_line(line_id: str | None, named: str)
     assert refusal.value.document is None
 
 
+# REQ-004-D028
 def test_a_no_break_space_around_a_text_is_written() -> None:
     """Whitespace around a text is XML whitespace, which reading removes; a no-break space is
     kept, as reading keeps it."""
@@ -332,6 +340,7 @@ def test_a_no_break_space_around_a_text_is_written() -> None:
 # REQ-004-PRS-F002
 
 
+# REQ-004-D047, REQ-004-D048
 def test_target_profiles_are_those_written() -> None:
     assert TARGET_PROFILES == (EN16931, XRECHNUNG, EXTENDED)
     for profile in TARGET_PROFILES:
@@ -339,12 +348,14 @@ def test_target_profiles_are_those_written() -> None:
         assert read_invoice(write_cii(invoice)).invoice == invoice
 
 
+# REQ-004-D049, REQ-004-D050, REQ-004-D051, REQ-004-D052
 @pytest.mark.parametrize(
     "specification_id",
     [
         f"{EN16931}#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0",
         "urn:factur-x.eu:1p0:minimum",
         f"{EN16931}:compliant:factur-x.eu:1p0:basic",
+        f"{EN16931}:compliant:factur-x.eu:1p0:extended",
         "urn:cen.eu:en16931:2026",
         None,
     ],
@@ -355,6 +366,7 @@ def test_refuses_other_target_profiles(specification_id: str | None) -> None:
     assert refusal.value.document is None
 
 
+# REQ-004-D099
 def test_writes_xrechnung_with_its_rules() -> None:
     """KoSIT case 01.01a, whose terms the model holds, passes KoSIT's XRechnung rules; without
     its payment instructions it fails BR-DE-1."""
@@ -368,6 +380,7 @@ def test_writes_xrechnung_with_its_rules() -> None:
 # REQ-004-PRS-F003
 
 
+# REQ-004-D054
 def test_numbers_keep_their_digits() -> None:
     line = replace(LINE, quantity=Decimal("1.000"), vat_rate=Decimal("7.00"))
     invoice = replace(INVOICE, lines=(line, *INVOICE.lines[1:]))
@@ -377,12 +390,27 @@ def test_numbers_keep_their_digits() -> None:
     assert (str(back.quantity), str(back.vat_rate)) == ("1.000", "7.00")
 
 
+# REQ-004-D055
 def test_an_exponent_is_written_plain() -> None:
     line = replace(LINE, quantity=Decimal("1E+2"))
     document = written(replace(INVOICE, lines=(line, *INVOICE.lines[1:])))
     assert b'<ram:BilledQuantity unitCode="XPP">100</ram:BilledQuantity>' in document
 
 
+# REQ-004-D056
+def test_the_elements_the_xml_schema_requires_are_written_even_when_empty() -> None:
+    document = written(Invoice(specification_id=EN16931, lines=(InvoiceLine(),)))
+    for element in (
+        b"AssociatedDocumentLineDocument",
+        b"SpecifiedLineTradeSettlement",
+        b"ApplicableHeaderTradeAgreement",
+        b"ApplicableHeaderTradeDelivery",
+        b"ApplicableHeaderTradeSettlement",
+    ):
+        assert b"<ram:" + element + b" />" in document
+
+
+# REQ-004-D053
 def test_missing_terms_are_left_out() -> None:
     invoice = replace(
         INVOICE,
@@ -456,6 +484,7 @@ def test_dates_before_1000() -> None:
 # REQ-004-PRS-F004
 
 
+# REQ-004-D094
 def test_a_schema_violation_is_hafl_xsd() -> None:
     """ExchangedDocument needs its ID (BT-1), in both XML Schemas of the EN 16931 profile."""
     with pytest.raises(InvoiceWriteError) as refusal:
@@ -468,6 +497,7 @@ def test_a_schema_violation_is_hafl_xsd() -> None:
     assert all(f.flag == "fatal" and "ID" in f.text for f in findings)
 
 
+# REQ-004-D094
 def test_the_schema_check_reports_each_violation() -> None:
     document = write_cii(INVOICE).replace(b"<ram:TypeCode>380</ram:TypeCode>", b"<ram:Unknown/>")
     findings = check_cii(document)
@@ -481,22 +511,25 @@ def test_a_huge_text_is_written() -> None:
     assert b"A" * 11_000_000 in document
 
 
+# REQ-004-D012
+@pytest.mark.parametrize("reason", ["the input is larger than max_size", "the rules' worker died"])
 def test_a_document_validation_refuses_is_refused_after_writing(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
-    """Validation's own refusals, such as the size limit, become InvoiceWriteError with the
-    document."""
+    """Validation's own refusals, such as the size limit or a worker that dies, become
+    InvoiceWriteError with the document."""
 
     def refuse(data: bytes, *also: str, timeout: float | None = None) -> list[object]:
-        raise InvoiceReadError("the input is larger than max_size")
+        raise InvoiceReadError(reason)
 
     monkeypatch.setattr("haflinger._write.check_rules", refuse)
-    with pytest.raises(InvoiceWriteError, match="larger than max_size") as refusal:
+    with pytest.raises(InvoiceWriteError, match=reason) as refusal:
         write_cii(INVOICE)
     assert refusal.value.document is not None
     assert refusal.value.findings == ()
 
 
+# REQ-004-D057
 def test_bt_111_in_the_invoice_currency_reads_back() -> None:
     invoice = replace(
         INVOICE,
@@ -509,6 +542,7 @@ def test_bt_111_in_the_invoice_currency_reads_back() -> None:
 # REQ-004-PRS-F004: Factur-X's XML Schema of the EN 16931 profile
 
 
+# REQ-004-D095
 def test_en16931_is_checked_against_factur_xs_schema_too() -> None:
     """ExchangedDocument may hold a name in CII D16B, not in Factur-X's EN 16931 profile."""
     document = write_cii(INVOICE).replace(
@@ -520,6 +554,7 @@ def test_en16931_is_checked_against_factur_xs_schema_too() -> None:
     assert findings[0].text.startswith("Factur-X EN 16931 XML Schema: ")
 
 
+# REQ-004-D095
 def test_xrechnung_isnt_checked_against_factur_xs_schema(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[bool] = []
 
@@ -538,6 +573,7 @@ def test_xrechnung_isnt_checked_against_factur_xs_schema(monkeypatch: pytest.Mon
 # The second review of 2026-11-01
 
 
+# REQ-004-D025, REQ-004-D031
 @pytest.mark.parametrize(
     ("invoice", "reason"),
     [
@@ -571,6 +607,8 @@ def test_refuses_what_cant_be_written_sensibly(invoice: Any, reason: str) -> Non
 # REQ-004-PRS-F001: parties
 
 
+# REQ-004-D022, REQ-004-D026, REQ-004-D032, REQ-004-D033, REQ-004-D034, REQ-004-D035, REQ-004-D036,
+# REQ-004-D037, REQ-004-D038, REQ-004-D039, REQ-004-D040
 @pytest.mark.parametrize(
     ("invoice", "reason"),
     [
@@ -888,6 +926,7 @@ def test_refuses_parties_that_cant_be_written(invoice: Any, reason: str) -> None
 # REQ-004-PRS-F009: parties
 
 
+# REQ-004-D065
 def test_writes_the_parties_terms_and_reads_them_back() -> None:
     seller = replace(
         SELLER,
@@ -919,6 +958,7 @@ def test_writes_the_parties_terms_and_reads_them_back() -> None:
     assert back.buyer == buyer
 
 
+# REQ-004-D074
 def test_writes_payment_terms_and_instructions_and_reads_them_back() -> None:
     instructions = PaymentInstructions(
         means_code="58",
@@ -968,6 +1008,7 @@ def test_writes_payment_terms_and_instructions_and_reads_them_back() -> None:
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D076, REQ-004-D077
 def test_xrechnungs_discount_terms_end_with_a_line_feed() -> None:
     """KoSIT case 01.10a's discount terms, whose line feed at the end reading removes; a line
     starting with `#`, after spaces too, ends them, and a `#…#` run alone doesn't."""
@@ -985,6 +1026,7 @@ def test_xrechnungs_discount_terms_end_with_a_line_feed() -> None:
         assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D073
 def test_writes_preceding_invoice_delivery_and_period_and_reads_them_back() -> None:
     invoice = replace(
         INVOICE,
@@ -1024,6 +1066,8 @@ def test_writes_preceding_invoice_delivery_and_period_and_reads_them_back() -> N
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D003, REQ-004-D004, REQ-004-D005, REQ-004-D007, REQ-004-D008, REQ-004-D009, REQ-004-D010,
+# REQ-004-D011, REQ-004-D071, REQ-004-D075
 @pytest.mark.parametrize(
     ("invoice", "rule"),
     [
@@ -1088,6 +1132,14 @@ def test_writes_preceding_invoice_delivery_and_period_and_reads_them_back() -> N
             "HAFL-XSD",
         ),
         (
+            replace(
+                INVOICE,
+                charges=(AllowanceCharge(amount=Decimal(0), reason="Fracht"),),
+                totals=replace(TOTALS, charge_total=Decimal(0)),
+            ),
+            "BR-37",
+        ),
+        (
             replace(INVOICE, delivery=Delivery(city="Example City"), specification_id=XRECHNUNG),
             "BR-57",
         ),
@@ -1112,6 +1164,7 @@ def test_writes_preceding_invoice_delivery_and_period_and_reads_them_back() -> N
         "allowance-without-vat-category-factur-x",
         "allowance-with-a-rate-alone",
         "allowance-with-a-rate-alone-factur-x",
+        "charge-without-vat-category",
         "deliver-to-address-without-country",
         "deliver-to-address-without-country-factur-x",
         "supporting-document-without-reference",
@@ -1179,6 +1232,7 @@ ALLOWANCES_AND_CHARGES = replace(
 )
 
 
+# REQ-004-D064
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_allowances_and_charges_and_reads_them_back(specification_id: str) -> None:
     """Handed out: the totals and the VAT breakdown add up with them (BR-CO-11, BR-CO-12,
@@ -1232,6 +1286,7 @@ PAYEE_AND_REPRESENTATIVE = replace(
 )
 
 
+# REQ-004-D067
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_the_payee_and_tax_representative_and_reads_them_back(
     specification_id: str,
@@ -1279,6 +1334,7 @@ REFERENCES = replace(
 )
 
 
+# REQ-004-D068
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_the_document_references_and_reads_them_back(specification_id: str) -> None:
     """In the XML Schema's order, with the project name it requires; the advice references
@@ -1313,6 +1369,7 @@ def test_writes_the_document_references_and_reads_them_back(specification_id: st
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D068
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_the_supporting_documents_and_reads_them_back(specification_id: str) -> None:
     """After BT-17's and BT-18's additional documents, each with the type code 916, in the XML
@@ -1346,6 +1403,7 @@ def test_writes_the_supporting_documents_and_reads_them_back(specification_id: s
 CONTENT = bytes(range(256)) * 4
 
 
+# REQ-004-D070
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_an_attached_document_as_base64_without_line_breaks(specification_id: str) -> None:
     """After the description, as the XML Schema orders it, with its media type and file name; it
@@ -1368,6 +1426,7 @@ def test_writes_an_attached_document_as_base64_without_line_breaks(specification
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D014, REQ-004-D021, REQ-004-D027, REQ-004-D030
 @pytest.mark.parametrize(
     ("attachment", "reason"),
     [
@@ -1421,6 +1480,7 @@ def test_refuses_an_attachment_that_cant_be_written(attachment: Any, reason: str
     assert repr(CONTENT[:16])[2:-1] not in str(refusal.value)
 
 
+# REQ-004-D045
 @pytest.mark.parametrize(
     "invoice",
     [
@@ -1442,6 +1502,56 @@ def test_a_reason_shortens_a_long_value(invoice: Any) -> None:
     assert len(str(refusal.value)) < 1_000
 
 
+# REQ-004-D046
+def test_a_reason_quotes_a_long_values_start_and_end() -> None:
+    number = " A-START" + "x" * 1_000 + "END-Z"
+    with pytest.raises(InvoiceWriteError, match="BT-1 has whitespace") as refusal:
+        write_cii(replace(INVOICE, number=number))
+    reason = str(refusal.value)
+    assert "A-START" in reason
+    assert "END-Z" in reason
+    assert len(reason) < 400
+
+
+IDENTIFIER = Identifier(scheme="0088")
+
+
+# REQ-004-D033
+@pytest.mark.parametrize(
+    ("invoice", "term"),
+    [
+        (replace(INVOICE, seller=replace(SELLER, electronic_address=IDENTIFIER)), "BT-34"),
+        (replace(INVOICE, buyer=replace(BUYER, identifiers=(IDENTIFIER,))), "BT-46"),
+        (replace(INVOICE, buyer=replace(BUYER, legal_registration_id=IDENTIFIER)), "BT-47"),
+        (replace(INVOICE, payee=Payee(name="P", legal_registration_id=IDENTIFIER)), "BT-61"),
+        (replace(INVOICE, delivery=Delivery(party_name="L", location=IDENTIFIER)), "BT-71"),
+    ],
+    ids=["bt-34", "bt-46", "bt-47", "bt-61", "bt-71"],
+)
+def test_refuses_an_identifier_without_its_value(invoice: Invoice, term: str) -> None:
+    with pytest.raises(InvoiceWriteError, match=rf"without its value \({term}\)") as refusal:
+        write_cii(invoice)
+    assert refusal.value.document is None
+
+
+# REQ-004-D034
+def test_refuses_the_buyers_electronic_address_without_its_scheme() -> None:
+    buyer = replace(BUYER, electronic_address=Identifier(value="buyer@example.com"))
+    with pytest.raises(InvoiceWriteError, match="BT-49-1") as refusal:
+        write_cii(replace(INVOICE, buyer=buyer))
+    assert refusal.value.document is None
+
+
+# REQ-004-D040
+def test_refuses_a_lines_charge_with_a_vat_rate() -> None:
+    charge = AllowanceCharge(amount=Decimal(1), vat_rate=Decimal(7))
+    line = replace(LINE, charges=(charge,))
+    with pytest.raises(InvoiceWriteError, match="BG-28") as refusal:
+        write_cii(replace(INVOICE, lines=(line, *INVOICE.lines[1:])))
+    assert refusal.value.document is None
+
+
+# REQ-004-D072
 def test_attachments_in_two_supporting_documents_still_warn_with_cii_sr_476() -> None:
     """CEN's CII-SR-476 counts the attachments of all supporting documents, where EN 16931 gives
     each its own (ITEM-006); KoSIT's scenarios lower it to information for XRechnung. Handed
@@ -1478,6 +1588,7 @@ def test_two_supporting_documents_with_descriptions_still_warn_with_cii_sr_475()
     ]
 
 
+# REQ-004-D069
 def test_the_advice_references_follow_the_delivery_information() -> None:
     invoice = replace(REFERENCES, delivery=Delivery(party_name="Lager Nord", country_code="DE"))
     document = write_cii(invoice)
@@ -1495,6 +1606,7 @@ TAX_POINT_BEFORE = (
 )
 
 
+# REQ-004-D058
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_the_vat_point_date_and_reads_it_back(specification_id: str) -> None:
     """In the VAT breakdown's ram:ApplicableTradeTax, after its category code."""
@@ -1509,6 +1621,31 @@ def test_writes_the_vat_point_date_and_reads_it_back(specification_id: str) -> N
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D059
+def test_the_vat_point_date_is_in_the_first_of_two_vat_breakdowns() -> None:
+    zero = VatBreakdown(
+        category_code="Z", rate=Decimal(0), taxable_amount=Decimal(0), tax_amount=Decimal(0)
+    )
+    invoice = replace(
+        INVOICE, vat_breakdown=(*INVOICE.vat_breakdown, zero), vat_point_date=date(2016, 4, 1)
+    )
+    _, _, settlement = written(invoice).partition(b"<ram:ApplicableHeaderTradeSettlement>")
+    first, second = settlement.split(b"<ram:ApplicableTradeTax>")[1:]
+    assert b"<ram:TaxPointDate>" in first
+    assert b"<ram:TaxPointDate>" not in second
+
+
+# REQ-004-D043
+@pytest.mark.parametrize("code", ["5", "29", "72"])
+def test_refuses_ciis_vat_point_date_codes_naming_en_16931s(code: str) -> None:
+    expected = {"5": "3", "29": "35", "72": "432"}[code]
+    reason = f"BT-8 holds CII's code '{code}'; the model holds EN 16931's, '{expected}'"
+    with pytest.raises(InvoiceWriteError, match=re.escape(reason)) as refusal:
+        write_cii(replace(INVOICE, vat_point_date_code=code))
+    assert refusal.value.document is None
+
+
+# REQ-004-D060
 @pytest.mark.parametrize(
     ("code", "written"),
     [("3", b"5"), ("35", b"29"), ("432", b"72")],
@@ -1529,6 +1666,7 @@ def test_writes_a_vat_point_date_code_as_ciis(code: str, written: bytes) -> None
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D062
 def test_a_cii_file_with_en_16931s_code_is_written_with_ciis() -> None:
     """A CII 35, which CEN's rules reject there, reads as EN 16931's code and is written as CII's
     29 (REQ-001-URS-NF001)."""
@@ -1538,9 +1676,12 @@ def test_a_cii_file_with_en_16931s_code_is_written_with_ciis() -> None:
     data = document.replace(header, header + b"<ram:DueDateTypeCode>35</ram:DueDateTypeCode>")
     invoice = read_invoice(data).invoice
     assert invoice.vat_point_date_code == "35"
-    assert b"<ram:DueDateTypeCode>29</ram:DueDateTypeCode>" in write_cii(invoice)
+    rewritten = write_cii(invoice)
+    assert b"<ram:DueDateTypeCode>29</ram:DueDateTypeCode>" in rewritten
+    assert read_invoice(rewritten).invoice == invoice
 
 
+# REQ-004-D061
 def test_writes_another_vat_point_date_code_as_it_is() -> None:
     """And refused after writing by CEN's code list (BR-CL-06)."""
     invoice = replace(INVOICE, vat_point_date_code="ZZ")
@@ -1551,6 +1692,7 @@ def test_writes_another_vat_point_date_code_as_it_is() -> None:
     assert read_invoice(refusal.value.document).invoice == invoice
 
 
+# REQ-004-D063
 def test_a_vat_point_date_with_its_code_fails_br_co_03() -> None:
     """Written as the model holds it, and refused after writing (REQ-004-PRS-F001)."""
     invoice = replace(INVOICE, vat_point_date=date(2016, 4, 1), vat_point_date_code="3")
@@ -1602,6 +1744,7 @@ LINE_DETAILS = replace(
 )
 
 
+# REQ-004-D078, REQ-004-D082, REQ-004-D083
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_a_lines_price_and_item_details_and_reads_them_back(specification_id: str) -> None:
     """The base quantity in both prices; the item's terms in the XML Schema's order; the period
@@ -1681,6 +1824,7 @@ def test_writes_a_lines_price_and_item_details_and_reads_them_back(specification
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D006
 def test_a_line_period_that_ends_before_it_starts_fails_br_30() -> None:
     """Written as the model holds it, and refused after writing (REQ-004-PRS-F001)."""
     period = Period(start=date(2016, 12, 31), end=date(2016, 1, 1))
@@ -1692,6 +1836,7 @@ def test_a_line_period_that_ends_before_it_starts_fails_br_30() -> None:
     assert read_invoice(refusal.value.document).invoice == invoice
 
 
+# REQ-004-D080
 @pytest.mark.parametrize(
     ("classification", "written"),
     [
@@ -1716,6 +1861,7 @@ def test_an_item_classification_without_a_scheme_fails_br_65(
     assert read_invoice(refusal.value.document).invoice == invoice
 
 
+# REQ-004-D079
 @pytest.mark.parametrize(
     ("specification_id", "rules"),
     [(EN16931, {"HAFL-XSD"}), (XRECHNUNG, {"BR-54"})],
@@ -1749,6 +1895,7 @@ def test_an_item_attribute_without_its_name_or_value_fails_br_54(
     assert read_invoice(refusal.value.document).invoice == invoice
 
 
+# REQ-004-D081
 def test_a_base_quantity_without_a_gross_price_is_the_net_prices() -> None:
     line = replace(LINE, base_quantity=Decimal(1), base_quantity_unit_code="XPP")
     invoice = replace(INVOICE, lines=(line, *INVOICE.lines[1:]))
@@ -1762,6 +1909,7 @@ def test_a_base_quantity_without_a_gross_price_is_the_net_prices() -> None:
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D066
 def test_identifiers_in_another_order_are_written_as_the_schema_wants() -> None:
     seller = replace(
         SELLER,
@@ -1772,6 +1920,7 @@ def test_identifiers_in_another_order_are_written_as_the_schema_wants() -> None:
     assert back.identifiers == seller.identifiers[::-1]
 
 
+# REQ-004-D054
 def test_amounts_keep_their_digits() -> None:
     invoice = replace(INVOICE, totals=replace(TOTALS, total_with_vat=Decimal("336.900")))
     document = written(invoice)
@@ -1781,13 +1930,19 @@ def test_amounts_keep_their_digits() -> None:
     assert str(totals.total_with_vat) == "336.900"
 
 
+# REQ-004-D057
 def test_bt_111_with_its_own_value_reads_back() -> None:
     invoice = replace(
         INVOICE,
         tax_currency_code="GBP",
         totals=replace(TOTALS, vat_total_in_tax_currency=Decimal("18.71")),
     )
-    back = read_invoice(written(invoice)).invoice
+    document = written(invoice)
+    assert (
+        b'<ram:TaxTotalAmount currencyID="EUR">22.04</ram:TaxTotalAmount>'
+        b'<ram:TaxTotalAmount currencyID="GBP">18.71</ram:TaxTotalAmount>' in document
+    )
+    back = read_invoice(document).invoice
     assert back == invoice
     assert back.totals is not None
     assert (back.totals.vat_total, back.totals.vat_total_in_tax_currency) == (
@@ -1799,6 +1954,7 @@ def test_bt_111_with_its_own_value_reads_back() -> None:
 # The third review of 2026-11-01
 
 
+# REQ-004-D024, REQ-004-D055
 @pytest.mark.parametrize(
     ("value", "text"),
     [
@@ -1815,6 +1971,7 @@ def test_numbers_up_to_the_limit_are_written(value: Decimal, text: str) -> None:
     assert f"<ram:TotalPrepaidAmount>{text}</ram:TotalPrepaidAmount>".encode() in document
 
 
+# REQ-004-D100, REQ-004-D101
 def test_en16931_runs_ferds_rules_of_the_profile_too(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-004-PRS-F005: for EN 16931, FeRD's Factur-X rules besides CEN's; not for XRechnung."""
     calls: list[tuple[str, ...]] = []
@@ -1830,6 +1987,7 @@ def test_en16931_runs_ferds_rules_of_the_profile_too(monkeypatch: pytest.MonkeyP
     assert calls == [("Factur-X EN 16931",), ()]
 
 
+# REQ-004-D101
 def test_written_invoices_pass_ferds_rules() -> None:
     from haflinger._validation import FACTUR_X_EN16931, check_rules
 
@@ -1840,6 +1998,7 @@ def test_written_invoices_pass_ferds_rules() -> None:
 # REQ-004-PRS-F013: neither EN 16931 nor XRechnung has a Factur-X EXTENDED term
 
 
+# REQ-004-D085
 @pytest.mark.parametrize(
     ("invoice", "term"),
     [
@@ -1930,24 +2089,107 @@ EXTENDED_TERMS = replace(
 )
 
 
+# REQ-004-D102
 def test_writes_extended_with_its_rules() -> None:
     """KoSIT case 01.01a written as EXTENDED passes FeRD's EXTENDED XML Schema and rules."""
     invoice = replace(INVOICE, specification_id=EXTENDED)
     assert read_invoice(write_cii(invoice)).invoice == invoice
 
 
+# REQ-004-D096
+def test_extended_is_checked_against_factur_xs_extended_schema_too() -> None:
+    with pytest.raises(InvoiceWriteError) as refusal:
+        write_cii(replace(EXTENDED_TERMS, number=None))
+    assert {f.rule for f in refusal.value.findings} == {"HAFL-XSD"}
+    schemas = {finding.text.split(":")[0] for finding in refusal.value.findings}
+    assert schemas == {"CII D16B XML Schema", "Factur-X EXTENDED XML Schema"}
+
+
+# REQ-004-D104
+def test_extended_is_checked_with_ferds_extended_rules() -> None:
+    assert EXTENDED_TERMS.totals is not None
+    totals = replace(EXTENDED_TERMS.totals, total_with_vat=Decimal("347.61"))
+    with pytest.raises(InvoiceWriteError) as refusal:
+        write_cii(replace(EXTENDED_TERMS, totals=totals))
+    assert "BR-FXEXT-CO-16" in {finding.rule for finding in refusal.value.findings}
+
+
+# REQ-004-D084, REQ-004-D103
 def test_writes_every_factur_x_extended_term_and_reads_it_back() -> None:
-    result = read_invoice(write_cii(EXTENDED_TERMS))
+    document = write_cii(EXTENDED_TERMS)
+    result = read_invoice(document)
     assert result.invoice == EXTENDED_TERMS
     assert result.findings == ()
 
+    def issued(day: bytes) -> bytes:
+        return (
+            b'<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">'
+            + day
+            + b"</qdt:DateTimeString></ram:FormattedIssueDateTime>"
+        )
 
+    def dated(element: bytes, day: bytes) -> bytes:
+        return b"<ram:%s>%s%s</udt:DateTimeString></ram:%s>" % (
+            element,
+            b'<udt:DateTimeString format="102">',
+            day,
+            element,
+        )
+
+    for expected in (
+        b"<ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>PO-1</ram:IssuerAssignedID>"
+        + issued(b"20160301"),
+        b"<ram:SellerOrderReferencedDocument><ram:IssuerAssignedID>SO-1</ram:IssuerAssignedID>"
+        + issued(b"20160302"),
+        b"</ram:TelephoneUniversalCommunication><ram:FaxUniversalCommunication>"
+        b"<ram:CompleteNumber>+49 1234-5679</ram:CompleteNumber></ram:FaxUniversalCommunication>",
+        b"</ram:BilledQuantity><ram:DeliveryNoteReferencedDocument><ram:IssuerAssignedID>DN-1"
+        b"</ram:IssuerAssignedID><ram:LineID>1</ram:LineID>" + issued(b"20160401"),
+        b"<ram:SpecifiedLogisticsServiceCharge><ram:Description>Fracht</ram:Description>"
+        b"<ram:AppliedAmount>10.00</ram:AppliedAmount><ram:AppliedTradeTax>"
+        b"<ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>"
+        b"<ram:RateApplicablePercent>7</ram:RateApplicablePercent></ram:AppliedTradeTax>"
+        b"</ram:SpecifiedLogisticsServiceCharge>",
+        b"<ram:SpecifiedTradePaymentTerms><ram:Description>Rate 1</ram:Description>"
+        + dated(b"DueDateDateTime", b"20160501")
+        + b"<ram:PartialPaymentAmount>200.00</ram:PartialPaymentAmount>"
+        b"<ram:ApplicableTradePaymentDiscountTerms>"
+        + dated(b"BasisDateTime", b"20160414")
+        + b'<ram:BasisPeriodMeasure unitCode="DAY">10</ram:BasisPeriodMeasure>'
+        b"<ram:BasisAmount>200.00</ram:BasisAmount>"
+        b"<ram:CalculationPercent>2.00</ram:CalculationPercent>"
+        b"</ram:ApplicableTradePaymentDiscountTerms></ram:SpecifiedTradePaymentTerms>",
+    ):
+        assert expected in document
+
+
+# REQ-004-D091
+def test_a_schedules_descriptions_end_as_bt_20_does() -> None:
+    skonto = "#SKONTO#TAGE=10#PROZENT=2.00#"
+    first, second = EXTENDED_TERMS.payment_schedule
+    schedule = (replace(first, description=skonto), second)
+    invoice = replace(EXTENDED_TERMS, payment_terms=skonto, payment_schedule=schedule)
+    document = write_cii(invoice)
+    assert f"<ram:Description>{skonto}\n</ram:Description>".encode() in document
+    assert read_invoice(document).invoice == invoice
+
+
+# REQ-004-D087
+def test_bt_9_is_the_first_payment_term_holding_one() -> None:
+    first, second = EXTENDED_TERMS.payment_schedule
+    schedule = (replace(first, due_date=None), second)
+    invoice = replace(EXTENDED_TERMS, due_date=second.due_date, payment_schedule=schedule)
+    assert read_invoice(write_cii(invoice)).invoice == invoice
+
+
+# REQ-004-D086
 def test_a_schedule_is_written_without_bt_9_and_bt_20_of_its_own() -> None:
     """REQ-004-PRS-F013: BT-9 and BT-20 missing are the schedule's on reading back."""
     invoice = replace(EXTENDED_TERMS, due_date=None, payment_terms=None)
     assert read_invoice(write_cii(invoice)).invoice == EXTENDED_TERMS
 
 
+# REQ-004-D088
 @pytest.mark.parametrize(
     ("invoice", "term"),
     [
@@ -1961,6 +2203,7 @@ def test_refuses_bt_9_or_bt_20_other_than_the_schedules(invoice: Invoice, term: 
     assert refusal.value.document is None
 
 
+# REQ-004-D075, REQ-004-D090
 def test_the_direct_debit_mandate_is_in_the_first_payment_term() -> None:
     debit = DirectDebit(
         mandate_reference="M-1",
@@ -1979,6 +2222,7 @@ def test_the_direct_debit_mandate_is_in_the_first_payment_term() -> None:
     assert read_invoice(document).invoice == invoice
 
 
+# REQ-004-D089
 @pytest.mark.parametrize(
     ("schedule", "reason"),
     [
@@ -1993,8 +2237,12 @@ def test_the_direct_debit_mandate_is_in_the_first_payment_term() -> None:
             ),
             "BT-X-284 needs the basis period (BT-X-283)",
         ),
+        (
+            (replace(EXTENDED_TERMS.payment_schedule[0], discount=PaymentDiscount()),),
+            "BG-X-44 holds a discount term without any term",
+        ),
     ],
-    ids=["one-plain-term", "empty-term", "unit-without-period"],
+    ids=["one-plain-term", "empty-term", "unit-without-period", "empty-discount-terms"],
 )
 def test_refuses_a_schedule_reading_wouldnt_give_back(
     schedule: tuple[PaymentTerm, ...], reason: str
@@ -2005,6 +2253,7 @@ def test_refuses_a_schedule_reading_wouldnt_give_back(
     assert refusal.value.document is None
 
 
+# REQ-004-D088
 def test_refuses_bt_9_where_no_payment_term_holds_one() -> None:
     schedule = tuple(replace(term, due_date=None) for term in EXTENDED_TERMS.payment_schedule)
     invoice = replace(EXTENDED_TERMS, payment_schedule=schedule)

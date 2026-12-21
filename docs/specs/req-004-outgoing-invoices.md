@@ -5,6 +5,7 @@
 | **Status** | Baselined |
 | **Version** | 0.40 |
 | **Date** | 2026-12-21 |
+| **Next case key** | D152 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -122,54 +123,52 @@ Otherwise it SHALL raise `haflinger.InvoiceWriteError`, and no other exception, 
 
 **Definition of Done**:
 
-- a test writes a valid invoice and gets UTF-8 bytes with an XML declaration
-- After writing: a test writes an invoice whose BT-112 is off by one cent and gets `InvoiceWriteError` with `BR-CO-15` among its findings and the document, and so do tests with these, which CII D16B can hold:
-  - payment instructions without their means code (`BR-49`, and for EN 16931 Factur-X's XML Schema, which requires it),
-  - a credit transfer without its account (`BR-50`),
-  - a preceding invoice without its number (`BR-55`),
-  - a line period that ends before it starts (`BR-30`),
-  - a supporting document without its reference (`BR-52`),
-  - an allowance without its VAT category code (`BR-32`, for EN 16931 and XRechnung),
-  - an allowance with a VAT rate alone (`BR-32`, and for EN 16931 Factur-X's XML Schema)
-  - and a deliver to address without its country code (`BR-57`, and for EN 16931 Factur-X's XML Schema)
-- a number of exactly 1,000 digits is written
-- Before writing: a number below 1 with 1,000 digits after the point is refused, its leading `0` making 1,001
-- Before writing: one test per refusal before writing, each naming its business term and, within a line, the line (REQ-001-PRS-F005), among them:
-  - a float in BT-112
-  - a string in BT-2
-  - `" Example GmbH"` in BT-27
-  - a control character in BT-153
-  - BT-111 without BT-6
-  - BT-147 without BT-148
-  - BT-150 without BT-149
-  - BT-7 and BT-8 without a VAT breakdown, a BT-7 that isn't a date without one
-  - CII's code `29` in BT-8
-  - an empty contact
-  - an identifier without value, among them an invoiced object identifier (BT-18), a line object identifier (BT-128), a standard item identifier (BT-157) and an item classification identifier (BT-158)
-  - an electronic address without scheme
-  - empty payment instructions
-  - an empty credit transfer
-  - a credit transfer with a provider alone under the means code `42`
-  - a card without account number
-  - an empty direct debit
-  - two preceding invoices
-  - an empty preceding invoice, delivery, invoicing period, line period, allowance or charge, document level or of a line
-  - a line allowance holding a VAT category
-  - an empty BT-77
-  - a buyer with BT-32, BT-33 or two identifiers
-  - an empty payee, tax representative, supporting document or item attribute
-  - an attachment without content, with empty bytes, without media type or without file name
-  - an attached document that is a `str`
-  - item attributes that aren't a tuple of ItemAttribute
-  - a legal registration identifier without value
-  - a line's item classifications not a tuple of ItemClassification
-  - a classification's scheme that isn't a `str` (BT-158-1) and its scheme version with whitespace around it (BT-158-2)
-- a reason under 1,000 characters for:
-  - supporting documents given as a list, one holding a file's bytes in place of an `Attachment`
-  - a 100,000-character number with whitespace around it
-  - a long `str` given as the invoice
-- a value with a no-break space around it is written and reads back
-- After writing: a refusal of validation itself after writing, such as its size limit, carries the document and no findings
+- D001 a valid invoice: UTF-8 bytes with an XML declaration
+- D002 After writing: BT-112 off by one cent: refused with `BR-CO-15` among the findings and with the document, which reads back to the model
+- D003 After writing: payment instructions without their means code: refused with `BR-49` for XRechnung and `HAFL-XSD` for EN 16931, with the document
+- D004 After writing: a credit transfer without its account: refused with `BR-50`, with the document
+- D005 After writing: a preceding invoice without its number: refused with `BR-55`, with the document
+- D006 After writing: a line period that ends before it starts: refused with `BR-30`, with the document
+- D007 After writing: a supporting document without its reference: refused with `BR-52`, with the document
+- D008 After writing: an allowance without its VAT category code: refused with `BR-32` for EN 16931 and XRechnung, with the document
+- D009 After writing: a charge without its VAT category code: refused with `BR-37` for EN 16931, with the document
+- D010 After writing: an allowance with a VAT rate alone: refused with `BR-32` for XRechnung and `HAFL-XSD` for EN 16931, with the document
+- D011 After writing: a deliver to address without its country code: refused with `BR-57` for XRechnung and `HAFL-XSD` for EN 16931, with the document
+- D012 After writing: a document validation refuses, as one above its size limit or one whose rules' worker dies: refused with the document and no findings
+- D013 After writing: rules that don't end within `timeout`, and a rules' worker that can't be started: refused, naming the reason, with the document
+- D014 Before writing: a refusal: no findings and no document
+- D015 Before writing: an argument that isn't an `Invoice`, as a `str`: refused
+- D016 Before writing: a `timeout` of zero, below it, above a year, not finite, a `bool` or a `str`: refused
+- D017 Before writing: each field of a KoSIT invoice's model, and each entry of a tuple, given a value of no type the model takes: refused, naming its term
+- D018 Before writing: a float in BT-112 and a `NaN` in BT-115: refused, naming the term
+- D019 Before writing: a string in BT-2 and a `datetime` in BT-2: refused, naming the term
+- D020 Before writing: a number in place of a text in BT-1, BT-8 and BT-122, and as a classification's scheme (BT-158-1): refused, naming the term
+- D021 Before writing: a `str` in place of an attached document (BT-125) or of its bytes: refused
+- D022 Before writing: a `str` in place of a group or an identifier (BG-4, BG-6, BG-10, BG-16, BT-30, BT-157): refused, naming the group or term
+- D023 Before writing: a list in place of a tuple, as for item attributes (BG-32) and item classifications (BT-158), and a tuple holding something of another class: refused, naming the group or term
+- D024 a number of exactly 1,000 digits, also below 1: written
+- D025 Before writing: a number of more than 1,000 digits in plain notation: 1,001 digits, `1E+999999999`, and one below 1 with 1,000 digits after the point, its leading `0` making 1,001: refused
+- D026 Before writing: an empty text, in BT-27 and BT-77: refused
+- D027 Before writing: a text with whitespace around it, `" Example GmbH"` in BT-27, a classification's scheme version (BT-158-2) and a file name (BT-125-2): refused
+- D028 a text with a no-break space around it: written, and reads back
+- D029 Before writing: a control character in BT-153: refused
+- D030 Before writing: an attachment without content, with empty bytes, without media type or without file name: refused, naming the term
+- D031 Before writing: a note with neither subject code nor text: refused
+- D032 Before writing: a contact without any term, the seller's (BG-6) and the buyer's (BG-9): refused, naming the group
+- D033 Before writing: an identifier without value (BT-18, BT-29, BT-30, BT-34, BT-46, BT-47, BT-49, BT-60, BT-61, BT-71, BT-128, BT-157) and an item classification without one (BT-158): refused, naming the term
+- D034 Before writing: an electronic address without scheme (BT-34, BT-49): refused, naming it
+- D035 Before writing: a group without any term: payment instructions, a credit transfer, a direct debit, a preceding invoice, delivery information, an invoicing period, a line period, an allowance and a charge, of the document and of a line, a payee, a tax representative, a supporting document and an item attribute: each refused, naming the group
+- D036 Before writing: a card without its account number: refused
+- D037 Before writing: a credit transfer with a provider alone under the means code `42`: refused
+- D038 Before writing: two preceding invoices: refused
+- D039 Before writing: a buyer with BT-32, with BT-33 or with two identifiers (BT-46): refused, naming the term
+- D040 Before writing: a line's allowance with a VAT category code or a VAT rate, and a line's charge with either: refused
+- D041 Before writing: BT-111 without BT-6, BT-130 without BT-129, BT-147 without BT-148 and BT-150 without BT-149: refused, naming both terms
+- D042 Before writing: BT-7 and BT-8 without a VAT breakdown: refused, naming BG-23; a BT-7 that isn't a date without one: refused as no date
+- D043 Before writing: CII's codes `5`, `29` and `72` in BT-8: refused, naming EN 16931's `3`, `35` and `432`
+- D044 Before writing: a refusal within a line: its reason names the line by its position and its BT-126, and says where it has none
+- D045 supporting documents given as a list, one holding a file's bytes in place of an `Attachment`, a 100,000-character number with whitespace around it, and a long `str` given as the invoice: each refused with a reason under 1,000 characters
+- D046 a text of more than 1,000 characters with whitespace around it: refused, the reason quoting its start and its end
 
 #### REQ-004-PRS-F002: Supported target profiles
 
@@ -187,11 +186,12 @@ Otherwise it SHALL raise `haflinger.InvoiceWriteError`, and no other exception, 
 
 **Definition of Done**:
 
-- `TARGET_PROFILES` holds exactly the three values, and a model with each is written (tests)
-- a test with the Peppol BIS identifier in BT-24 gets the refusal, naming BT-24
-- a test with the Factur-X MINIMUM identifier in BT-24 gets the refusal, naming BT-24
-- a test with `urn:cen.eu:en16931:2017:compliant:factur-x.eu:1p0:basic` in BT-24 gets the refusal, naming BT-24
-- a test with `urn:cen.eu:en16931:2026` in BT-24 gets the refusal, naming BT-24
+- D047 `TARGET_PROFILES`: a tuple of exactly the three values, in the table's order
+- D048 a model with each of the three target profiles: written, and reads back
+- D049 BT-24 of another profile, Peppol BIS or Factur-X MINIMUM: refused, naming BT-24
+- D050 BT-24 in an alternative spelling, `urn:cen.eu:en16931:2017:compliant:factur-x.eu:1p0:basic` and `urn:cen.eu:en16931:2017:compliant:factur-x.eu:1p0:extended`: refused, naming BT-24
+- D051 BT-24 of another edition, `urn:cen.eu:en16931:2026`: refused, naming BT-24
+- D052 a model without BT-24: refused, naming it
 
 #### REQ-004-PRS-F003: Writing choices
 
@@ -201,15 +201,16 @@ Otherwise it SHALL raise `haflinger.InvoiceWriteError`, and no other exception, 
 - **Numbers** in plain notation with the digits the model holds: `Decimal("10.50")` stays `10.50`; `Decimal("1E+2")` is written `100` (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)).
 - **Required elements**: the elements the XML Schema requires and that need no content (`ram:ApplicableHeaderTradeAgreement`, `ram:ApplicableHeaderTradeDelivery` and `ram:ApplicableHeaderTradeSettlement`; in a line, `ram:AssociatedDocumentLineDocument` and `ram:SpecifiedLineTradeSettlement`) are written even when empty.
 
+The terms no choice names, here and in the requirements by subject, are covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006.
+
 **Related URS**: REQ-004-URS-F001
 
 **Definition of Done**:
 
-- Numbers: a test writes numbers with trailing zeros and reads them back with the same digits
-- Numbers: a test writes `Decimal("1E+2")` as `100`
-- Missing terms: a test writes a model without optional terms and finds none of their elements
-
-The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
+- D053 Missing terms: a model without optional terms: none of their elements in the document, which reads back
+- D054 Numbers: numbers with trailing zeros: written and read back with the same digits
+- D055 Numbers: `Decimal("1E+2")` written as `100`, `Decimal("0E+2000")` as `0` and `Decimal("0E-5")` as `0.00000`
+- D056 Required elements: an invoice of its BT-24 and one line without terms: each of the five elements written, empty
 
 #### REQ-004-PRS-F008: VAT totals, VAT point date, allowances and charges
 
@@ -230,9 +231,14 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- Allowances and charges: a test writes two allowances and a charge, with every term, finds them where this requirement puts them, and reads them back
-- VAT point date: tests write a VAT point date, each VAT point date code of EN 16931, written as CII's, another code as it is, and the model of a CII file with EN 16931's code with CII's, find them where this requirement puts them, and read them back
-- VAT point date: a test with both a VAT point date (BT-7) and its code (BT-8) is refused after writing with `BR-CO-03`, and the document the refusal carries reads back to the model
+- D057 VAT totals: a VAT total in the accounting currency (BT-111), in a currency of its own and in the invoice's: written as two `ram:TaxTotalAmount`, each with its `currencyID`, and both read back
+- D058 VAT point date: a VAT point date (BT-7), for EN 16931 and XRechnung: written as `ram:TaxPointDate` in the VAT breakdown, after its category code, and reads back
+- D059 VAT point date: a VAT point date with two VAT breakdowns: written in the first alone
+- D060 VAT point date: each VAT point date code of EN 16931, `3`, `35` and `432`: written as CII's `5`, `29` and `72` in the VAT breakdown, and reads back
+- D061 VAT point date: another code, `ZZ`: written as it is, refused after writing with `BR-CL-06`, and the document reads back
+- D062 VAT point date: the model of a CII file with EN 16931's code `35`: written with CII's `29`, and reads back
+- D063 VAT point date: both a VAT point date (BT-7) and its code (BT-8): refused after writing with `BR-CO-03`, and the document reads back
+- D064 Allowances and charges: two allowances and a charge, with every term, for EN 16931 and XRechnung: written where this requirement puts them, the allowances first, and read back
 
 #### REQ-004-PRS-F009: Parties
 
@@ -252,8 +258,9 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- Parties: a test writes identifiers with and without scheme, BT-32, address lines 2 and 3, the subdivision and a contact, finds them where this requirement puts them, and reads them back
-- Parties; Payee and tax representative: a test writes a payee and a tax representative, with every term, and the seller's additional legal information and legal registration scheme, finds them where this requirement puts them, and reads them back
+- D065 Parties: identifiers with and without scheme, BT-32, address lines 2 and 3, the subdivision and a contact point: written where this requirement puts them, and read back
+- D066 Parties: a seller's identifier with a scheme before one without: read back with the one without first
+- D067 Parties; Payee and tax representative: a payee and a tax representative, with every term, and the seller's additional legal information and legal registration scheme, for EN 16931 and XRechnung: written where this requirement puts them, and read back
 
 #### REQ-004-PRS-F010: References, supporting documents, delivery and period
 
@@ -282,11 +289,12 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- Preceding invoice, delivery and invoicing period: a test writes a preceding invoice, delivery information and an invoicing period, finds them where this requirement puts them, and reads them back
-- Document references: tests write every document reference (BT-11 to BT-19), alone and with two supporting documents beside them, find them where this requirement puts them, and read them back
-- Document references: a test writes an attached document, its bytes not ASCII, as Base64 without line breaks, finds it where this requirement puts it, and reads it back
-- Document references: a test with an attached document alone is refused after writing with `BR-52`, and the document the refusal carries reads back to the model
-- Document references: a test with attachments in two supporting documents is handed out with `CII-SR-476`
+- D068 Document references: every document reference (BT-11 to BT-19), alone and with two supporting documents beside them, for EN 16931 and XRechnung: written where this requirement puts them, and read back
+- D069 Document references: the despatch and receiving advice references beside delivery information: written after it, and read back
+- D070 Document references: an attached document, its bytes not ASCII: written as Base64 without line breaks, with its media type and file name, after the description, and reads back
+- D071 Document references: a supporting document with an attached document alone: refused after writing with `BR-52`, and the document reads back
+- D072 Document references: attachments in two supporting documents: handed out, with `CII-SR-476` as a warning for EN 16931
+- D073 Preceding invoice, delivery and invoicing period: a preceding invoice, delivery information, its location with a scheme, and an invoicing period: written where this requirement puts them, and read back
 
 #### REQ-004-PRS-F011: Payment instructions
 
@@ -304,9 +312,10 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- a test writes payment terms and instructions holding two credit transfers, one IBAN and one other account, a card and a direct debit, finds them where this requirement puts them, and reads them back
-- tests write XRechnung's discount terms, last and before a closing note, after a line of text and indented, find them where this requirement puts them, and read them back
-- a test writes a text whose only `#…#` run doesn't start a line, written without a line feed, finds it where this requirement puts it, and reads it back
+- D074 payment terms and instructions holding two credit transfers, one IBAN and one other account, a provider (BT-86), remittance information (BT-83), a card and a direct debit: written where this requirement puts them, and read back
+- D075 payment instructions without a credit transfer, a means text alone and a direct debit: written, and read back
+- D076 XRechnung's discount terms, last and before a closing note that ends with a `#…#` run, after a line of text and indented: written with a line feed after them, handed out for XRechnung, and read back
+- D077 a text whose only `#…#` run doesn't start a line, and discount terms before a line without one: written without a line feed, and read back
 
 #### REQ-004-PRS-F012: Invoice lines
 
@@ -340,11 +349,12 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- Line details: a test writes an item's two attributes, after its description and before its classifications, finds them where this requirement puts them, and reads them back
-- Line details: tests with an attribute without its value and without its name are refused after writing with `BR-54` for XRechnung and with `HAFL-XSD` for EN 16931, and the document the refusal carries holds the attribute without the missing value or name and reads back to the model
-- Line allowances and charges: a test writes a line's two allowances and a charge, with every term, after its period, finds them where this requirement puts them, and reads them back
-- Line allowances and charges; Line references; Line details: a test writes a line holding every term of BT-127 to BT-133 and BG-26 to BG-31 the model holds, finds them where this requirement puts them, and reads them back
-- Line details: a test writes a base quantity but no gross price, finds it where this requirement puts it, and reads it back
+- D078 Line details: an item's two attributes: written after its description and before its classifications, and read back
+- D079 Line details: an item attribute without its value and one without its name: refused after writing with `BR-54` for XRechnung and `HAFL-XSD` for EN 16931, the document holding the attribute without the missing one and reading back
+- D080 Line details: a classification without a scheme, also with a scheme version: written without `listID`, refused after writing with `BR-65`, and the document reads back
+- D081 Line details: a base quantity but no gross price: written in the net price alone, and reads back
+- D082 Line allowances and charges: a line's two allowances, with every term, and a charge: written after its period, the allowances first, and read back
+- D083 Line details; Line allowances and charges; Line references: a line with every term of BT-127 to BT-133 and BG-26 to BG-31 the model holds, for EN 16931 and XRechnung: written where this requirement puts them, and read back
 
 #### REQ-004-PRS-F013: Factur-X EXTENDED terms
 
@@ -367,7 +377,14 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- a model holding every Factur-X EXTENDED term of the model, written as EXTENDED, holds them where this requirement puts them and reads back to that model
+- D084 a model holding every Factur-X EXTENDED term of the model, written as EXTENDED: written where this requirement puts them, and reads back to that model, without findings
+- D085 a payment schedule, an order date, a fax number, a line's delivery note and a logistics charge, for EN 16931 and XRechnung: each refused before writing, naming the term
+- D086 a payment schedule without BT-9 and BT-20: written, and both read back as the schedule's
+- D087 a BT-9 that only the schedule's second term holds: the schedule's, written and read back
+- D088 a BT-9 or BT-20 other than the schedule's, and a BT-9 where no term holds one: refused before writing, naming the term
+- D089 a schedule of a single term without a partial amount or discount terms, one with a term holding no term, one whose discount terms hold no term, and a basis period unit (BT-X-284) without its basis period (BT-X-283): each refused before writing
+- D090 a payment schedule with a direct debit mandate (BT-89): written in the first `ram:SpecifiedTradePaymentTerms` alone, and reads back
+- D091 a payment schedule with XRechnung's discount terms as a description: written with a line feed after them, and reads back
 
 #### REQ-004-PRS-F004: XML Schema
 
@@ -377,8 +394,11 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- every invoice written in the round trip of REQ-004-PRS-F006 is schema-valid
-- a deliberately broken document gets a `HAFL-XSD` finding (tests)
+- D092 every invoice written in the round trip of REQ-004-PRS-F006: valid against the CII D16B XML Schema
+- D093 every KoSIT file's model written as EN 16931: valid against Factur-X's XML Schema of the EN 16931 profile too
+- D094 an invoice without its number (BT-1) and a document with an unknown element: a `HAFL-XSD` finding, for EN 16931 of both XML Schemas
+- D095 a document with an element CII D16B allows and Factur-X's EN 16931 profile doesn't: `HAFL-XSD` from Factur-X's XML Schema, which is applied for EN 16931 and not for XRechnung
+- D096 an EXTENDED invoice without its number (BT-1): `HAFL-XSD` findings of both the CII D16B XML Schema and Factur-X's XML Schema of the EXTENDED profile
 
 #### REQ-004-PRS-F005: Official rules
 
@@ -388,13 +408,15 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- in the round trip of REQ-004-PRS-F006, every `fatal` or `error` finding of a written KoSIT file is a rule that needs a business term the model doesn't hold yet, or that a code only the file's own profile allows fails, as the round trip writes XRechnung's extension and CVD as XRechnung 3.0;
-  - the test lists those rules in two lists, with the missing terms and with the codes,
-  - and a further test fails once a listed rule no longer fires on any file, so that the first list shrinks as the model grows
-- in the round trip of REQ-004-PRS-F006, every invoice handed out passes FeRD's EN 16931 rules without `fatal` or `error`
-- KoSIT case 01.01a written as EXTENDED passes FeRD's EXTENDED XML Schema and rules and reads back to its model
-- a model holding every Factur-X EXTENDED term of the model written as EXTENDED passes FeRD's EXTENDED XML Schema and rules and reads back to its model
-- in the round trip of REQ-004-PRS-F006, KoSIT's validator accepts every invoice handed out (REQ-002-PRS-F007)
+- D097 in the round trip of REQ-004-PRS-F006, every `fatal` or `error` finding of a KoSIT file written as XRechnung 3.0: a rule on one of two lists, of rules that need a business term the model doesn't hold and of rules that a code only the file's own profile allows fails
+- D098 a listed rule that no longer fires on any file: the test fails
+- D099 an XRechnung without payment instructions: refused after writing with KoSIT's `BR-DE-1`
+- D100 for EN 16931, FeRD's Factur-X rules of the EN 16931 profile run beside CEN's; for XRechnung they don't
+- D101 in the round trip of REQ-004-PRS-F006, every invoice handed out: passes FeRD's EN 16931 rules without `fatal` or `error`
+- D102 KoSIT case 01.01a written as EXTENDED: passes FeRD's EXTENDED XML Schema and rules and reads back to its model
+- D103 a model holding every Factur-X EXTENDED term of the model, written as EXTENDED: passes FeRD's EXTENDED XML Schema and rules and reads back to its model
+- D104 an EXTENDED invoice whose BT-112 doesn't match its amount due: refused with `BR-FXEXT-CO-16`, a rule of FeRD's EXTENDED profile
+- D105 in the round trip of REQ-004-PRS-F006, every invoice handed out, as XRechnung and as EN 16931: accepted by KoSIT's validator (REQ-002-PRS-F007)
 
 #### REQ-004-PRS-F006: Round trip over the KoSIT suite
 
@@ -404,7 +426,8 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- one test per file and reader
+- D106 every file's document, handed out or carried by the refusal: read by `read_invoice` to the model it was written from, without findings
+- D107 every file's document, handed out or carried by the refusal: read by KoSIT's reading stylesheet to the model it was written from
 
 #### REQ-004-PRS-F007: ZUGFeRD PDF
 
@@ -428,38 +451,49 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- for a CII invoice of the EN 16931 profile and one of EXTENDED and a PDF/A test file, and for the same file after incremental updates:
-  - Result: the result is one PDF that a strict reader reads
-  - Result: `haflinger.pdf.extract_xml` on the result returns the XML byte for byte
-  - Result: the result reads with `read_invoice` to the invoice's model
-  - Result: the XMP names the invoice's profile, the file name `factur-x.xml`, the version `1.0` and the document type `INVOICE`
-  - Result: the embedded file's relationship is `/Alternative`
-  - Result: the page content equals the input's
-  - Metadata: the document information holds none of an input's own entries (its `/Producer`, a key of its own) and the invoice's title, subject, keywords and author, for the type codes 380, 381 and 384
-  - Result: veraPDF, the reference PDF/A validator, finds the result conformant to PDF/A-3 and the PDF/A-2 input not (tests; veraPDF runs as an oracle in CI and where it is installed)
-- Result: a PDF/A of each part, 1, 2 and 3, is embedded
-- Result: a PDF/A whose page content holds the text `%PDF-` is embedded
-- Result: a PDF/A whose XMP uses another prefix for the PDF/A namespace is embedded
-- Result: a PDF/A with a catalogue `/Dests` is embedded
-- Result: an invoice with an attachment (BG-24) of more than 10 MB is embedded
-- Refusals: one test per refusal, among them:
-  - a description that mentions `pdfaid:part` without declaring it
-  - a CII invoice without BT-24
-  - a name tree other than embedded files
-  - `/AF`
-  - a BT-24 with whitespace around it
-  - a BT-24 a comment splits
-  - a BT-24 a processing instruction splits
-  - a BT-24 of 1,000,000 characters with a reason under 1,000
-  - an invoice that fails only FeRD's rules
-  - results whose XMP declares another PDF/A part or conformance, a part twice or no conformance
-  - results whose XMP gives another profile, file name, version or document type, a version twice or none, Factur-X's properties in another namespace, or no extension schema of that namespace naming them all
-  - results whose XMP isn't readable
-  - results whose invoice is related as `/Data` or is missing from `/AF`
-  - results a strict reader refuses
-  - results with another embedded file beside the invoice
-  - results with the XML written otherwise
-- Result: results whose XMP gives a property as an attribute or with another prefix are embedded
+- D108 Result: an invoice of EN 16931 and one of EXTENDED, each embedded into a PDF/A and into the same file after incremental updates: `haflinger.pdf.extract_xml` on the result returns the XML byte for byte
+- D109 Result: the same four results: read with `read_invoice` to the invoice's model
+- D110 Result: the result for an incrementally updated PDF/A: one PDF that a strict reader reads, with `factur-x.xml` its only embedded file
+- D111 Result: the XMP of the result: the invoice's profile, `EN 16931` or `EXTENDED`, the file name `factur-x.xml`, the version `1.0` and the document type `INVOICE`
+- D112 Result: the embedded file's relationship: `/Alternative`
+- D113 Result: the page content: equal to the input's, also after incremental updates
+- D114 Result: veraPDF on the results for EN 16931 and EXTENDED, with and without incremental updates: PDF/A-3, and on the PDF/A-2 input: not (veraPDF runs as an oracle in CI and where it is installed)
+- D115 Result: a PDF/A of each part, 1, 2 and 3: embedded
+- D116 Result: a PDF/A whose page content holds the text `%PDF-`: embedded
+- D117 Result: a PDF/A whose XMP uses another prefix for the PDF/A namespace: embedded
+- D118 Result: a PDF/A with a catalogue `/Dests`: embedded, the named destinations kept
+- D119 Result: an invoice with an attachment (BG-24) of more than 10 MB: embedded
+- D120 Result: results whose XMP gives a property as an attribute or with another prefix: embedded
+- D121 Metadata: the input's XMP metadata: replaced by the invoice's
+- D122 Metadata: an input whose document information has a `/Producer` and a key of its own: neither left, and the invoice's title, subject, keywords and author in their place
+- D123 Metadata: the type codes 380, 381 and 384: the document named `Invoice`, `Refund` and `Invoice` in title, subject and keywords
+- D124 Metadata: a reader opening the result shows its attachments (`/PageMode` `/UseAttachments`)
+- D125 Refusals: a PDF or an XML that isn't `bytes`: refused
+- D126 Refusals: a `timeout` of zero, below it, above a year, not finite, a `bool` or a `str`: refused
+- D127 Refusals: a PDF that isn't readable: refused
+- D128 Refusals: a PDF without XMP metadata, and one that declares PDF/A-4: refused, the reason saying that the input must be PDF/A
+- D129 Refusals: a PDF whose XMP mentions `pdfaid:part` in a description without declaring it: refused
+- D130 Refusals: a PDF/A with embedded files, and one with another name tree (`/JavaScript`): refused, naming the name tree
+- D131 Refusals: a PDF/A with associated files (`/AF`): refused
+- D132 Refusals: a UBL invoice, and XML that can't be read: refused
+- D133 Refusals: a CII invoice with XRechnung's BT-24: refused, naming what it takes
+- D134 Refusals: a CII invoice without BT-24: refused, saying that it is missing
+- D135 Refusals: a BT-24 with whitespace around it: refused
+- D136 Refusals: a BT-24 that a comment or a processing instruction splits: refused as naming no profile
+- D137 Refusals: a BT-24 of 1,000,000 characters: refused with a reason under 1,000 that quotes its start and its end
+- D138 Refusals: an XML above the size limit: refused
+- D139 Refusals: an invoice that breaks Factur-X's XML Schema, and one whose encoding declaration the schema check can't take (`latin_1`): refused with `HAFL-XSD` among the findings
+- D140 Refusals: an invoice whose BT-112 is off by one cent: refused with `BR-CO-15` among the findings
+- D141 Refusals: an invoice that fails FeRD's rules of the profile: refused, with their finding
+- D142 Refusals: rules that don't end within `timeout`: refused, naming the limit
+- D143 Refusals: results whose XMP declares another PDF/A part or conformance, a part twice or no conformance: refused, naming what differs
+- D144 Refusals: results whose XMP gives another profile, file name, version or document type, a version twice or none, or Factur-X's properties in another namespace: refused, naming what differs
+- D145 Refusals: results whose XMP has no extension schema of Factur-X's namespace naming all four properties: refused, saying so
+- D146 Refusals: results whose XMP isn't readable: refused, saying so
+- D147 Refusals: results whose invoice is related as `/Data` or is missing from `/AF`: refused
+- D148 Refusals: results a strict reader refuses: refused
+- D149 Refusals: results with another embedded file beside the invoice, with the invoice under another name, or with the XML written otherwise: refused
+- D150 Refusals: a result Haflinger can't read back, as one above its size limit: refused
 
 ## PRS — Non-Functional
 
@@ -471,7 +505,7 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 **Definition of Done**:
 
-- a benchmark run against the KoSIT suite and the ZUGFeRD corpus, its figures recorded with the release, together with the machine they ran on (processor, Python version)
+- D151 a run over the KoSIT suite and the ZUGFeRD corpus's 25.7 MB Peppol invoice, without the checks: meets the two limits, its figures recorded with the release, together with the machine they ran on (processor, Python version) (benchmark)
 
 ## Acceptance Criteria
 
@@ -482,7 +516,7 @@ The rest is covered by REQ-004-PRS-F004, REQ-004-PRS-F005 and REQ-004-PRS-F006
 
 ## Assumptions
 
-- With the terms of [ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)'s first step in the model, `write_cii` hands out 82 of the 86 KoSIT models as either target profile. Two of the others use XRechnung's extension (third party payments, `BR-CO-16`; schemes for digital health apps, `BR-CL-10`), whose terms are outside the model; the two files of the CVD case classify a vehicle by the scheme `CVD` (BT-158-1), which only XRechnung's CVD allows beside UNTDID 7143 (`BR-CL-13`), and CVD is no target profile (REQ-004-PRS-F002). The rules refuse all four with findings naming the rule each fails.
+- With the terms of [ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)'s first step in the model, `write_cii` hands out 82 of the 86 KoSIT models as EN 16931 and as XRechnung, and 81 as EXTENDED, whose rules also refuse the minimal test file without a VAT total (BT-110, `BR-FXEXT-CO-15`). Two of the others use XRechnung's extension (third party payments, `BR-CO-16`; schemes for digital health apps, `BR-CL-10`), whose terms are outside the model; the two files of the CVD case classify a vehicle by the scheme `CVD` (BT-158-1), which only XRechnung's CVD allows beside UNTDID 7143 (`BR-CL-13`), and CVD is no target profile (REQ-004-PRS-F002). The rules refuse all four with findings naming the rule each fails.
 - Factur-X's XML Schemas are vendored under [ADR-008](../arc42/adr/ADR-008-vendoring-official-files.md) ([ITEM-002](../backlog/item-002-official-test-material.md)).
 - `factur-x` produces PDF/A-3 when its input is PDF/A, as its changelog states (tested there with veraPDF); it doesn't convert other PDFs to PDF/A.
 

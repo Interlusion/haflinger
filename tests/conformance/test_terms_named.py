@@ -379,6 +379,7 @@ class _Wrong:
     """A value of no type the model takes."""
 
 
+# REQ-004-D017, REQ-004-D044
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_a_value_of_the_wrong_type_is_refused_naming_its_term(path: Path) -> None:
     """Each field, and each entry of a tuple, given a value of no type the model takes, is

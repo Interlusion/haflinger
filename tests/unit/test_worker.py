@@ -84,14 +84,17 @@ def test_check_german_vat_gives_up_after_its_timeout() -> None:
     assert isinstance(check_german_vat(CII.read_bytes()), tuple)
 
 
+# REQ-004-D013
 def test_write_cii_gives_up_after_its_timeout() -> None:
     _saxon.clear_caches()  # starting the worker and compiling the rules count against the limit
     with pytest.raises(InvoiceWriteError, match=r"took longer than 0\.05 s") as error:
         write_cii(INVOICE, timeout=0.05)
     assert error.value.document is not None
+    assert error.value.findings == ()
     assert write_cii(INVOICE)
 
 
+# REQ-004-D142
 def test_embed_gives_up_after_its_timeout() -> None:
     xml = write_cii(INVOICE)
     _saxon.clear_caches()
@@ -133,6 +136,7 @@ def test_check_german_vat_refuses_an_invalid_timeout(timeout: Any) -> None:
     assert not isinstance(refused.value, TimeLimitError)
 
 
+# REQ-004-D014, REQ-004-D016
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_write_cii_refuses_an_invalid_timeout_before_writing(timeout: Any) -> None:
     with pytest.raises(InvoiceWriteError, match="timeout") as error:
@@ -141,6 +145,7 @@ def test_write_cii_refuses_an_invalid_timeout_before_writing(timeout: Any) -> No
     assert error.value.findings == ()
 
 
+# REQ-004-D126
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_embed_refuses_an_invalid_timeout(timeout: Any) -> None:
     with pytest.raises(InvoiceWriteError, match="timeout"):
@@ -443,6 +448,7 @@ def test_a_stylesheet_that_doesnt_compile_is_no_finding(artefacts: Path) -> None
     assert result.endswith(b"<r/>")
 
 
+# REQ-004-D013
 def test_a_worker_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     _saxon.clear_caches()
 
@@ -456,6 +462,7 @@ def test_a_worker_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(InvoiceWriteError, match="can't be started") as error:
         write_cii(INVOICE)
     assert error.value.document is not None
+    assert error.value.findings == ()
     monkeypatch.undo()
     monkeypatch.setattr(sys, "executable", "")
     with pytest.raises(InvoiceReadError, match="can't be started") as refused:
