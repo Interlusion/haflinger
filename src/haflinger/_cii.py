@@ -897,10 +897,14 @@ def _object_identifier(document: Node | None, term: str) -> Identifier | None:
 
 def _order_date(root: Node, document: str, term: str) -> date | None:
     """The date of the order document BT-13 or BT-14 comes from, the first holding a
-    reference, or else of the first holding a date (REQ-003-PRS-F015)."""
+    reference, or else of the first holding a date; another one's date is left out with a
+    finding (REQ-003-PRS-F015)."""
     documents = root.findall(document)
     chosen = next((node for node in documents if node.holds_value("ram:IssuerAssignedID")), None)
     chosen = chosen or next((node for node in documents if node.holds_value(_ISSUE_DATE)), None)
+    for other in documents:
+        for node in other.holding(term, _ISSUE_DATE) if other is not chosen else ():
+            node.drop(f"{term} of another order document is left out: {node.value!r}", term)
     return None if chosen is None else _date(chosen, _ISSUE_DATE, term)
 
 

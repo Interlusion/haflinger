@@ -5391,24 +5391,41 @@ def test_order_dates_fax_numbers_and_a_line_delivery_note_are_read(
 
 
 # REQ-003-D222
-@pytest.mark.parametrize("party", [b"Buyer", b"Seller"])
-def test_an_order_date_comes_from_the_order_document_read(party: bytes) -> None:
-    name = b"ram:" + party + b"OrderReferencedDocument>"
-    dated = (
-        b"<" + name + b'<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">20260101'
-        b"</qdt:DateTimeString></ram:FormattedIssueDateTime></" + name
-    )
-    referenced = b"<" + name + b"<ram:IssuerAssignedID>O-1</ram:IssuerAssignedID></" + name
+@pytest.mark.parametrize(
+    ("name", "term", "order"),
+    [(b"Buyer", "BT-X-147", "purchase_order"), (b"Seller", "BT-X-146", "sales_order")],
+    ids=["BT-13", "BT-14"],
+)
+def test_an_order_date_comes_from_the_order_document_read(
+    name: bytes, term: str, order: str
+) -> None:
+    """The date of another order document is left out with a finding."""
+    tag = b"ram:" + name + b"OrderReferencedDocument>"
 
-    def order(documents: bytes) -> tuple[str | None, date | None]:
-        end = b"</ram:BuyerTradeParty>"
-        invoice = read_invoice(edit(CII, end, end + documents)).invoice
-        if party == b"Buyer":
-            return invoice.purchase_order_reference, invoice.purchase_order_date
-        return invoice.sales_order_reference, invoice.sales_order_date
+    def dated(day: bytes) -> bytes:
+        return (
+            b"<"
+            + tag
+            + b'<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">'
+            + day
+            + b"</qdt:DateTimeString></ram:FormattedIssueDateTime></"
+            + tag
+        )
 
-    assert order(dated + referenced) == ("O-1", None)
-    assert order(dated) == (None, date(2026, 1, 1))
+    referenced = b"<" + tag + b"<ram:IssuerAssignedID>O-1</ram:IssuerAssignedID></" + tag
+    first, second = dated(b"20260101"), dated(b"20260102")
+    end = b"</ram:BuyerTradeParty>"
+    for documents, expected, left_out in (
+        (first + referenced, ["O-1", None], ["20260101"]),
+        (referenced + first, ["O-1", None], ["20260101"]),
+        (first, [None, date(2026, 1, 1)], []),
+        (first + second, [None, date(2026, 1, 1)], ["20260102"]),
+    ):
+        result = read_invoice(edit(CII, end, end + documents))
+        read = [getattr(result.invoice, f"{order}_{field}") for field in ("reference", "date")]
+        assert read == expected
+        assert dropped(result) == [term] * len(left_out)
+        assert all(day in f.text for day, f in zip(left_out, result.findings, strict=True))
 
 
 # REQ-003-D162

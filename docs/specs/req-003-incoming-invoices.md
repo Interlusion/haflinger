@@ -508,7 +508,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
   - A term's further partial amount is left out with a `HAFL-DROPPED` finding, and penalty terms aren't read.
   - BT-9 and BT-20 stay the first that holds a value, as without a schedule, a malformed one too, and the further ones, which the schedule holds, are left out without a finding.
   - A single term without partial amount or discount terms gives no schedule: BT-9 and BT-20 hold it.
-  - The purchase and sales order dates (BT-X-147, BT-X-146) are the `ram:FormattedIssueDateTime/qdt:DateTimeString` of the `ram:BuyerOrderReferencedDocument` and `ram:SellerOrderReferencedDocument` BT-13 and BT-14 are read from, or, where none of them holds a reference, of the first holding a date.
+  - The purchase and sales order dates (BT-X-147, BT-X-146) are the `ram:FormattedIssueDateTime/qdt:DateTimeString` of the `ram:BuyerOrderReferencedDocument` and `ram:SellerOrderReferencedDocument` BT-13 and BT-14 are read from, or, where none of them holds a reference, of the first holding a date; the date of any other of these documents is left out with a `HAFL-DROPPED` finding.
   - A contact's fax number (BT-X-107, BT-X-115) is its `ram:FaxUniversalCommunication/ram:CompleteNumber`, which makes a `ram:DefinedTradeContact` the contact as its other terms do.
   - A line's delivery note (BG-X-83) is its `ram:SpecifiedLineTradeDelivery/ram:DeliveryNoteReferencedDocument`, with `ram:IssuerAssignedID` (BT-X-92), `ram:LineID` (BT-X-93) and `ram:FormattedIssueDateTime/qdt:DateTimeString` (BT-X-94).
   - Dates are read as CII's other dates are.
@@ -521,7 +521,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D147 Other Factur-X EXTENDED terms: an invoice with two payment terms (BT-9 and BT-20 the first's, a payment schedule of both, no finding; constructed, and FeRD's EXTENDED sample X07 where the maintainer's copy of the package is present)
 - D148 Other Factur-X EXTENDED terms: a payment term with a partial amount and discount terms, alone and with a second partial amount (`HAFL-DROPPED`)
 - D149 Other Factur-X EXTENDED terms: the order dates, a contact with a fax number alone, and a line's delivery note, in an EXTENDED and in an XRechnung invoice
-- D222 Other Factur-X EXTENDED terms: an order document holding only a date before the one that gives BT-13 or BT-14, which holds none: no order date; alone: its date
+- D222 Other Factur-X EXTENDED terms: an order document holding only a date before or after the one that gives BT-13 or BT-14, which holds none: no order date, one `HAFL-DROPPED` naming BT-X-147 or BT-X-146; alone: its date, without a finding; two holding only a date: the first's, the second's left out with this finding
 - D150 Other Factur-X EXTENDED terms: a second term holding only a direct debit mandate (no schedule) and a first term's malformed due date (BT-9 missing, not the second's)
 - D151 Sub-lines and logistics service charges of Factur-X EXTENDED: copies of KoSIT case 01.01a with BT-24 of Factur-X EXTENDED:
   - one whose first line becomes a `DETAIL` line of a `GROUP` line before it, with a line of the subtype `INFORMATION`, an empty one and `DETAIL` with whitespace around it after it (the model's lines those of the case, a `HAFL-DROPPED` naming BG-25 for each line but the `DETAIL` one),
