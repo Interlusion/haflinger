@@ -1,8 +1,8 @@
 """Reading CII and UBL: refusals, reading choices and exact values.
 
-REQ-003-PRS-F001 to REQ-003-PRS-F003, REQ-003-PRS-F006, REQ-003-PRS-F008; REQ-001-PRS-F004,
-REQ-001-PRS-F005, REQ-001-PRS-NF001 and REQ-001-PRS-NF003 for reading. Most inputs are KoSIT
-case 01.01a with one change.
+REQ-003-PRS-F001, REQ-003-PRS-F002, REQ-003-PRS-F003, REQ-003-PRS-F006, REQ-003-PRS-F008;
+REQ-001-PRS-F004, REQ-001-PRS-F005, REQ-001-PRS-NF001 and REQ-001-PRS-NF003 for reading. Most
+inputs are KoSIT case 01.01a with one change.
 """
 
 import re

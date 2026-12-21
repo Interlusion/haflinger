@@ -1,5 +1,6 @@
 """The German VAT check: what §14(4) UStG asks of an invoice beyond its profile's rules
-(REQ-002-PRS-F012 to REQ-002-PRS-F014, ADR-014), on edited copies of official files."""
+(REQ-002-PRS-F012, REQ-002-PRS-F013, REQ-002-PRS-F014, ADR-014), on edited copies of official
+files."""
 
 import re
 from collections.abc import Callable, Sequence

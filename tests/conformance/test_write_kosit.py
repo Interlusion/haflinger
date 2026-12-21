@@ -1,5 +1,6 @@
 """The round trip over the KoSIT suite: every file's model written as CII, checked by the XML
-Schema and the rules, and read back by both readers (REQ-004-PRS-F004 to REQ-004-PRS-F006)."""
+Schema and the rules, and read back by both readers (REQ-004-PRS-F004, REQ-004-PRS-F005,
+REQ-004-PRS-F006)."""
 
 from dataclasses import replace
 from functools import cache
