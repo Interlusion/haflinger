@@ -670,6 +670,7 @@ def test_extract_takes_flate_with_empty_parameters(parameters: bytes) -> None:
     assert extract_xml(data) == XML
 
 
+# REQ-003-D221
 @pytest.mark.parametrize("nothing", [b"null", b"99 0 R"], ids=["null", "missing-object"])
 @pytest.mark.parametrize(
     ("specification", "stream"),
@@ -707,6 +708,7 @@ def test_a_null_or_a_missing_object_in_the_file_is_not_given(
     assert extract_xml(data) == XML
 
 
+# REQ-003-D221
 def test_a_name_or_a_stream_of_another_type_leaves_it_to_the_next() -> None:
     """An empty array as /UF, for the file's name and for its stream."""
     specification = b"<< /Type /Filespec /UF [] /F (factur-x.xml) /EF << /UF [] /F 5 0 R >> >>"
