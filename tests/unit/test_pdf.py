@@ -637,6 +637,50 @@ def test_extract_takes_flate_with_empty_parameters(parameters: bytes) -> None:
     assert extract_xml(data) == XML
 
 
+@pytest.mark.parametrize("nothing", [b"null", b"99 0 R"], ids=["null", "missing-object"])
+@pytest.mark.parametrize(
+    ("specification", "stream"),
+    [
+        (b"/UF %s /F (factur-x.xml) /EF << /F 5 0 R >>", STREAM),
+        (b"/UF %s /F %s /EF << /F 5 0 R >>", STREAM),
+        (b"/F (factur-x.xml) /EF << /UF %s /F 5 0 R >>", STREAM),
+        (
+            b"/F (factur-x.xml) /EF << /F 5 0 R >>",
+            STREAM.replace(b"/Length", b"/Filter %s /Length"),
+        ),
+        (
+            b"/F (factur-x.xml) /EF << /F 5 0 R >>",
+            deflated(b"/Filter /FlateDecode /DecodeParms << /Predictor %s >>"),
+        ),
+        (
+            b"/UF %s /F (factur-x.xml) /EF << /F 5 0 R >>",
+            STREAM.replace(b"/Type /EmbeddedFile ", b""),
+        ),
+    ],
+    ids=["file-name", "no-file-name", "embedded-file", "filter", "predictor", "bare-stream"],
+)
+def test_a_null_or_a_missing_object_in_the_file_is_not_given(
+    specification: bytes, stream: bytes, nothing: bytes
+) -> None:
+    """REQ-003-PRS-F007: the next value that names the invoice or its stream counts, for a file
+    specification without a name the tree's key."""
+    data = raw_pdf(
+        CATALOGUE,
+        PAGES,
+        LEAF,
+        b"<< /Type /Filespec " + specification.replace(b"%s", nothing) + b" >>",
+        stream.replace(b"%s", nothing, 1),
+    )
+    assert extract_xml(data) == XML
+
+
+def test_a_name_or_a_stream_of_another_type_leaves_it_to_the_next() -> None:
+    """An empty array as /UF, for the file's name and for its stream."""
+    specification = b"<< /Type /Filespec /UF [] /F (factur-x.xml) /EF << /UF [] /F 5 0 R >> >>"
+    leaf = b"<< /Names [(Attachment 1) 4 0 R] >>"
+    assert extract_xml(raw_pdf(CATALOGUE, PAGES, leaf, specification, STREAM)) == XML
+
+
 def object_stream_bomb(entries: int, size: int, listed: int = 1, filler: bytes = b"7 0 ") -> bytes:
     """A PDF whose tree of embedded files has `entries` kids, each in an object stream of its own
     that inflates to `size` bytes and lists `listed` objects, all but one the `filler`."""
