@@ -23,7 +23,7 @@ def sources() -> list[Path]:
 def test_vendored_files_are_not_normalised_by_git() -> None:
     lines = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
     for base in VENDORED:
-        assert f"{base}/** -text" in lines
+        assert f"{base}/** -text linguist-vendored" in lines
 
 
 def test_every_source_has_its_provenance() -> None:

@@ -35,7 +35,7 @@ AGENTS.md                 rules for coding agents; CLAUDE.md imports it
 CONTRIBUTING.md           how a change is made; SECURITY.md: reporting a vulnerability
 CHANGELOG.md              what each release changed, for callers (ADR-013)
 pyproject.toml, uv.lock, .python-version
-.gitattributes            keeps the vendored files byte for byte
+.gitattributes            keeps the vendored files byte for byte and out of GitHub's language statistics
 lychee.toml               the link check: local links and #anchors only, the README's
                           absolute links as the local files
 THIRD-PARTY-NOTICES       the vendored files in the package and their terms (ADR-009)
