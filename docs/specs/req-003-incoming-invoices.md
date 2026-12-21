@@ -5,7 +5,7 @@
 | **Status** | Baselined |
 | **Version** | 0.39 |
 | **Date** | 2026-12-21 |
-| **Next case key** | D221 |
+| **Next case key** | D222 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -637,6 +637,7 @@ The encoding an XML declaration names SHALL be read as Python's codecs read the 
 - D205 an invoice only the catalogue's `/AF` names: `NoInvoiceError`
 - D206 an object stream just under 2 MB: read; one over it: refused, not with `NoInvoiceError`
 - D207 an embedded file that isn't XML: returned by `extract_xml` as it is
+- D221 a file name, an embedded file, a filter or a predictor given as `null`, as a reference to a missing object, or, for the first two, as a value of another type: the next value that names it counts, for a file specification without a name the tree's key
 
 #### REQ-003-PRS-F008: Findings on incoming invoices
 
