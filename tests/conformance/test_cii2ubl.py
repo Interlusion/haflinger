@@ -114,7 +114,7 @@ KNOWN_DIFFERENCES: dict[str, dict[str, tuple[str, str, str]]] = {
             "BT-31",
             "absent as Haflinger reads CII, DE12345618938 in UBL",
             "Haflinger's: it leaves out a CII seller's tax registration with the scheme VAT, not"
-            " VA, with a finding, as the official rules count only VA (REQ-003-PRS-F002); the"
+            " VA, with a finding, as the official rules count only VA (REQ-003-PRS-F011); the"
             " converter takes it",
         ),
     },

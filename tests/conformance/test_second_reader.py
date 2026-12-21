@@ -224,7 +224,7 @@ def test_kosit_still_leaves_the_subject_code_in_ubl_notes() -> None:
 
 def test_kosit_leaves_out_the_references_documents_as_supporting_documents() -> None:
     """KoSIT's stylesheets give BT-17's and BT-18's additional documents as supporting documents
-    too where they hold a description or location; REQ-003-PRS-F002 reads neither as one."""
+    too where they hold a description or location; REQ-003-PRS-F012 reads neither as one."""
     data = (SUITE / "standard/01.01a-INVOICE_uncefact.xml").read_bytes()
     documents = (
         b"<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>T-17</ram:IssuerAssignedID>"

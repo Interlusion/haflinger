@@ -28,7 +28,7 @@ def test_the_samples_are_there() -> None:
 
 
 def test_two_payment_terms_give_a_payment_schedule() -> None:
-    """REQ-003-PRS-F002: sample X07 of EXTENDED holds two payment terms; BT-9 is the first's."""
+    """REQ-003-PRS-F015: sample X07 of EXTENDED holds two payment terms; BT-9 is the first's."""
     (path,) = (EXAMPLES / "4. EXTENDED/X07_Fremdwaehrung").glob("*.xml")
     result = read_invoice(path.read_bytes())
     assert result.invoice.due_date == date(2025, 12, 31)

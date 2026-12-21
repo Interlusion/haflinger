@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.38 |
+| **Version** | 0.39 |
 | **Date** | 2026-12-21 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -95,7 +95,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 #### REQ-003-PRS-F001: One entry point
 
-**Description**: `haflinger.read_invoice(data: bytes, *, max_size: int = …) -> ReadResult` SHALL detect the syntax from the root element's namespace and name (CII `CrossIndustryInvoice`, UBL `Invoice`, UBL `CreditNote`), read the invoice and record the syntax (REQ-001-PRS-F002). `ReadResult` SHALL carry `invoice`, the model, and `findings`, the findings reading reports (REQ-003-PRS-F002), in document order.
+**Description**: `haflinger.read_invoice(data: bytes, *, max_size: int = …) -> ReadResult` SHALL detect the syntax from the root element's namespace and name (CII `CrossIndustryInvoice`, UBL `Invoice`, UBL `CreditNote`), read the invoice and record the syntax (REQ-001-PRS-F002). `ReadResult` SHALL carry `invoice`, the model, and `findings`, the findings reading reports (REQ-003-PRS-F002, REQ-003-PRS-F010, REQ-003-PRS-F011, REQ-003-PRS-F012, REQ-003-PRS-F013, REQ-003-PRS-F014 and REQ-003-PRS-F015), in document order.
 
 **Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
 
@@ -111,6 +111,54 @@ The personas are [REQ-001's](req-001-core.md#personas).
 **Description**: Each business term SHALL be read from the element the EN 16931 syntax bindings assign to it (EN 16931-3-3 for CII, EN 16931-3-2 for UBL), with these choices where the bindings leave room:
 
 - **Notes (BG-1)**: in UBL, a `cbc:Note` starting with `#XXX#` carries the subject code `XXX` (the convention of XRechnung and Peppol), the rest is the text.
+- **Taxes other than VAT**:
+  - In CII, only an `ram:ApplicableTradeTax` whose `ram:TypeCode` is `VAT`, or that has no type code, gives the VAT breakdown (BG-23) and a line's VAT information (BG-30), and only such a `ram:CategoryTradeTax` an allowance's or a charge's VAT category.
+  - In UBL, only a `cac:TaxCategory` whose `cac:TaxScheme/cbc:ID` is `VAT`, or that has none, gives an allowance's or a charge's VAT category, and only such a `cac:ClassifiedTaxCategory` a line's VAT information (BG-30), and only a `cac:TaxSubtotal` whose `cac:TaxCategory` is such a one, the first holding a value, an entry of the VAT breakdown (BG-23).
+  - Another tax, which Factur-X EXTENDED allows and a UBL invoice can name, is left out with a `HAFL-DROPPED` finding.
+  - A UBL `cac:TaxTotal` whose subtotals holding a value are all of another tax gives neither a VAT total (BT-110, BT-111) nor the VAT breakdown: it is left out with one `HAFL-DROPPED` finding, and the VAT totals are chosen from the others.
+  - One holding subtotals of VAT and of another tax gives its `cbc:TaxAmount` as it is, which CEN's `BR-CO-14` checks against the sum of all its subtotals; where it gives BT-110, the finding on a subtotal of another tax says that BT-110 may include it.
+  - The type code and the tax scheme are read like a term, the first one holding a value, and count as `VAT` in any case (`vat`), as CEN's rules compare them;
+    - any other, such as Peppol PINT's `GST`, is another tax, as for CEN's rules, which reject a UBL invoice with one in the VAT breakdown (`BR-47`) or as a line's category (`BR-CO-04`).
+    - KoSIT's reading stylesheet reads such a subtotal or line category as VAT.
+- **Repeated values**:
+  - Where the invoice holds a term more often than the model does (two contacts of a party; two VAT totals in one currency), the first that holds a value is read and each further one that holds a value is left out with a `HAFL-DROPPED` finding.
+  - The same holds for the groups the model holds once and for the elements within a party or a line that hold several of its terms (the postal address, the legal organisation or entity, the line's VAT information BG-30, its price BG-29, its item BG-31):
+    - the first element that holds any value is read, all of its terms from it, and each further one holding a value is left out with a `HAFL-DROPPED` finding, so that no group mixes the terms of two.
+  - The VAT totals (BT-110, BT-111) are read also where the document totals (BG-22) are missing, and the units of measure (BT-130, BT-150) also where their quantity element is empty.
+- **Whitespace**:
+  - XML whitespace (space, tab, carriage return, line feed) around a value is removed, and an element empty after that counts as missing (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are));
+    - other whitespace, such as a no-break space, is kept.
+  - An invoice line (BG-25) or a VAT breakdown (BG-23) whose element holds no value counts as missing too.
+- **Malformed values**:
+  - Each of these is read as missing, with a `HAFL-VALUE` finding:
+    - a number not written as `xs:decimal` (REQ-001's term Value as written),
+    - a CII date not written as `YYYYMMDD` with `format="102"`, or a UBL date not written as `YYYY-MM-DD`,
+    - an attached document (BT-125) not written as Base64 as `xs:base64Binary` defines it, its last characters carrying no bits beyond its bytes (where libxml2, which checks the XML Schemas, lets through characters other than Base64's, [ITEM-006](../backlog/item-006-upstream-reports.md)),
+    - and a value of any term whose element holds elements instead of only text.
+  - A number keeps its value and decimal places, not its notation (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)).
+
+The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-f010-haflingers-own-findings).
+
+**Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
+
+**Definition of Done**:
+
+- Notes: a UBL note with `#AAI#`
+- Whitespace: an element holding only whitespace, and a no-break space kept
+- Malformed values: `1E+2` as BT-112 and `2026-10-30` as a CII date (missing, one `HAFL-VALUE` each), a date's finding naming the form it isn't written in, and `+0336.90` as BT-112 (`336.90`)
+- Taxes other than VAT: a constructed EXTENDED line with another tax before its VAT
+- Taxes other than VAT: a CII type code and a UBL tax scheme `vat`, an allowance's and a VAT breakdown's, read as VAT, and a UBL seller's and buyer's party tax scheme `vat` read as BT-31 and BT-48
+- Taxes other than VAT: a UBL tax scheme of another tax after an empty one left out
+- Taxes other than VAT: a UBL VAT breakdown entry of another tax (`GST`) after one of VAT and before it, and a line's category of another tax alone and before its VAT one, each left out with a finding naming its tax scheme, the breakdown's total read as BT-110 as it is, its finding saying so
+- Taxes other than VAT: a UBL `cac:TaxTotal` of another tax before and after the one of VAT left out with one finding, the one of VAT giving BT-110 and the VAT breakdown, and one alone giving neither
+- Malformed values: BT-110, BT-31 and a UBL note whose element holds an element (missing, one `HAFL-VALUE` each)
+- Notes: a multi-line UBL note with `#AAI#`
+- Whitespace: an empty invoice line
+
+#### REQ-003-PRS-F010: VAT totals, VAT point date, allowances and charges
+
+**Description**: The VAT totals, the VAT point date and its code, and the invoice's allowances and charges SHALL be read as [REQ-003-PRS-F002](#req-003-prs-f002-reading-choices) says, with these choices where the bindings leave room:
+
 - **VAT totals (BT-110, BT-111)**: chosen by currency.
   - In CII, the `TaxTotalAmount` in the invoice currency (BT-5) is BT-110 and the one in the VAT accounting currency (BT-6) is BT-111; one without `currencyID` is BT-110.
   - In UBL, the `cac:TaxTotal` whose `cbc:TaxAmount` is in the invoice currency gives BT-110 and the VAT breakdown, the one in the VAT accounting currency gives BT-111; when no `cac:TaxTotal` gives BT-110, the first one holding a `cac:TaxSubtotal` gives the VAT breakdown.
@@ -123,6 +171,33 @@ The personas are [REQ-001's](req-001-core.md#personas).
     - Its code (BT-8) is their `ram:DueDateTypeCode`, which `CII-SR-462` allows in each of them with the same value: a repeat of the first one's code is the same term, one with another code is left out with a `HAFL-DROPPED` finding; `5`, `29` and `72` read as EN 16931's `3`, `35` and `432`, and EN 16931's codes as they are ([REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)).
   - In UBL, BT-7 is `cbc:TaxPointDate` and BT-8 is `cac:InvoicePeriod/cbc:DescriptionCode`, which doesn't make a `cac:InvoicePeriod` the invoicing period (BG-14) and which `UBL-SR-49` allows once: a further one is left out with a `HAFL-DROPPED` finding, whatever its code.
   - In both syntaxes, BT-7 and BT-8 are read beside each other; CEN's rules report an invoice with both (`BR-CO-03`).
+- **Allowances and charges (BG-20, BG-21)**:
+  - In CII each `ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge` holding a value, in UBL each `cac:AllowanceCharge` of the invoice itself, not of a line;
+    - its charge indicator (`ram:ChargeIndicator/udt:Indicator`, `cbc:ChargeIndicator`) makes it a charge where it is `true` or `1`, an allowance where it is `false` or `0`, the values of `xs:boolean`; one without either is left out with a `HAFL-DROPPED` finding, since it is neither.
+  - The charge indicator is read like a term: a further one is left out with a `HAFL-DROPPED` finding, and one holding elements with a `HAFL-VALUE` finding.
+  - The VAT category code and rate (BT-95, BT-96, BT-102, BT-103) come from the first `ram:CategoryTradeTax` or `cac:TaxCategory` of VAT holding a value; a further one of VAT is left out with a `HAFL-DROPPED` finding.
+
+**Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
+
+**Definition of Done**:
+
+- VAT totals: a KoSIT case with BT-6 for both VAT totals
+- VAT totals: a CII `TaxTotalAmount` without `currencyID`
+- VAT totals: a VAT total in a third currency, after the invoice currency's and before it, its finding naming the currencies
+- VAT totals: an empty CII `TaxTotalAmount` before one holding a value
+- VAT point date: a VAT point date (BT-7) in both syntaxes and in a UBL credit note, a CII one in the second VAT breakdown, a second one dropped, and one not written as `YYYYMMDD` with `format="102"` (missing, one `HAFL-VALUE`)
+- VAT point date: each CII VAT point date code read as EN 16931's, EN 16931's own in CII and another one read as they are, and KoSIT's technical case 01.02 to the same code in both syntaxes
+- VAT point date: a CII code repeated in a second VAT breakdown read without a finding, and a differing one dropped
+- VAT point date: a UBL `cac:InvoicePeriod` holding only BT-8 read as BT-8, not as the invoicing period, and a second BT-8 dropped
+- VAT totals: a UBL `cac:TaxTotal` without subtotals before the one of the VAT breakdown, which gives BT-110
+- VAT totals: BT-110 and BT-111 of a UBL invoice without document totals (BG-22), and its VAT breakdown where the VAT accounting currency's total comes first and the invoice currency's holds no value
+- Allowances and charges: allowances and charges in both syntaxes, with every term, and indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`) before them, and a UBL line's `cac:AllowanceCharge` not read as the invoice's
+- VAT totals: a UBL `cac:TaxTotal` in the VAT accounting currency before the one in the invoice currency
+
+#### REQ-003-PRS-F011: Parties
+
+**Description**: The seller, the buyer, the payee and the seller's tax representative SHALL be read as [REQ-003-PRS-F002](#req-003-prs-f002-reading-choices) says, with these choices where the bindings leave room:
+
 - **Parties**:
   - The identifiers (BT-29, BT-46) are, in CII, every `ram:ID` and every `ram:GlobalID` with a `schemeID` of the party, in UBL every `cac:PartyIdentification/cbc:ID`, except the seller's with scheme `SEPA`, which is the bank assigned creditor identifier (BT-90);
     - a `ram:GlobalID` without `schemeID` identifies nothing (CEN's rules too take a `ram:GlobalID` with its scheme) and is left out with a `HAFL-DROPPED` finding.
@@ -140,23 +215,6 @@ The personas are [REQ-001's](req-001-core.md#personas).
   - A CII buyer's registration with `FC`, and a UBL buyer's `cac:PartyTaxScheme` of another tax scheme, are left out without a finding: EN 16931 has no tax registration identifier for the buyer.
   - In CII, the contact point (BT-41, BT-56) is `ram:PersonName`, or `ram:DepartmentName` where the contact holds no person name (EN 16931-3-3 assigns either; CEN's rules warn where both are given, `CII-SR-465` and `CII-SR-466`); a department name beside a person name is left out with a `HAFL-DROPPED` finding.
   - In UBL, address line 3 (BT-162, BT-163) is the first `cac:AddressLine/cbc:Line`.
-- **Supporting documents (BG-24)**: an additional document's type code decides what it is.
-  - In CII:
-    - a supporting document is each `ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument` with the type code `916`, to which EN 16931-3-3 binds the group, with
-      - its reference (BT-122) `ram:IssuerAssignedID`,
-      - its description (BT-123) `ram:Name`,
-      - its external location (BT-124) `ram:URIID`
-      - and its attached document (BT-125) `ram:AttachmentBinaryObject`;
-    - one of another type code than `916`, `50` and `130`, or without one, that holds a reference, description, location or attached document is left out with a `HAFL-DROPPED` finding.
-  - In UBL, it is each `cac:AdditionalDocumentReference` other than those of BT-18's type code `130` and, in a credit note, of BT-11's `50`, whatever its type code, with `cbc:ID`, `cbc:DocumentDescription`, `cac:Attachment/cac:ExternalReference/cbc:URI` and `cac:Attachment/cbc:EmbeddedDocumentBinaryObject`.
-  - An additional document that by its type code is BT-11's (in a UBL credit note), BT-17's (in CII) or BT-18's holds only that reference's identifier: a description, location or attached document in it is left out with a `HAFL-DROPPED` finding, and it is no supporting document, even without an identifier.
-  - Supporting documents are read in document order; one holding only an attached document is read, and CEN's rules report its missing reference (`BR-52`), or in UBL its XML Schema, which requires `cbc:ID`, and one holding none of the four terms is neither read nor reported.
-  - The attached document is its element's text decoded as Base64, after removing the XML whitespace within it (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)), with its media type (BT-125-1) and file name (BT-125-2) the element's `mimeCode` and `filename`.
-    - Either may be missing, and the attached document is read without it: CEN's rules report it in UBL (`UBL-DT-06`, `UBL-DT-07`), and Factur-X's XML Schemas, which require both, in CII; CII D16B, and so XRechnung, allows it.
-    - An element holding no text is no attached document, its attributes not read, as an element holding only a scheme isn't an identifier.
-    - A further attached document in a CII supporting document, which CII D16B allows and EN 16931 doesn't, is left out with a `HAFL-DROPPED` finding.
-  - Reading's findings name an attached document by its file name, shortened where it is long, and the length of its text, not by its content.
-  - KoSIT's stylesheets also give BT-17's and BT-18's additional documents as supporting documents ([ITEM-006](../backlog/item-006-upstream-reports.md)).
 - **Payee and tax representative (BG-10, BG-11)**:
   - The payee (BG-10) is CII's `ram:ApplicableHeaderTradeSettlement/ram:PayeeTradeParty` and UBL's `cac:PayeeParty`:
     - its name (BT-59) is `ram:Name` and `cac:PartyName/cbc:Name`;
@@ -167,6 +225,27 @@ The personas are [REQ-001's](req-001-core.md#personas).
     - its VAT identifier (BT-63) is, in CII, the `ram:SpecifiedTaxRegistration/ram:ID` with `schemeID` `VA`, as CEN's `BR-56` counts only that one (one with another scheme or none is left out with a `HAFL-DROPPED` finding, as a party's is), in UBL read as the seller's is, a `cac:PartyTaxScheme` of another tax scheme than VAT left out with a `HAFL-DROPPED` finding too, as EN 16931 has no tax registration identifier for the tax representative,
     - and its postal address (BG-12) as a party's is.
   - Each of the two, and the elements within it that hold several of its terms, is read from one element.
+
+**Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
+
+**Definition of Done**:
+
+- Parties; Payee and tax representative: a payee and a tax representative with every term, and the seller's additional legal information and legal registration scheme, in both syntaxes, and a buyer's `ram:Description` and `cbc:CompanyLegalForm` not read
+- Payee and tax representative: a UBL payee's identifier with scheme `SEPA` read as BT-90 only, and a dropped second UBL payee's not read as BT-90
+- Payee and tax representative: a second payee and a second tax representative dropped, in both syntaxes
+- Parties; Payee and tax representative: a CII tax representative's VAT identifier without a scheme and one with another scheme dropped, and a UBL one's tax scheme `vat` read as BT-63
+- Parties: a CII seller's and buyer's tax registration with `schemeID` `VAT`, with another scheme and without one, each left out with a finding naming its value, alone and beside one with `VA`, one holding an element quoted with that element's text and without a `HAFL-VALUE` finding, a long one shortened, and a CII buyer's with `FC` left out without one
+- Parties: a UBL seller's, buyer's and tax representative's `cac:PartyTaxScheme` whose `cac:TaxScheme` has no `cbc:ID`, an empty one, or whose `cac:TaxScheme` is missing, each left out with a finding naming its value
+- Parties: for each group read from one element (postal address, contact, legal organisation or entity, BG-29, BG-30, BG-31) and for the VAT identifier, the tax registration identifier, the electronic address and the buyer identifier, in both syntaxes, a second one dropped with a finding naming its term
+- Parties: seller identifiers with and without scheme, in both syntaxes, and a UBL seller identifier with scheme `SEPA` left out
+- Parties: a CII contact with a department name alone, and with a department name beside a person name
+- Parties: the identifiers in the model's order from UBL and CII, a buyer's identifier with a scheme read before one without, and a CII `ram:GlobalID` without `schemeID` left out
+- Parties: a contact element holding only a type code (CII) or a fax number (UBL) before the contact
+
+#### REQ-003-PRS-F012: References, supporting documents, delivery and period
+
+**Description**: The document references, the supporting documents, the preceding invoices, the delivery information and the invoicing period SHALL be read as [REQ-003-PRS-F002](#req-003-prs-f002-reading-choices) says, with these choices where the bindings leave room:
+
 - **Document references (BT-11 to BT-19)**:
   - In CII:
     - the project reference (BT-11) is `ram:ApplicableHeaderTradeAgreement/ram:SpecifiedProcuringProject/ram:ID`;
@@ -185,13 +264,61 @@ The personas are [REQ-001's](req-001-core.md#personas).
     - and `cbc:AccountingCost`.
   - These are the elements KoSIT's reading stylesheet reads them from; where Haflinger reads one differently, [ITEM-006](../backlog/item-006-upstream-reports.md) records it.
   - A type code counts with the whitespace around it removed; an additional document of another type code, or without one, is a supporting document (BG-24) or is left out as one, and a line's (BT-128) isn't the invoice's.
-  - Each reference is a term the model holds once (Repeated values); an order reference of `NA`, which Peppol writes where there is only a sales order reference, is read as written.
+  - Each reference is a term the model holds once (REQ-003-PRS-F002, Repeated values); an order reference of `NA`, which Peppol writes where there is only a sales order reference, is read as written.
+- **Supporting documents (BG-24)**: an additional document's type code decides what it is.
+  - In CII:
+    - a supporting document is each `ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument` with the type code `916`, to which EN 16931-3-3 binds the group, with
+      - its reference (BT-122) `ram:IssuerAssignedID`,
+      - its description (BT-123) `ram:Name`,
+      - its external location (BT-124) `ram:URIID`
+      - and its attached document (BT-125) `ram:AttachmentBinaryObject`;
+    - one of another type code than `916`, `50` and `130`, or without one, that holds a reference, description, location or attached document is left out with a `HAFL-DROPPED` finding.
+  - In UBL, it is each `cac:AdditionalDocumentReference` other than those of BT-18's type code `130` and, in a credit note, of BT-11's `50`, whatever its type code, with `cbc:ID`, `cbc:DocumentDescription`, `cac:Attachment/cac:ExternalReference/cbc:URI` and `cac:Attachment/cbc:EmbeddedDocumentBinaryObject`.
+  - An additional document that by its type code is BT-11's (in a UBL credit note), BT-17's (in CII) or BT-18's holds only that reference's identifier: a description, location or attached document in it is left out with a `HAFL-DROPPED` finding, and it is no supporting document, even without an identifier.
+  - Supporting documents are read in document order; one holding only an attached document is read, and CEN's rules report its missing reference (`BR-52`), or in UBL its XML Schema, which requires `cbc:ID`, and one holding none of the four terms is neither read nor reported.
+  - The attached document is its element's text decoded as Base64, after removing the XML whitespace within it (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)), with its media type (BT-125-1) and file name (BT-125-2) the element's `mimeCode` and `filename`.
+    - Either may be missing, and the attached document is read without it: CEN's rules report it in UBL (`UBL-DT-06`, `UBL-DT-07`), and Factur-X's XML Schemas, which require both, in CII; CII D16B, and so XRechnung, allows it.
+    - An element holding no text is no attached document, its attributes not read, as an element holding only a scheme isn't an identifier.
+    - A further attached document in a CII supporting document, which CII D16B allows and EN 16931 doesn't, is left out with a `HAFL-DROPPED` finding.
+  - Reading's findings name an attached document by its file name, shortened where it is long, and the length of its text, not by its content.
+  - KoSIT's stylesheets also give BT-17's and BT-18's additional documents as supporting documents ([ITEM-006](../backlog/item-006-upstream-reports.md)).
 - **Preceding invoices, delivery and invoicing period**:
   - Each preceding invoice reference (BG-3) is CII's `ram:ApplicableHeaderTradeSettlement/ram:InvoiceReferencedDocument`, which CII D16B allows once, with `ram:IssuerAssignedID` and the date `ram:FormattedIssueDateTime/qdt:DateTimeString`, or UBL's `cac:BillingReference/cac:InvoiceDocumentReference`, with `cbc:ID` and `cbc:IssueDate`; a reference holding neither is left out.
   - The delivery information (BG-13) comes
     - from CII's `ram:ApplicableHeaderTradeDelivery`: the deliver to party's name (BT-70), location identifier (BT-71) and address (BG-15) from `ram:ShipToTradeParty`, its identifier chosen as the buyer's is, and the delivery date (BT-72) from `ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime`;
     - in UBL from the first `cac:Delivery` holding one of its terms: `cac:DeliveryParty/cac:PartyName/cbc:Name`, `cac:DeliveryLocation/cbc:ID`, `cbc:ActualDeliveryDate` and `cac:DeliveryLocation/cac:Address`, read as a party's postal address is.
   - The invoicing period (BG-14) is CII's `ram:BillingSpecifiedPeriod` with `ram:StartDateTime` and `ram:EndDateTime`, UBL's first `cac:InvoicePeriod` holding `cbc:StartDate` or `cbc:EndDate`.
+
+**Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
+
+**Definition of Done**:
+
+- Document references: every document reference (BT-11 to BT-19) in both syntaxes, and the project reference of a UBL credit note
+- Document references; Supporting documents: supporting documents with every term in both syntaxes, and in a UBL credit note beside its project reference
+- Supporting documents; Document references: a CII additional document with another type code and one without a type code dropped, also holding only its reference and after a supporting document, and a UBL one with another type code than `130` read as a supporting document
+- Supporting documents: an attached document with its media type and file name in both syntaxes and in a UBL credit note, its bytes those of the Base64 text, and one written with line breaks and spaces read to the same bytes
+- Supporting documents: a supporting document holding only an attached document read, in both syntaxes, and reported by `BR-52` or UBL's XML Schema
+- Supporting documents: an attached document without media type and without file name read without them, and one holding no text not read, in both syntaxes
+- Supporting documents: text that isn't Base64, holding a no-break space, without its padding, and with bits beyond its bytes (`QR==`), missing with one `HAFL-VALUE`, in both syntaxes, the last two also refused by the XML Schemas
+- Supporting documents: a large attachment's findings, from reading and from the XML Schema, under 1,000 characters, a long file name and the quoted Base64 shortened
+- Supporting documents: a second attached document in a CII supporting document dropped, its finding naming its file name and not its content
+- Supporting documents: an attached document in BT-17's and BT-18's additional documents dropped in CII, and in BT-18's in UBL
+- Supporting documents: a CII additional document of another type code holding only an attached document dropped
+- Supporting documents: a description or location in BT-17's and BT-18's additional documents dropped in CII, and in BT-18's in UBL, with and without an identifier
+- Document references: a second contract reference and a second invoiced object identifier dropped, each finding naming its value
+- Document references: a CII invoiced object identifier's scheme as `schemeID`, beside a differing `ram:ReferenceTypeCode`, and a `ram:ReferenceTypeCode` without an identifier
+- Document references: a tender or lot reference holding elements reported once
+- Supporting documents: a supporting document's repeated type code reported as BG-24's
+- Document references: a CII line's additional document with type code `130` read as the line's BT-128, not the invoice's BT-18, and an additional document of another type code read as neither BT-17 nor BT-18
+- Preceding invoices, delivery and invoicing period: two preceding invoices in UBL, with and without a date, and a reference holding neither term in both syntaxes
+- Preceding invoices, delivery and invoicing period: delivery information and invoicing period in both syntaxes, a deliver to location with and without scheme
+- Preceding invoices, delivery and invoicing period: a UBL `cac:Delivery` and `cac:InvoicePeriod` holding none of their group's terms before the ones that hold them
+- Preceding invoices, delivery and invoicing period: a second UBL `cac:Delivery` dropped
+
+#### REQ-003-PRS-F013: Payment instructions
+
+**Description**: The payment instructions and payment terms SHALL be read as [REQ-003-PRS-F002](#req-003-prs-f002-reading-choices) says, with these choices where the bindings leave room:
+
 - **Payment instructions (BG-16)**:
   - EN 16931 gives an invoice one payment means, which the syntaxes repeat once for each account it is paid to.
   - In CII, each `ram:SpecifiedTradeSettlementPaymentMeans` holding a value is a payment means, in UBL each `cac:PaymentMeans`.
@@ -210,29 +337,22 @@ The personas are [REQ-001's](req-001-core.md#personas).
     - in UBL the creditor identifier is the `cac:PartyIdentification/cbc:ID` with scheme `SEPA` of the payee read, or else of the seller (a further `cac:PayeeParty`, left out, gives none), and only beside a `cac:PaymentMandate`: without one there is no direct debit, and such an identifier is left out with a `HAFL-DROPPED` finding, as is the seller's beside the payee's.
   - A scheme counts with the whitespace around it removed, like any value.
   - The payment terms (BT-20) are CII's `ram:SpecifiedTradePaymentTerms/ram:Description` and UBL's `cac:PaymentTerms/cbc:Note`.
-- **Allowances and charges (BG-20, BG-21)**:
-  - In CII each `ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge` holding a value, in UBL each `cac:AllowanceCharge` of the invoice itself, not of a line;
-    - its charge indicator (`ram:ChargeIndicator/udt:Indicator`, `cbc:ChargeIndicator`) makes it a charge where it is `true` or `1`, an allowance where it is `false` or `0`, the values of `xs:boolean`; one without either is left out with a `HAFL-DROPPED` finding, since it is neither.
-  - The charge indicator is read like a term: a further one is left out with a `HAFL-DROPPED` finding, and one holding elements with a `HAFL-VALUE` finding.
-  - The VAT category code and rate (BT-95, BT-96, BT-102, BT-103) come from the first `ram:CategoryTradeTax` or `cac:TaxCategory` of VAT holding a value; a further one of VAT is left out with a `HAFL-DROPPED` finding.
-- **Line allowances and charges (BG-27, BG-28)**:
-  - Read as the document's are (BG-20, BG-21), in document order, told apart by the charge indicator, from each CII `ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeAllowanceCharge` and each UBL `cac:AllowanceCharge` of the line itself, not of its price, which gives the price discount (BT-147):
-    - the amount (BT-136, BT-141) `ram:ActualAmount` and `cbc:Amount`,
-    - the base amount (BT-137, BT-142) `ram:BasisAmount` and `cbc:BaseAmount`,
-    - the percentage (BT-138, BT-143) `ram:CalculationPercent` and `cbc:MultiplierFactorNumeric`,
-    - the reason (BT-139, BT-144) `ram:Reason` and `cbc:AllowanceChargeReason`,
-    - and its code (BT-140, BT-145) `ram:ReasonCode` and `cbc:AllowanceChargeReasonCode`.
-  - EN 16931 gives a line's allowance or charge no VAT category, which is the line's (BG-30): a `ram:CategoryTradeTax` or `cac:TaxCategory` in one is not read, as an element outside EN 16931 isn't.
-- **Line references (BT-128, BT-132, BT-133)**:
-  - The invoice line object identifier (BT-128) and its scheme are read as the invoice's BT-18 and BT-18-1 are, from the line's additional document of the type code `130`:
-    - in CII the `ram:IssuerAssignedID` of `ram:SpecifiedLineTradeSettlement/ram:AdditionalReferencedDocument`, its scheme (BT-128-1) the `ram:ReferenceTypeCode` or else the `schemeID` of its `ram:IssuerAssignedID`,
-      - a differing `schemeID` beside a `ram:ReferenceTypeCode`, and a `ram:ReferenceTypeCode` in a document without an identifier, left out with a `HAFL-DROPPED` finding;
-    - in UBL the `cbc:ID` of the line's `cac:DocumentReference`, its scheme the `schemeID`.
-  - A line's additional document of another type code, or without one, that holds an identifier is left out with a `HAFL-DROPPED` finding, as EN 16931 binds a line's additional document to BT-128 alone;
-    - a description or location in it, or in BT-128's (`ram:Name`, `ram:URIID`, `ram:AttachmentBinaryObject`; `cbc:DocumentDescription`, `cac:Attachment`), is no term of the model, and no supporting document (BG-24), which EN 16931 has only for the invoice: it is ignored without a finding, as an element outside EN 16931 is.
-  - The referenced purchase order line reference (BT-132) is CII's `ram:SpecifiedLineTradeAgreement/ram:BuyerOrderReferencedDocument/ram:LineID` and UBL's `cac:OrderLineReference/cbc:LineID`.
-  - The line's buyer accounting reference (BT-133) is CII's `ram:SpecifiedLineTradeSettlement/ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID` and UBL's `cbc:AccountingCost`.
-  - Each is a term the model holds once (Repeated values).
+
+**Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
+
+**Definition of Done**:
+
+- a payment means repeated for a second account, with its text repeated, read as one with two credit transfers, and one with another means code dropped with what it holds, also before a further one with the first code, in both syntaxes
+- a CII account as `ram:ProprietaryID`, and as `ram:IBANID` beside a `ram:ProprietaryID`
+- a card, a direct debit and the creditor identifier in both syntaxes, the UBL payee's before the seller's, which is dropped, and a UBL creditor identifier without a mandate dropped
+- an invoice without payment means
+- a repeated payment means with another text or remittance information keeping its account
+- a CII BIC without an account dropped
+
+#### REQ-003-PRS-F014: Invoice lines
+
+**Description**: The invoice lines SHALL be read as [REQ-003-PRS-F002](#req-003-prs-f002-reading-choices) says, with these choices where the bindings leave room:
+
 - **Line details (BG-25, BG-26, BG-29, BG-31, BG-32)**:
   - The line note (BT-127) is CII's `ram:AssociatedDocumentLineDocument/ram:IncludedNote/ram:Content` and UBL's `cbc:Note`.
   - The line period (BG-26) is read as the invoicing period is: CII's `ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod` with its start (BT-134) `ram:StartDateTime` and its end (BT-135) `ram:EndDateTime`, UBL's first `cac:InvoicePeriod` of the line holding `cbc:StartDate` or `cbc:EndDate`;
@@ -254,15 +374,57 @@ The personas are [REQ-001's](req-001-core.md#personas).
       - one holding only one of them is read with it, which CEN's rules report (`BR-54`), or, for a UBL one without its name, UBL's XML Schema, and one holding neither is not read.
       - An attribute holds its name and its value once: a further one is left out with a `HAFL-DROPPED` finding.
       - A CII attribute's `ram:TypeCode` or `ram:ValueMeasure`, the forms of a name and a value that only Factur-X EXTENDED allows, is left out with a `HAFL-DROPPED` finding.
-- **Taxes other than VAT**:
-  - In CII, only an `ram:ApplicableTradeTax` whose `ram:TypeCode` is `VAT`, or that has no type code, gives the VAT breakdown (BG-23) and a line's VAT information (BG-30), and only such a `ram:CategoryTradeTax` an allowance's or a charge's VAT category.
-  - In UBL, only a `cac:TaxCategory` whose `cac:TaxScheme/cbc:ID` is `VAT`, or that has none, gives an allowance's or a charge's VAT category, and only such a `cac:ClassifiedTaxCategory` a line's VAT information (BG-30), and only a `cac:TaxSubtotal` whose `cac:TaxCategory` is such a one, the first holding a value, an entry of the VAT breakdown (BG-23).
-  - Another tax, which Factur-X EXTENDED allows and a UBL invoice can name, is left out with a `HAFL-DROPPED` finding.
-  - A UBL `cac:TaxTotal` whose subtotals holding a value are all of another tax gives neither a VAT total (BT-110, BT-111) nor the VAT breakdown: it is left out with one `HAFL-DROPPED` finding, and the VAT totals are chosen from the others.
-  - One holding subtotals of VAT and of another tax gives its `cbc:TaxAmount` as it is, which CEN's `BR-CO-14` checks against the sum of all its subtotals; where it gives BT-110, the finding on a subtotal of another tax says that BT-110 may include it.
-  - The type code and the tax scheme are read like a term, the first one holding a value, and count as `VAT` in any case (`vat`), as CEN's rules compare them;
-    - any other, such as Peppol PINT's `GST`, is another tax, as for CEN's rules, which reject a UBL invoice with one in the VAT breakdown (`BR-47`) or as a line's category (`BR-CO-04`).
-    - KoSIT's reading stylesheet reads such a subtotal or line category as VAT.
+- **Line allowances and charges (BG-27, BG-28)**:
+  - Read as the document's are (BG-20, BG-21), in document order, told apart by the charge indicator, from each CII `ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeAllowanceCharge` and each UBL `cac:AllowanceCharge` of the line itself, not of its price, which gives the price discount (BT-147):
+    - the amount (BT-136, BT-141) `ram:ActualAmount` and `cbc:Amount`,
+    - the base amount (BT-137, BT-142) `ram:BasisAmount` and `cbc:BaseAmount`,
+    - the percentage (BT-138, BT-143) `ram:CalculationPercent` and `cbc:MultiplierFactorNumeric`,
+    - the reason (BT-139, BT-144) `ram:Reason` and `cbc:AllowanceChargeReason`,
+    - and its code (BT-140, BT-145) `ram:ReasonCode` and `cbc:AllowanceChargeReasonCode`.
+  - EN 16931 gives a line's allowance or charge no VAT category, which is the line's (BG-30): a `ram:CategoryTradeTax` or `cac:TaxCategory` in one is not read, as an element outside EN 16931 isn't.
+- **Line references (BT-128, BT-132, BT-133)**:
+  - The invoice line object identifier (BT-128) and its scheme are read as the invoice's BT-18 and BT-18-1 are, from the line's additional document of the type code `130`:
+    - in CII the `ram:IssuerAssignedID` of `ram:SpecifiedLineTradeSettlement/ram:AdditionalReferencedDocument`, its scheme (BT-128-1) the `ram:ReferenceTypeCode` or else the `schemeID` of its `ram:IssuerAssignedID`,
+      - a differing `schemeID` beside a `ram:ReferenceTypeCode`, and a `ram:ReferenceTypeCode` in a document without an identifier, left out with a `HAFL-DROPPED` finding;
+    - in UBL the `cbc:ID` of the line's `cac:DocumentReference`, its scheme the `schemeID`.
+  - A line's additional document of another type code, or without one, that holds an identifier is left out with a `HAFL-DROPPED` finding, as EN 16931 binds a line's additional document to BT-128 alone;
+    - a description or location in it, or in BT-128's (`ram:Name`, `ram:URIID`, `ram:AttachmentBinaryObject`; `cbc:DocumentDescription`, `cac:Attachment`), is no term of the model, and no supporting document (BG-24), which EN 16931 has only for the invoice: it is ignored without a finding, as an element outside EN 16931 is.
+  - The referenced purchase order line reference (BT-132) is CII's `ram:SpecifiedLineTradeAgreement/ram:BuyerOrderReferencedDocument/ram:LineID` and UBL's `cac:OrderLineReference/cbc:LineID`.
+  - The line's buyer accounting reference (BT-133) is CII's `ram:SpecifiedLineTradeSettlement/ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID` and UBL's `cbc:AccountingCost`.
+  - Each is a term the model holds once (REQ-003-PRS-F002, Repeated values).
+
+**Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
+
+**Definition of Done**:
+
+- Line references: the line references (BT-128, BT-132, BT-133) in both syntaxes, and in a UBL credit note
+- Line references: a CII line object identifier's scheme as `schemeID`, beside a differing `ram:ReferenceTypeCode`, and a `ram:ReferenceTypeCode` without an identifier
+- Line references: a line's additional document of another type code and one without a type code dropped, in both syntaxes, each finding naming BT-128, not an element, and a second one of the type code `130` dropped
+- Line references: a description and location in BT-128's document ignored without a finding, in both syntaxes
+- Line allowances and charges; Line details: a line with every term of BT-127 and BG-26 to BG-31 the model holds in both syntaxes, and a credit note's in UBL
+- Line allowances and charges; Line details: a line's allowances and charges with every term in both syntaxes, and in a UBL credit note, in document order, with indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`), a VAT category in one not read, and the allowance of a UBL line's price read as the price discount, not as a line allowance
+- Line details: KoSIT case 01.01a's item classification in both syntaxes
+- Line details: two item classifications, one with a scheme version and one without, and a country of origin, in both syntaxes
+- Line details: a classification without a scheme read without one, and one holding only its scheme not read, in both syntaxes
+- Line details: a second country of origin dropped, and a classification and a country of origin holding an element (missing, one `HAFL-VALUE` each), in both syntaxes
+- Line details: a UBL credit note's classification and country of origin
+- Line details: two item attributes in both syntaxes, in document order, and a UBL credit note's
+- Line details: an attribute with only a name, one with only a value, and one holding neither, in both syntaxes, the official rules or UBL's XML Schema reporting the first two
+- Line details: a CII attribute's `ram:TypeCode` and `ram:ValueMeasure` dropped
+- Line details: an attribute's second value dropped, in both syntaxes
+- Line details: a line period with only a start and with only an end, in both syntaxes
+- Line details: a UBL line's `cac:InvoicePeriod` holding only a term the model doesn't read before the one holding its terms, and a second one holding a start dropped
+- Line details: a CII base quantity in the gross price alone, in the net price alone, and in both, the same, differing in value or in unit (the gross price's dropped), with a unit on one of them only, a CII net price's holding only its unit, and the gross price's not an `xs:decimal`
+- Line details: a charge on the price, a price allowance whose indicator is neither, and a second price allowance, dropped in both syntaxes, a CII price allowance without an indicator read, and one with an empty indicator dropped
+- Line details: a price allowance without an amount before one with an amount, in both syntaxes
+- Line details: a CII gross price without a discount
+- Line details: a UBL price discount without a gross price
+- Line details: a standard identifier without a scheme
+
+#### REQ-003-PRS-F015: Factur-X EXTENDED terms
+
+**Description**: Factur-X EXTENDED's sub-lines, logistics service charges and other terms SHALL be read as [REQ-003-PRS-F002](#req-003-prs-f002-reading-choices) says, with these choices where the bindings leave room:
+
 - **Sub-lines and logistics service charges of Factur-X EXTENDED**:
   - In a CII invoice whose BT-24 names Factur-X EXTENDED ([REQ-002-PRS-F003](req-002-conformance.md#req-002-prs-f003-rule-sets)), an invoice line that has a subtype (`ram:AssociatedDocumentLineDocument/ram:LineStatusReasonCode`, Factur-X's `BT-X-8`) whose text isn't exactly `DETAIL`, such as `GROUP` or `INFORMATION`, or an empty one, is left out with a `HAFL-DROPPED` finding naming BG-25, its subtype and its identifier (BT-126):
     - FeRD's EXTENDED rules count only lines without a subtype or of the subtype `DETAIL`, compared as written, in the totals (`BR-FXEXT-CO-13`), so that the model's lines sum to BT-106 as the invoice's do.
@@ -292,122 +454,20 @@ The personas are [REQ-001's](req-001-core.md#personas).
   - A line's delivery note (BG-X-83) is its `ram:SpecifiedLineTradeDelivery/ram:DeliveryNoteReferencedDocument`, with `ram:IssuerAssignedID` (BT-X-92), `ram:LineID` (BT-X-93) and `ram:FormattedIssueDateTime/qdt:DateTimeString` (BT-X-94).
   - Dates are read as CII's other dates are.
   - A UBL invoice gives none of them.
-- **Repeated values**:
-  - Where the invoice holds a term more often than the model does (two contacts of a party; two VAT totals in one currency), the first that holds a value is read and each further one that holds a value is left out with a `HAFL-DROPPED` finding.
-  - The same holds for the groups the model holds once and for the elements within a party or a line that hold several of its terms (the postal address, the legal organisation or entity, the line's VAT information BG-30, its price BG-29, its item BG-31):
-    - the first element that holds any value is read, all of its terms from it, and each further one holding a value is left out with a `HAFL-DROPPED` finding, so that no group mixes the terms of two.
-  - The VAT totals (BT-110, BT-111) are read also where the document totals (BG-22) are missing, and the units of measure (BT-130, BT-150) also where their quantity element is empty.
-- **Whitespace**:
-  - XML whitespace (space, tab, carriage return, line feed) around a value is removed, and an element empty after that counts as missing (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are));
-    - other whitespace, such as a no-break space, is kept.
-  - An invoice line (BG-25) or a VAT breakdown (BG-23) whose element holds no value counts as missing too.
-- **Malformed values**:
-  - Each of these is read as missing, with a `HAFL-VALUE` finding:
-    - a number not written as `xs:decimal` (REQ-001's term Value as written),
-    - a CII date not written as `YYYYMMDD` with `format="102"`, or a UBL date not written as `YYYY-MM-DD`,
-    - an attached document (BT-125) not written as Base64 as `xs:base64Binary` defines it, its last characters carrying no bits beyond its bytes (where libxml2, which checks the XML Schemas, lets through characters other than Base64's, [ITEM-006](../backlog/item-006-upstream-reports.md)),
-    - and a value of any term whose element holds elements instead of only text.
-  - A number keeps its value and decimal places, not its notation (the exception of [REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)).
-
-The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-f010-haflingers-own-findings).
 
 **Related URS**: REQ-003-URS-F001, REQ-003-URS-F006
 
-**Definition of Done**: one test per choice:
+**Definition of Done**:
 
-- Notes: a UBL note with `#AAI#`
-- VAT totals: a KoSIT case with BT-6 for both VAT totals
-- VAT totals: a CII `TaxTotalAmount` without `currencyID`
-- VAT totals: a VAT total in a third currency, after the invoice currency's and before it, its finding naming the currencies
-- VAT totals; Repeated values: an empty CII `TaxTotalAmount` before one holding a value
-- Payment instructions; Other Factur-X EXTENDED terms: an invoice with two payment terms (BT-9 and BT-20 the first's, a payment schedule of both, no finding; constructed, and FeRD's EXTENDED sample X07 where the maintainer's copy of the package is present)
+- Other Factur-X EXTENDED terms: an invoice with two payment terms (BT-9 and BT-20 the first's, a payment schedule of both, no finding; constructed, and FeRD's EXTENDED sample X07 where the maintainer's copy of the package is present)
 - Other Factur-X EXTENDED terms: a payment term with a partial amount and discount terms, alone and with a second partial amount (`HAFL-DROPPED`)
 - Other Factur-X EXTENDED terms: the order dates, a contact with a fax number alone, and a line's delivery note, in an EXTENDED and in an XRechnung invoice
-- Other Factur-X EXTENDED terms; Malformed values: a second term holding only a direct debit mandate (no schedule) and a first term's malformed due date (BT-9 missing, not the second's)
-- Whitespace: an element holding only whitespace, and a no-break space kept
-- Malformed values: `1E+2` as BT-112 and `2026-10-30` as a CII date (missing, one `HAFL-VALUE` each), a date's finding naming the form it isn't written in, and `+0336.90` as BT-112 (`336.90`)
-- Taxes other than VAT: a constructed EXTENDED line with another tax before its VAT
+- Other Factur-X EXTENDED terms: a second term holding only a direct debit mandate (no schedule) and a first term's malformed due date (BT-9 missing, not the second's)
 - Sub-lines and logistics service charges of Factur-X EXTENDED: copies of KoSIT case 01.01a with BT-24 of Factur-X EXTENDED:
   - one whose first line becomes a `DETAIL` line of a `GROUP` line before it, with a line of the subtype `INFORMATION`, an empty one and `DETAIL` after it (the model's lines those of the case, a `HAFL-DROPPED` naming BG-25 for each line but the `DETAIL` one),
   - one with a logistics service charge, read with its description, amount, VAT category and rate,
   - and one whose charge's tax is another than VAT (`HAFL-DROPPED`)
 - Sub-lines and logistics service charges of Factur-X EXTENDED: the same copies with the case's own BT-24, which read every line and give no finding
-- Parties; Payee and tax representative: a payee and a tax representative with every term, and the seller's additional legal information and legal registration scheme, in both syntaxes, and a buyer's `ram:Description` and `cbc:CompanyLegalForm` not read
-- Payee and tax representative; Payment instructions: a UBL payee's identifier with scheme `SEPA` read as BT-90 only, and a dropped second UBL payee's not read as BT-90
-- Payee and tax representative; Repeated values: a second payee and a second tax representative dropped, in both syntaxes
-- Parties; Payee and tax representative: a CII tax representative's VAT identifier without a scheme and one with another scheme dropped, and a UBL one's tax scheme `vat` read as BT-63
-- Document references: every document reference (BT-11 to BT-19) in both syntaxes, and the project reference of a UBL credit note
-- Document references; Supporting documents: supporting documents with every term in both syntaxes, and in a UBL credit note beside its project reference
-- Supporting documents; Document references: a CII additional document with another type code and one without a type code dropped, also holding only its reference and after a supporting document, and a UBL one with another type code than `130` read as a supporting document
-- Supporting documents: an attached document with its media type and file name in both syntaxes and in a UBL credit note, its bytes those of the Base64 text, and one written with line breaks and spaces read to the same bytes
-- Supporting documents: a supporting document holding only an attached document read, in both syntaxes, and reported by `BR-52` or UBL's XML Schema
-- Supporting documents: an attached document without media type and without file name read without them, and one holding no text not read, in both syntaxes
-- Supporting documents; Malformed values: text that isn't Base64, holding a no-break space, without its padding, and with bits beyond its bytes (`QR==`), missing with one `HAFL-VALUE`, in both syntaxes, the last two also refused by the XML Schemas
-- Supporting documents: a large attachment's findings, from reading and from the XML Schema, under 1,000 characters, a long file name and the quoted Base64 shortened
-- Supporting documents: a second attached document in a CII supporting document dropped, its finding naming its file name and not its content
-- Supporting documents: an attached document in BT-17's and BT-18's additional documents dropped in CII, and in BT-18's in UBL
-- Supporting documents: a CII additional document of another type code holding only an attached document dropped
-- Supporting documents: a description or location in BT-17's and BT-18's additional documents dropped in CII, and in BT-18's in UBL, with and without an identifier
-- Document references; Repeated values: a second contract reference and a second invoiced object identifier dropped, each finding naming its value
-- Document references: a CII invoiced object identifier's scheme as `schemeID`, beside a differing `ram:ReferenceTypeCode`, and a `ram:ReferenceTypeCode` without an identifier
-- Document references; Malformed values: a tender or lot reference holding elements reported once
-- Supporting documents; Repeated values: a supporting document's repeated type code reported as BG-24's
-- Document references; Line references: a CII line's additional document with type code `130` read as the line's BT-128, not the invoice's BT-18, and an additional document of another type code read as neither BT-17 nor BT-18
-- Line references: the line references (BT-128, BT-132, BT-133) in both syntaxes, and in a UBL credit note
-- Line references: a CII line object identifier's scheme as `schemeID`, beside a differing `ram:ReferenceTypeCode`, and a `ram:ReferenceTypeCode` without an identifier
-- Line references; Repeated values: a line's additional document of another type code and one without a type code dropped, in both syntaxes, each finding naming BT-128, not an element, and a second one of the type code `130` dropped
-- Line references: a description and location in BT-128's document ignored without a finding, in both syntaxes
-- VAT point date; Malformed values: a VAT point date (BT-7) in both syntaxes and in a UBL credit note, a CII one in the second VAT breakdown, a second one dropped, and one not written as `YYYYMMDD` with `format="102"` (missing, one `HAFL-VALUE`)
-- VAT point date: each CII VAT point date code read as EN 16931's, EN 16931's own in CII and another one read as they are, and KoSIT's technical case 01.02 to the same code in both syntaxes
-- VAT point date: a CII code repeated in a second VAT breakdown read without a finding, and a differing one dropped
-- VAT point date: a UBL `cac:InvoicePeriod` holding only BT-8 read as BT-8, not as the invoicing period, and a second BT-8 dropped
-- Line allowances and charges; Line details: a line with every term of BT-127 and BG-26 to BG-31 the model holds in both syntaxes, and a credit note's in UBL
-- Line allowances and charges; Line details: a line's allowances and charges with every term in both syntaxes, and in a UBL credit note, in document order, with indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`), a VAT category in one not read, and the allowance of a UBL line's price read as the price discount, not as a line allowance
-- Line details: KoSIT case 01.01a's item classification in both syntaxes
-- Line details: two item classifications, one with a scheme version and one without, and a country of origin, in both syntaxes
-- Line details: a classification without a scheme read without one, and one holding only its scheme not read, in both syntaxes
-- Line details; Repeated values; Malformed values: a second country of origin dropped, and a classification and a country of origin holding an element (missing, one `HAFL-VALUE` each), in both syntaxes
-- Line details: a UBL credit note's classification and country of origin
-- Line details: two item attributes in both syntaxes, in document order, and a UBL credit note's
-- Line details: an attribute with only a name, one with only a value, and one holding neither, in both syntaxes, the official rules or UBL's XML Schema reporting the first two
-- Line details: a CII attribute's `ram:TypeCode` and `ram:ValueMeasure` dropped
-- Line details: an attribute's second value dropped, in both syntaxes
-- Line details: a line period with only a start and with only an end, in both syntaxes
-- Line details: a UBL line's `cac:InvoicePeriod` holding only a term the model doesn't read before the one holding its terms, and a second one holding a start dropped
-- Line details; Repeated values; Malformed values: a CII base quantity in the gross price alone, in the net price alone, and in both, the same, differing in value or in unit (the gross price's dropped), with a unit on one of them only, a CII net price's holding only its unit, and the gross price's not an `xs:decimal`
-- Line details: a charge on the price, a price allowance whose indicator is neither, and a second price allowance, dropped in both syntaxes, a CII price allowance without an indicator read, and one with an empty indicator dropped
-- Line details: a price allowance without an amount before one with an amount, in both syntaxes
-- Line details: a CII gross price without a discount
-- Line details: a UBL price discount without a gross price
-- Line details: a standard identifier without a scheme
-- Parties; Taxes other than VAT: a CII type code and a UBL tax scheme `vat`, an allowance's and a VAT breakdown's, read as VAT, and a UBL seller's and buyer's party tax scheme `vat` read as BT-31 and BT-48
-- Parties: a CII seller's and buyer's tax registration with `schemeID` `VAT`, with another scheme and without one, each left out with a finding naming its value, alone and beside one with `VA`, one holding an element quoted with that element's text and without a `HAFL-VALUE` finding, a long one shortened, and a CII buyer's with `FC` left out without one
-- Parties: a UBL seller's, buyer's and tax representative's `cac:PartyTaxScheme` whose `cac:TaxScheme` has no `cbc:ID`, an empty one, or whose `cac:TaxScheme` is missing, each left out with a finding naming its value
-- Taxes other than VAT: a UBL tax scheme of another tax after an empty one left out
-- Taxes other than VAT: a UBL VAT breakdown entry of another tax (`GST`) after one of VAT and before it, and a line's category of another tax alone and before its VAT one, each left out with a finding naming its tax scheme, the breakdown's total read as BT-110 as it is, its finding saying so
-- Taxes other than VAT: a UBL `cac:TaxTotal` of another tax before and after the one of VAT left out with one finding, the one of VAT giving BT-110 and the VAT breakdown, and one alone giving neither
-- VAT totals: a UBL `cac:TaxTotal` without subtotals before the one of the VAT breakdown, which gives BT-110
-- VAT totals; Repeated values: BT-110 and BT-111 of a UBL invoice without document totals (BG-22), and its VAT breakdown where the VAT accounting currency's total comes first and the invoice currency's holds no value
-- Malformed values: BT-110, BT-31 and a UBL note whose element holds an element (missing, one `HAFL-VALUE` each)
-- Notes: a multi-line UBL note with `#AAI#`
-- Parties; Line details; Repeated values: for each group read from one element (postal address, contact, legal organisation or entity, BG-29, BG-30, BG-31) and for the VAT identifier, the tax registration identifier, the electronic address and the buyer identifier, in both syntaxes, a second one dropped with a finding naming its term
-- Parties: seller identifiers with and without scheme, in both syntaxes, and a UBL seller identifier with scheme `SEPA` left out
-- Parties: a CII contact with a department name alone, and with a department name beside a person name
-- Parties: the identifiers in the model's order from UBL and CII, a buyer's identifier with a scheme read before one without, and a CII `ram:GlobalID` without `schemeID` left out
-- Parties: a contact element holding only a type code (CII) or a fax number (UBL) before the contact
-- Payment instructions: a payment means repeated for a second account, with its text repeated, read as one with two credit transfers, and one with another means code dropped with what it holds, also before a further one with the first code, in both syntaxes
-- Payment instructions: a CII account as `ram:ProprietaryID`, and as `ram:IBANID` beside a `ram:ProprietaryID`
-- Payment instructions: a card, a direct debit and the creditor identifier in both syntaxes, the UBL payee's before the seller's, which is dropped, and a UBL creditor identifier without a mandate dropped
-- Payment instructions: an invoice without payment means
-- Preceding invoices, delivery and invoicing period: two preceding invoices in UBL, with and without a date, and a reference holding neither term in both syntaxes
-- Preceding invoices, delivery and invoicing period: delivery information and invoicing period in both syntaxes, a deliver to location with and without scheme
-- Allowances and charges: allowances and charges in both syntaxes, with every term, and indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`) before them, and a UBL line's `cac:AllowanceCharge` not read as the invoice's
-- Preceding invoices, delivery and invoicing period: a UBL `cac:Delivery` and `cac:InvoicePeriod` holding none of their group's terms before the ones that hold them
-- Preceding invoices, delivery and invoicing period; Repeated values: a second UBL `cac:Delivery` dropped
-- Payment instructions: a repeated payment means with another text or remittance information keeping its account
-- Payment instructions: a CII BIC without an account dropped
-- VAT totals: a UBL `cac:TaxTotal` in the VAT accounting currency before the one in the invoice currency
-- Whitespace: an empty invoice line
 
 #### REQ-003-PRS-F003: Missing terms
 
@@ -461,7 +521,7 @@ The encoding an XML declaration names SHALL be read as Python's codecs read the 
 
 #### REQ-003-PRS-F008: Findings on incoming invoices
 
-**Description**: `read_invoice` SHALL NOT validate: its findings are only those of REQ-003-PRS-F002, and validation is a separate call (`validate`, REQ-002) on the same bytes. No finding, from reading or validation, SHALL stop an invoice from being read.
+**Description**: `read_invoice` SHALL NOT validate: its findings are only those of REQ-003-PRS-F002, REQ-003-PRS-F010, REQ-003-PRS-F011, REQ-003-PRS-F012, REQ-003-PRS-F013, REQ-003-PRS-F014 and REQ-003-PRS-F015, and validation is a separate call (`validate`, REQ-002) on the same bytes. No finding, from reading or validation, SHALL stop an invoice from being read.
 
 **Related URS**: REQ-003-URS-F004, REQ-003-URS-F006
 
@@ -469,7 +529,7 @@ The encoding an XML declaration names SHALL be read as Python's codecs read the 
 
 #### REQ-003-PRS-F009: A converted copy reads the same
 
-**Description**: For every invoice the round trip writes from the KoSIT suite ([REQ-004-PRS-F006](req-004-outgoing-invoices.md#req-004-prs-f006-round-trip-over-the-kosit-suite)), and the CII invoice of every PDF of the ZUGFeRD corpus selection that `read_invoice` reads and that passes the CII D16B XML Schema, the UBL copy that phax's converter `en16931-cii2ubl` makes SHALL read to the same model as the CII invoice, except for the syntax, an optional sum one gives as zero and the other leaves out (as in REQ-003-PRS-F004), the converter's limits, and where Haflinger reads differently by a choice of REQ-003-PRS-F002 or by a limit the backlog holds. Amounts are compared by value, as the converter writes them without trailing zeros (`1500.00` as `1500`); their digits as written are REQ-001-PRS-F004's, which Haflinger's own tests check. The converter maps CII to UBL by a mapping of its own, so this checks Haflinger's UBL reading against its CII reading on invoices the suite doesn't hold; it checks the parsing of a value only where the converter writes it anew, such as a CII date `20180413` as `2018-04-13`. The suite's own CII files aren't part of this: KoSIT made their UBL counterparts with the same converter, so REQ-003-PRS-F004 already compares them. The converter refuses CII that fails the XML Schema, and it is Java: it runs in CI, never at runtime ([ADR-005](../arc42/adr/ADR-005-own-mapping-kosit-as-check.md)).
+**Description**: For every invoice the round trip writes from the KoSIT suite ([REQ-004-PRS-F006](req-004-outgoing-invoices.md#req-004-prs-f006-round-trip-over-the-kosit-suite)), and the CII invoice of every PDF of the ZUGFeRD corpus selection that `read_invoice` reads and that passes the CII D16B XML Schema, the UBL copy that phax's converter `en16931-cii2ubl` makes SHALL read to the same model as the CII invoice, except for the syntax, an optional sum one gives as zero and the other leaves out (as in REQ-003-PRS-F004), the converter's limits, and where Haflinger reads differently by a choice of REQ-003-PRS-F002, REQ-003-PRS-F010, REQ-003-PRS-F011, REQ-003-PRS-F012, REQ-003-PRS-F013, REQ-003-PRS-F014 or REQ-003-PRS-F015, or by a limit the backlog holds. Amounts are compared by value, as the converter writes them without trailing zeros (`1500.00` as `1500`); their digits as written are REQ-001-PRS-F004's, which Haflinger's own tests check. The converter maps CII to UBL by a mapping of its own, so this checks Haflinger's UBL reading against its CII reading on invoices the suite doesn't hold; it checks the parsing of a value only where the converter writes it anew, such as a CII date `20180413` as `2018-04-13`. The suite's own CII files aren't part of this: KoSIT made their UBL counterparts with the same converter, so REQ-003-PRS-F004 already compares them. The converter refuses CII that fails the XML Schema, and it is Java: it runs in CI, never at runtime ([ADR-005](../arc42/adr/ADR-005-own-mapping-kosit-as-check.md)).
 
 **Related URS**: REQ-003-URS-F003, REQ-003-URS-NF001
 

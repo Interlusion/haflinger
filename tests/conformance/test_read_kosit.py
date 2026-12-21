@@ -1,6 +1,6 @@
 """Reading the KoSIT test suite and CEN's UBL credit note.
 
-REQ-003-PRS-F001, REQ-003-PRS-F002 (VAT totals by currency), REQ-003-PRS-F004; REQ-001-PRS-F001;
+REQ-003-PRS-F001, REQ-003-PRS-F010 (VAT totals by currency), REQ-003-PRS-F004; REQ-001-PRS-F001;
 REQ-002-PRS-F008 for the differences between the CII and UBL files of a business case.
 """
 

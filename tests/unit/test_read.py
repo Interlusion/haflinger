@@ -1,6 +1,8 @@
 """Reading CII and UBL: refusals, reading choices and exact values.
 
-REQ-003-PRS-F001, REQ-003-PRS-F002, REQ-003-PRS-F003, REQ-003-PRS-F006, REQ-003-PRS-F008;
+REQ-003-PRS-F001, REQ-003-PRS-F002, REQ-003-PRS-F003, REQ-003-PRS-F006, REQ-003-PRS-F008,
+REQ-003-PRS-F010, REQ-003-PRS-F011, REQ-003-PRS-F012, REQ-003-PRS-F013, REQ-003-PRS-F014 and
+REQ-003-PRS-F015;
 REQ-001-PRS-F004, REQ-001-PRS-F005, REQ-001-PRS-NF001 and REQ-001-PRS-NF003 for reading. Most
 inputs are KoSIT case 01.01a with one change.
 """
@@ -200,7 +202,7 @@ def test_ubl_second_vat_total_in_one_currency_is_dropped() -> None:
 
 
 def test_several_payment_terms_give_a_payment_schedule() -> None:
-    """REQ-003-PRS-F002: BT-9 and BT-20 the first's; the schedule holds every term."""
+    """REQ-003-PRS-F015: BT-9 and BT-20 the first's; the schedule holds every term."""
     result = read_invoice(due_dates("20181120", "20181114"))
     assert result.invoice.due_date == date(2018, 11, 20)
     assert result.invoice.payment_terms == "Zahlbar sofort ohne Abzug."
@@ -1062,7 +1064,7 @@ def with_logistics_charge(data: bytes, *, tax: bytes = b"") -> bytes:
 
 
 def test_an_extended_line_that_isn_t_detail_is_left_out() -> None:
-    """REQ-003-PRS-F002: FeRD's EXTENDED rules count only lines without a subtype or of the
+    """REQ-003-PRS-F015: FeRD's EXTENDED rules count only lines without a subtype or of the
     subtype `DETAIL`, compared as written, in the totals."""
     extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
     result = read_invoice(with_sub_lines(extended))
@@ -1077,7 +1079,7 @@ def test_an_extended_line_that_isn_t_detail_is_left_out() -> None:
 
 
 def test_an_extended_logistics_service_charge_is_read() -> None:
-    """REQ-003-PRS-F002: EXTENDED counts it in the totals and the VAT breakdown."""
+    """REQ-003-PRS-F015: EXTENDED counts it in the totals and the VAT breakdown."""
     extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
     tax = (
         b"<ram:AppliedTradeTax><ram:TypeCode>VAT</ram:TypeCode>"
@@ -1101,7 +1103,7 @@ def test_an_extended_logistics_service_charge_is_read() -> None:
 
 
 def test_sub_lines_and_logistics_charges_of_another_profile_are_read_as_before() -> None:
-    """REQ-003-PRS-F002: CEN's rules count every line and no logistics service charge."""
+    """REQ-003-PRS-F015: CEN's rules count every line and no logistics service charge."""
     result = read_invoice(with_logistics_charge(with_sub_lines(CII)))
     assert len(result.invoice.lines) == len(read_invoice(CII).invoice.lines) + 4
     assert result.findings == ()
@@ -1210,7 +1212,7 @@ def test_ubl_reads_the_tax_amount_its_tax_total_was_chosen_by(
     selects: Callable[[bytes, str], Element],
 ) -> None:
     """A first `cbc:TaxAmount` holding an element is missing with its finding; BT-110 is the
-    well-formed one after it, by which its `cac:TaxTotal` was chosen (REQ-003-PRS-F002)."""
+    well-formed one after it, by which its `cac:TaxTotal` was chosen (REQ-003-PRS-F010)."""
     malformed = b'<cbc:TaxAmount currencyID="EUR">99.99<cbc:Note>x</cbc:Note></cbc:TaxAmount>'
     data = UBL.replace(UBL_TAX_AMOUNT, malformed + UBL_TAX_AMOUNT, 1)
     result = read_invoice(data)
@@ -1473,7 +1475,7 @@ def test_reads_utf_8_declared_by_another_name(name: bytes, bom: bytes) -> None:
     assert validate(data) == validate(utf_8)
 
 
-# REQ-003-PRS-F002: the VAT point date and its code
+# REQ-003-PRS-F010: the VAT point date and its code
 
 CII_HEADER = b"<ram:ApplicableHeaderTradeSettlement>"
 CII_HEADER_RATE = b"<ram:RateApplicablePercent>"
@@ -1611,7 +1613,7 @@ def test_both_are_read_beside_each_other() -> None:
     assert result.findings == ()
 
 
-# REQ-003-PRS-F002: the parties' addresses, contacts and identifiers
+# REQ-003-PRS-F011: the parties' addresses, contacts and identifiers
 
 UBL_SELLER_ENDPOINT = b'<cbc:EndpointID schemeID="EM">seller@email.de</cbc:EndpointID>'
 UBL_BUYER_ENDPOINT = b'<cbc:EndpointID schemeID="EM">buyer@info.de</cbc:EndpointID>'
@@ -1741,7 +1743,7 @@ def test_a_cii_tax_registration_of_another_scheme_is_left_out_with_a_finding(
     selects: Callable[[bytes, str], Element],
 ) -> None:
     """The official rules count only `VA` and `FC`, so neither does reading; `VAT` is a tax type
-    code some producers write for `VA` (REQ-003-PRS-F002). EN 16931 has no buyer's `FC`."""
+    code some producers write for `VA` (REQ-003-PRS-F011). EN 16931 has no buyer's `FC`."""
     data = cii_registrations(party, *schemes)
     result = read_invoice(data)
     read = result.invoice.buyer if party == "buyer" else result.invoice.seller
@@ -1796,7 +1798,7 @@ def test_a_ubl_party_tax_scheme_vat_in_any_case_gives_the_vat_identifier(
     party: str, kind: bytes, read: tuple[str | None, None]
 ) -> None:
     """As CEN's rules compare it, not BT-32; a buyer's other tax scheme is left out without a
-    finding, as EN 16931 has no tax registration identifier for the buyer (REQ-003-PRS-F002)."""
+    finding, as EN 16931 has no tax registration identifier for the buyer (REQ-003-PRS-F011)."""
     scheme = (
         b"<cac:PartyTaxScheme><cbc:CompanyID>DE 9</cbc:CompanyID><cac:TaxScheme><cbc:ID>"
         + kind
@@ -1824,7 +1826,7 @@ def test_a_ubl_party_tax_scheme_without_a_scheme_id_is_left_out_with_a_finding(
     party: str, tax_scheme: bytes, selects: Callable[[bytes, str], Element]
 ) -> None:
     """CEN's rules count it for neither the VAT identifier nor the tax registration identifier,
-    as CII's without `schemeID` (REQ-003-PRS-F002, REQ-003-URS-F006)."""
+    as CII's without `schemeID` (REQ-003-PRS-F011, REQ-003-URS-F006)."""
     scheme = (
         b"<cac:PartyTaxScheme><cbc:CompanyID>DE 9</cbc:CompanyID>"
         + tax_scheme
@@ -2040,7 +2042,7 @@ def test_a_contact_element_holding_none_of_the_contacts_terms_is_not_the_contact
         assert result.findings == ()
 
 
-# REQ-003-PRS-F002: payment instructions
+# REQ-003-PRS-F013: payment instructions
 
 # Dummy IBANs from KoSIT's test files.
 IBAN, OTHER_IBAN = "DE79000000001234567890", "DE16000000002345678901"
@@ -2314,7 +2316,7 @@ def test_a_cii_bic_without_an_account_is_dropped() -> None:
     assert dropped(result) == ["BT-86"]
 
 
-# REQ-003-PRS-F002: preceding invoices, delivery and invoicing period
+# REQ-003-PRS-F012: preceding invoices, delivery and invoicing period
 
 CII_SUMMATION_END = b"</ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
 UBL_SUPPLIER_START = b"<cac:AccountingSupplierParty>"
@@ -2758,7 +2760,7 @@ def test_a_ubl_lines_allowance_isnt_the_invoices() -> None:
     assert result.findings == ()
 
 
-# REQ-003-PRS-F002: a line's price and item details
+# REQ-003-PRS-F014: a line's price and item details
 
 CII_SELLER_ITEM = b"<ram:SellerAssignedID>246</ram:SellerAssignedID>"
 CII_NET_PRICE = b"<ram:NetPriceProductTradePrice>"
@@ -2894,7 +2896,7 @@ def test_a_credit_notes_item_details() -> None:
     assert result.findings == ()
 
 
-# REQ-003-PRS-F002: an item's classification and country of origin
+# REQ-003-PRS-F014: an item's classification and country of origin
 
 CII_CLASSIFICATION_END = b"</ram:DesignatedProductClassification>"
 UBL_CLASSIFICATION = b"<cac:CommodityClassification>"
@@ -3043,7 +3045,7 @@ def test_an_item_term_holding_an_element_is_missing(cii: bytes, ubl: bytes, term
         assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", term)]
 
 
-# REQ-003-PRS-F002: an item's attributes
+# REQ-003-PRS-F014: an item's attributes
 
 CII_ITEM_DESCRIPTION = b"<ram:Description>Zeitschrift Inland</ram:Description>"
 COLOUR = ItemAttribute(name="Farbe", value="Rot")
@@ -3186,7 +3188,7 @@ def test_an_item_attributes_second_value_is_dropped() -> None:
         assert dropped(result) == ["BT-161"]
 
 
-# REQ-003-PRS-F002: a line's period, read as the invoicing period is
+# REQ-003-PRS-F014: a line's period, read as the invoicing period is
 
 CII_LINE_DATES = {
     "start": re.compile(rb"<ram:StartDateTime>.*?</ram:StartDateTime>", re.DOTALL),
@@ -3231,7 +3233,7 @@ def test_a_ubl_lines_period_without_the_models_terms_doesnt_count() -> None:
     assert dropped(result) == ["BG-26"]
 
 
-# REQ-003-PRS-F002: a line's allowances and charges, read as the document's are
+# REQ-003-PRS-F014: a line's allowances and charges, read as the document's are
 
 CII_LINE_PERIOD_END = b"</ram:BillingSpecifiedPeriod>"
 
@@ -3371,7 +3373,7 @@ def test_a_ubl_lines_price_allowance_and_line_allowance_are_each_what_they_are()
     assert result.findings == ()
 
 
-# REQ-003-PRS-F002: a line's references
+# REQ-003-PRS-F014: a line's references
 
 CII_LINE_TOTALS_END = b"</ram:SpecifiedTradeSettlementLineMonetarySummation>"
 UBL_LINE_AMOUNT = b'<cbc:LineExtensionAmount currencyID="EUR">288.79</cbc:LineExtensionAmount>'
@@ -3726,7 +3728,7 @@ def test_a_standard_item_identifier_without_a_scheme() -> None:
     assert result.findings == ()
 
 
-# REQ-003-PRS-F002: the document references
+# REQ-003-PRS-F012: the document references
 
 
 def cii_document(type_code: bytes, issuer_id: bytes, after: bytes = b"") -> bytes:
@@ -3956,7 +3958,7 @@ def test_a_supporting_documents_findings_name_bg_24() -> None:
     assert [f.text.split(" (")[0] for f in result.findings] == ["BG-24, BT-17, BT-18"]
 
 
-# REQ-003-PRS-F002: the supporting documents
+# REQ-003-PRS-F012: the supporting documents
 
 ATTACHMENT = b'mimeCode="application/pdf" filename="a-1.pdf">JVBERi0xLjcK'
 CII_SUPPORTING = (
@@ -4326,7 +4328,7 @@ def test_a_description_location_or_attachment_in_a_references_document_is_droppe
     assert all("JVBERi0x" not in finding.text for finding in result.findings)
 
 
-# REQ-003-PRS-F002: the payee, the tax representative and the parties' remaining terms
+# REQ-003-PRS-F011: the payee, the tax representative and the parties' remaining terms
 
 CII_PAYEE = (
     b'<ram:PayeeTradeParty><ram:GlobalID schemeID="0088">4000001000005</ram:GlobalID>'
@@ -4665,7 +4667,7 @@ def test_a_cii_tax_representatives_vat_identifier_is_one_with_scheme_va(
     scheme: bytes, how: str
 ) -> None:
     """As CEN's `BR-56` counts only `VA`, one without a scheme or with another is left out with a
-    finding (REQ-003-PRS-F002)."""
+    finding (REQ-003-PRS-F011)."""
     representative = edit(
         CII_TAX_REPRESENTATIVE,
         CII_TAX_REPRESENTATIVE_VAT_ID,
@@ -4686,7 +4688,7 @@ def test_a_ubl_tax_representatives_tax_scheme_of_another_tax_is_left_out_with_a_
     tax_scheme: str, selects: Callable[[bytes, str], Element]
 ) -> None:
     """EN 16931 has no tax registration identifier for the tax representative, and CEN's `BR-56`
-    counts only VAT's; as in CII, the identifier is left out with a finding (REQ-003-PRS-F002)."""
+    counts only VAT's; as in CII, the identifier is left out with a finding (REQ-003-PRS-F011)."""
     representative = UBL_TAX_REPRESENTATIVE.replace(
         b"<cbc:ID>VAT</cbc:ID>", b"<cbc:ID>%s</cbc:ID>" % tax_scheme.encode()
     )
@@ -4704,7 +4706,7 @@ def test_a_ubl_tax_representatives_tax_scheme_of_another_tax_is_left_out_with_a_
 
 
 def test_a_ubl_tax_representatives_tax_scheme_vat_in_any_case_gives_its_vat_identifier() -> None:
-    """As CEN's rules compare it (REQ-003-PRS-F002)."""
+    """As CEN's rules compare it (REQ-003-PRS-F011)."""
     representative = UBL_TAX_REPRESENTATIVE.replace(
         b"<cbc:ID>VAT</cbc:ID>", b"<cbc:ID>vat</cbc:ID>"
     )
@@ -4918,7 +4920,7 @@ def test_a_cii_vat_point_date_code_holding_an_element_names_bt_8() -> None:
     ]
 
 
-# REQ-003-PRS-F002: the other Factur-X EXTENDED terms, in every profile
+# REQ-003-PRS-F015: the other Factur-X EXTENDED terms, in every profile
 
 DATE_102 = b'<udt:DateTimeString format="102">'
 TERM_WITH_DISCOUNT = (
@@ -5043,7 +5045,7 @@ def test_a_term_holding_only_a_direct_debit_mandate_gives_no_schedule() -> None:
 
 
 def test_a_first_terms_malformed_due_date_is_bt_9_missing() -> None:
-    """REQ-003-PRS-F002: BT-9 is the first due date holding a value, a malformed one too."""
+    """REQ-003-PRS-F015: BT-9 is the first due date holding a value, a malformed one too."""
     first = TERM_WITH_DISCOUNT.replace(b">20260115<", b">2026-01-15<")
     second = TERM_WITH_DISCOUNT.replace(b">20260115<", b">20260215<")
     result = read_invoice(edit(CII, ORIGINAL_TERMS, first + second))
