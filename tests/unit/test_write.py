@@ -349,6 +349,7 @@ def test_target_profiles_are_those_written() -> None:
 
 
 # REQ-004-D049, REQ-004-D050, REQ-004-D051, REQ-004-D052
+# REQ-002-D072
 @pytest.mark.parametrize(
     "specification_id",
     [

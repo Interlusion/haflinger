@@ -26,6 +26,7 @@ def test_vendored_files_are_not_normalised_by_git() -> None:
         assert f"{base}/** -text linguist-vendored" in lines
 
 
+# REQ-002-D168
 def test_every_source_has_its_provenance() -> None:
     for source in sources():
         readme = source / "README.md"
@@ -37,6 +38,7 @@ def test_every_source_has_its_provenance() -> None:
             )
 
 
+# REQ-002-D169
 def test_the_package_names_the_licences_of_what_it_ships() -> None:
     """Each runtime source has its licence file and a block in THIRD-PARTY-NOTICES, whose
     "Licence" lines, with Apache-2.0 for Haflinger's code, make exactly the package's licence

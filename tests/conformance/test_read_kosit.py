@@ -234,6 +234,7 @@ def test_every_file_reads_with_its_syntax_and_without_findings(path: Path) -> No
 
 
 # REQ-003-D166, REQ-003-D167
+# REQ-002-D068
 @pytest.mark.parametrize("case", CASES)
 def test_cii_and_ubl_agree(case: str) -> None:
     cii, ubl = CASES[case]
@@ -241,6 +242,7 @@ def test_cii_and_ubl_agree(case: str) -> None:
 
 
 # REQ-003-D167
+# REQ-002-D069
 @pytest.mark.parametrize(
     ("case", "path"), [(case, path) for case, paths in KNOWN_DIFFERENCES.items() for path in paths]
 )
@@ -251,6 +253,7 @@ def test_known_differences_are_still_there(case: str, path: str) -> None:
 
 
 # REQ-003-D167
+# REQ-002-D069
 @pytest.mark.parametrize(
     ("case", "path"), [(case, path) for case, paths in ORDER_DIFFERENCES.items() for path in paths]
 )

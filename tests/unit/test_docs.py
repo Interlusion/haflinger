@@ -85,7 +85,7 @@ def cited_cases(*folders: str) -> set[str]:
 
 def test_each_case_of_a_keyed_spec_has_a_key_of_its_own_and_names_no_test() -> None:
     specs = keyed_specs()
-    assert {"REQ-003", "REQ-004"} <= specs.keys()
+    assert {"REQ-002", "REQ-003", "REQ-004"} <= specs.keys()
     for spec, (following, cases) in specs.items():
         keys = [case_key(case) for case in cases]
         assert [case for case, key in zip(cases, keys, strict=True) if not key] == [], spec

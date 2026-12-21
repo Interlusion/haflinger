@@ -90,6 +90,8 @@ REST = XRECHNUNG.removeprefix(EN16931)
 SPLITS = {
     "comment-at-the-start": f"<!--x-->{XRECHNUNG}",
     "comment-at-the-end": f"{XRECHNUNG}<!--x-->",
+    "instruction-at-the-start": f"<?x y?>{XRECHNUNG}",
+    "instruction-at-the-end": f"{XRECHNUNG}<?x y?>",
     "comment-in-the-middle": f"{EN16931}<!--x-->{REST}",
     "instruction-in-the-middle": f"{EN16931}<?x y?>{REST}",
     "cdata": f"{EN16931}<![CDATA[{REST}]]>",
@@ -350,6 +352,7 @@ def assert_same(name: str, document: bytes, report: Element) -> None:
     assert (kosit(report), accepted(report)) == (ours, is_valid(findings)), name
 
 
+# REQ-002-D062, REQ-002-D063
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_kosit_finds_what_validate_finds(reports: dict[str, Element], path: Path) -> None:
     for name, document in documents(path).items():
@@ -370,12 +373,14 @@ def test_kosit_accepts_every_invoice_write_cii_hands_out(reports: dict[str, Elem
     assert [name for name in handed_out if not accepted(reports[name])] == []
 
 
+# REQ-002-D064, REQ-002-D065
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_every_broken_copy_fails(path: Path) -> None:
     """Without KoSIT's validator too: each break applies, and makes the copy fail."""
     assert [name for name, copy in broken(path).items() if is_valid(validate(copy))] == []
 
 
+# REQ-002-D064, REQ-002-D065
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_kosit_finds_what_validate_finds_in_broken_copies(
     failing: dict[str, Element], path: Path
@@ -389,6 +394,7 @@ def test_the_corpuss_broken_invoices_are_there() -> None:
     assert len(BROKEN) == 8
 
 
+# REQ-002-D067
 @pytest.mark.parametrize("path", BROKEN, ids=lambda path: path.name)
 def test_kosit_finds_what_validate_finds_in_the_corpuss_broken_invoices(
     failing: dict[str, Element], path: Path
@@ -402,6 +408,7 @@ def test_the_split_copies_are_there() -> None:
     assert len(split()) == 3 * len(SPLITS) + 9
 
 
+# REQ-002-D051
 @pytest.mark.parametrize("name", sorted(split()))
 def test_kosit_chooses_the_scenario_validate_chooses_for_bt_24_in_pieces(
     copies: dict[str, Element], name: str
@@ -411,6 +418,7 @@ def test_kosit_chooses_the_scenario_validate_chooses_for_bt_24_in_pieces(
     assert scenario(copies[name]) == chosen(split()[name])
 
 
+# REQ-002-D098
 @pytest.mark.parametrize("name", AT_THE_LIMITS)
 def test_kosit_finds_what_validate_finds_in_extensions_at_saxons_limits(
     copies: dict[str, Element], extensions: dict[str, bytes], name: str
@@ -419,6 +427,7 @@ def test_kosit_finds_what_validate_finds_in_extensions_at_saxons_limits(
     assert_same(name, extensions[f"{name}.xml"], copies[f"{name}.xml"])
 
 
+# REQ-002-D100
 def test_kosit_rejects_what_validate_rejects_beyond_the_limit_of_attributes(
     copies: dict[str, Element], extensions: dict[str, bytes]
 ) -> None:
@@ -430,6 +439,7 @@ def test_kosit_rejects_what_validate_rejects_beyond_the_limit_of_attributes(
     assert (steps(report), scenario(report), accepted(report)) == ({"val-xml": False}, None, False)
 
 
+# REQ-002-D099
 def test_kosit_accepts_what_validate_stops_at_the_xml_schema_beyond_its_depth(
     copies: dict[str, Element], extensions: dict[str, bytes]
 ) -> None:
@@ -439,6 +449,7 @@ def test_kosit_accepts_what_validate_stops_at_the_xml_schema_beyond_its_depth(
     assert accepted(copies["nested-2049.xml"])
 
 
+# REQ-002-D066
 @pytest.mark.parametrize("name", OTHER_TAXES)
 def test_kosit_finds_what_validate_finds_with_taxes_other_than_vat(
     copies: dict[str, Element], name: str

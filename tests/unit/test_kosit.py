@@ -60,6 +60,7 @@ def test_refuses_what_isnt_an_invoice(data: bytes, reason: str) -> None:
         _kosit.read_invoice(data)
 
 
+# REQ-002-D185
 def test_read_invoice_runs_without_saxon() -> None:
     """KoSIT's stylesheet is not on the reading path, and importing Haflinger doesn't load Saxon
     (ADR-005)."""

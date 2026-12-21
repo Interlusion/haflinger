@@ -43,6 +43,7 @@ def name(path: Path) -> str:
 
 
 # REQ-003-D163
+# REQ-002-D061
 @pytest.mark.parametrize("path", SAMPLES, ids=name)
 def test_every_sample_is_valid_with_its_profiles_rules(path: Path) -> None:
     findings = validate(path.read_bytes())

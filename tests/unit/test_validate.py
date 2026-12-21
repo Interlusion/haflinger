@@ -21,8 +21,13 @@ from haflinger import (
     validate,
 )
 from haflinger._input import open_invoice
-from haflinger._validation import _scenarios, check_rules, rule_set  # pyright: ignore[reportPrivateUsage]
-from haflinger._xml import MAX_SIZE, decode
+from haflinger._validation import (
+    _findings,  # pyright: ignore[reportPrivateUsage]
+    _scenarios,  # pyright: ignore[reportPrivateUsage]
+    check_rules,
+    rule_set,
+)
+from haflinger._xml import MAX_SIZE, decode, parse
 from haflinger._xsd import SCHEMAS, Locations, check_cii, tree
 from haflinger.pdf import extract_xml
 
@@ -100,6 +105,7 @@ def xrechnung_rules(findings: Sequence[Finding]) -> set[str]:
 # REQ-002-PRS-F001
 
 
+# REQ-002-D001
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_validates_cii_and_ubl(path: Path) -> None:
     findings = validate(path.read_bytes())
@@ -108,6 +114,8 @@ def test_validates_cii_and_ubl(path: Path) -> None:
     assert is_valid(findings)
 
 
+# REQ-002-D003, REQ-002-D004, REQ-002-D006, REQ-002-D007, REQ-002-D008, REQ-002-D071, REQ-002-D073,
+# REQ-002-D074, REQ-002-D075, REQ-002-D076
 @pytest.mark.parametrize(
     ("data", "reason"),
     [
@@ -115,6 +123,7 @@ def test_validates_cii_and_ubl(path: Path) -> None:
         (b"%PDF-1.7\n", "validate the XML that haflinger.pdf.extract_xml gives"),
         (b'<!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>', "document type declaration"),
         (b"<Order/>", "neither a CII invoice nor a UBL invoice"),
+        (b'<?xml version="1.0" encoding="no-such-encoding"?><x/>', "no-such-encoding"),
         (with_specification_id(CII, OTHER_EDITION), "EN 16931-1:2026"),
         (with_specification_id(UBL, OTHER_EDITION), "EN 16931-1:2026"),
         (with_specification_id(CII, f"{XRECHNUNG}{SECOND_BT_24[CII]}{OTHER_EDITION}"), "2026"),
@@ -122,6 +131,7 @@ def test_validates_cii_and_ubl(path: Path) -> None:
         (with_specification_id(CII, f"{OTHER_EDITION}<ram:X/>"), "2026"),
         (with_specification_id(UBL, f"{OTHER_EDITION}<cbc:X/>"), "2026"),
         (with_specification_id(CII, "urn:cen.eu:en16931:<ram:X>2026</ram:X>"), "2026"),
+        (with_specification_id(UBL, "urn:cen.eu:en16931:<cbc:X>2026</cbc:X>"), "2026"),
         (with_specification_id(CII, f"{XRECHNUNG}<!--x-->{OTHER_EDITION}"), "2026"),
         (with_specification_id(UBL, f"{XRECHNUNG}<!--x-->{OTHER_EDITION}"), "2026"),
     ],
@@ -130,6 +140,7 @@ def test_validates_cii_and_ubl(path: Path) -> None:
         "pdf",
         "dtd",
         "other-root",
+        "unknown-encoding",
         "2026-cii",
         "2026-ubl",
         "2026-second-cii",
@@ -137,6 +148,7 @@ def test_validates_cii_and_ubl(path: Path) -> None:
         "2026-before-an-element-cii",
         "2026-before-an-element-ubl",
         "2026-within-an-element-cii",
+        "2026-within-an-element-ubl",
         "2026-after-a-comment-cii",
         "2026-after-a-comment-ubl",
     ],
@@ -148,6 +160,7 @@ def test_refusals(data: bytes, reason: str) -> None:
         validate(data)
 
 
+# REQ-002-D009
 def test_refuses_more_than_max_size() -> None:
     with pytest.raises(InputTooLargeError, match="larger than max_size"):
         validate(CII.read_bytes(), max_size=1000)
@@ -157,6 +170,7 @@ def test_refuses_more_than_max_size() -> None:
 
 
 # REQ-003-D208
+# REQ-002-D016, REQ-002-D018, REQ-002-D030
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_a_total_one_cent_off_fails_br_co_15_and_br_co_16(path: Path) -> None:
     findings = validate(edited(path, WRONG_TOTAL[path]))
@@ -173,6 +187,7 @@ def finding(flag: Flag) -> Finding:
     return Finding(rule="BR-01", flag=flag, location="/", text="[BR-01] A rule.")
 
 
+# REQ-002-D025, REQ-002-D026
 @pytest.mark.parametrize(
     ("flags", "valid"),
     [
@@ -192,6 +207,7 @@ def test_is_valid_applies_the_rule(flags: tuple[Flag, ...], valid: bool) -> None
 # REQ-002-PRS-F003: each row's rule set ran.
 
 
+# REQ-002-D030
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_xrechnung_runs_kosits_rules(path: Path) -> None:
     findings = validate(edited(path, NO_BUYER_REFERENCE[path]))
@@ -199,6 +215,7 @@ def test_xrechnung_runs_kosits_rules(path: Path) -> None:
     assert profile_findings(findings) == []
 
 
+# REQ-002-D028
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_en16931_runs_cens_rules_only(path: Path) -> None:
     data = with_specification_id(path, EN16931, NO_BUYER_REFERENCE[path], WRONG_TOTAL[path])
@@ -208,10 +225,12 @@ def test_en16931_runs_cens_rules_only(path: Path) -> None:
     assert profile_findings(findings) == []
 
 
+# REQ-002-D029
 def test_en16931_credit_note() -> None:
     assert validate(CREDIT_NOTE.read_bytes()) == ()
 
 
+# REQ-002-D031
 @pytest.mark.parametrize(
     ("path", "finding"),
     [
@@ -227,6 +246,7 @@ def test_the_extension_runs_its_scenario(path: Path, finding: tuple[str, str]) -
     assert profile_findings(findings) == []
 
 
+# REQ-002-D033
 @pytest.mark.parametrize(
     "path",
     [
@@ -258,6 +278,7 @@ FACTUR_X = [
 ]
 
 
+# REQ-002-D034
 @pytest.mark.parametrize(("specification_id", "rule"), FACTUR_X)
 def test_factur_x_runs_ferds_rules_for_its_profile(
     specification_id: str, rule: str, factur_x: Callable[..., bytes]
@@ -269,6 +290,7 @@ def test_factur_x_runs_ferds_rules_for_its_profile(
     assert xrechnung_rules(findings) == set()
 
 
+# REQ-002-D046
 def test_a_factur_x_bt_24_is_compared_by_each_piece(factur_x: Callable[..., bytes]) -> None:
     """As KoSIT's scenarios compare CII's (REQ-002-PRS-F003): a comment beside the identifier
     leaves it naming its profile, one inside it names none."""
@@ -283,6 +305,7 @@ def test_a_factur_x_bt_24_is_compared_by_each_piece(factur_x: Callable[..., byte
     ]
 
 
+# REQ-002-D036
 @pytest.mark.parametrize(
     ("specification_id", "rule"),
     [
@@ -299,6 +322,7 @@ def test_ferds_rules_judge_a_colon_spelling(
     assert (rule, "error") in rules(findings)
 
 
+# REQ-002-D035, REQ-002-D084
 def test_an_official_extended_invoice_gets_the_extended_schema() -> None:
     """Mustang's EXTENDED PDF, filed as failing, fails FeRD's EXTENDED XML Schema."""
     pdf = ROOT / (
@@ -312,6 +336,7 @@ def test_an_official_extended_invoice_gets_the_extended_schema() -> None:
     assert findings[0].text.startswith("Factur-X EXTENDED XML Schema: ")
 
 
+# REQ-002-D019
 def test_a_rule_without_an_id(factur_x: Callable[..., bytes]) -> None:
     """FeRD reports an element its profile doesn't use without a rule ID or flag: an `error`
     with an empty rule (REQ-002-PRS-F002). MINIMUM doesn't use the buyer's address."""
@@ -322,6 +347,7 @@ def test_a_rule_without_an_id(factur_x: Callable[..., bytes]) -> None:
     assert any("is marked as not used in the given context" in f.text for f in unnamed)
 
 
+# REQ-002-D037
 def test_the_factur_x_spellings_are_those_of_the_spec() -> None:
     """The BT-24 values of REQ-002-PRS-F003's Factur-X rows, alternative spellings included."""
     from haflinger._validation import _FACTUR_X  # pyright: ignore[reportPrivateUsage]
@@ -349,6 +375,7 @@ def scenario_matches() -> dict[str | None, str]:
     }
 
 
+# REQ-002-D037
 def test_each_rule_set_is_kosits_scenario_for_its_document_and_bt_24() -> None:
     """The rule sets of REQ-002-PRS-F003 other than Factur-X's, by syntax and BT-24, are the
     scenarios whose match expressions name the same root element and BT-24; every scenario is
@@ -368,6 +395,7 @@ def test_each_rule_set_is_kosits_scenario_for_its_document_and_bt_24() -> None:
     assert set(kosit.values()) == set(matches)
 
 
+# REQ-002-D039
 def test_each_row_is_compared_as_its_scenario_compares_bt_24() -> None:
     """By BT-24's string value, `.`, or by each of its text nodes, `text()` (REQ-002-PRS-F003)."""
     from haflinger._validation import (
@@ -392,6 +420,7 @@ def test_each_row_is_compared_as_its_scenario_compares_bt_24() -> None:
 # REQ-002-PRS-F004, REQ-002-PRS-F010
 
 
+# REQ-002-D027, REQ-002-D032, REQ-002-D052, REQ-002-D054, REQ-002-D079, REQ-002-D143
 @pytest.mark.parametrize(
     ("data", "location", "text"),
     [
@@ -456,6 +485,8 @@ def test_other_profiles_get_cens_rules_and_hafl_profile(
         )
     ]
     assert xrechnung_rules(findings) == set()
+    if location.endswith("ID") and EXTENSION not in text:
+        assert is_valid(findings)  # the warning alone makes no invoice invalid
 
 
 # REQ-002-PRS-F002: each location selects its element, with no prefixes declared; the location
@@ -530,6 +561,7 @@ LOCATED = {
 }
 
 
+# REQ-002-D021, REQ-002-D022, REQ-002-D023, REQ-002-D083
 @pytest.mark.parametrize("case", list(LOCATED), ids=list(LOCATED))
 def test_every_location_selects_its_element(
     case: str, selects: Callable[[bytes, str], Element], xpath: Callable[[str], str]
@@ -552,6 +584,7 @@ def test_a_path_that_names_no_element_has_no_location(xpath: Callable[[str], str
 LONG = "n" * 120  # a name longer than libxml2's paths keep, with its prefix
 
 
+# REQ-002-D024, REQ-002-D089, REQ-002-D090
 @pytest.mark.parametrize(
     ("name", "tag"),
     [(LONG, f"{{urn:example}}{LONG}"), ("n" * 95 + "é" * 5, None)],
@@ -572,6 +605,7 @@ def test_the_schema_check_locates_a_long_name_libxml2_cuts(
         assert selects(data, finding.location).tag == tag
 
 
+# REQ-002-D024, REQ-002-D090
 def test_a_path_two_cut_names_share_has_no_location() -> None:
     """Two siblings whose names libxml2 cuts to the same text share its path, which names
     neither."""
@@ -592,6 +626,7 @@ def test_a_path_two_cut_names_share_has_no_location() -> None:
 # REQ-002-PRS-F005
 
 
+# REQ-002-D056, REQ-002-D057
 def test_kosits_levels_apply() -> None:
     """CII-SR-475's context is wrong in CEN's rules 1.3.16; KoSIT lowers it to `information` for
     XRechnung. Plain EN 16931 has no levels, so the stylesheet's own flag stays."""
@@ -603,6 +638,7 @@ def test_kosits_levels_apply() -> None:
 # REQ-002-PRS-F006
 
 
+# REQ-002-D058
 def test_the_rules_judge_the_document_as_received() -> None:
     """PEPPOL-EN16931-R008 exempts the empty `ram:ApplicableHeaderTradeDelivery` by its prefixed
     name; the same document written out again with other prefixes fails it."""
@@ -617,6 +653,7 @@ def test_the_rules_judge_the_document_as_received() -> None:
 
 
 # REQ-003-D155
+# REQ-002-D038
 def test_bt_24_with_whitespace_names_no_profile() -> None:
     """KoSIT's scenarios match BT-24's exact text; padded, it matches none."""
     data = edited(UBL, (f">{XRECHNUNG}<", f"> {XRECHNUNG} <"), NO_BUYER_REFERENCE[UBL])
@@ -670,11 +707,19 @@ def no_profile(path: Path) -> str:
     return f"names no profile Haflinger has rules for in {SYNTAXES[path]}"
 
 
+# REQ-002-D029, REQ-002-D040, REQ-002-D041, REQ-002-D042, REQ-002-D043, REQ-002-D044, REQ-002-D045,
+# REQ-002-D047, REQ-002-D048, REQ-002-D053
 @pytest.mark.parametrize(
     ("path", "written", "xrechnung", "profile"),
     [
         (CII, f"<!--x-->{XRECHNUNG}", True, None),
         (CII, f"{XRECHNUNG}<!--x-->", True, None),
+        (CII, f"<?x y?>{XRECHNUNG}", True, None),
+        (CII, f"{XRECHNUNG}<?x y?>", True, None),
+        (UBL, f"<?x y?>{XRECHNUNG}", True, None),
+        (UBL, f"{XRECHNUNG}<?x y?>", True, None),
+        (CREDIT_NOTE, f"<?x y?>{XRECHNUNG}", True, None),
+        (CREDIT_NOTE, f"{XRECHNUNG}<?x y?>", True, None),
         (CII, f"{EN16931}<!--x-->{XRECHNUNG_REST}", False, None),
         (CII, f"{EN16931}<?x y?>{XRECHNUNG_REST}", False, None),
         (CII, f"{EN16931}<ram:X/>{XRECHNUNG_REST}", False, None),
@@ -752,6 +797,12 @@ def no_profile(path: Path) -> str:
     ids=[
         "cii-comment-at-the-start",
         "cii-comment-at-the-end",
+        "cii-instruction-at-the-start",
+        "cii-instruction-at-the-end",
+        "ubl-instruction-at-the-start",
+        "ubl-instruction-at-the-end",
+        "credit-note-instruction-at-the-start",
+        "credit-note-instruction-at-the-end",
         "cii-comment-in-the-middle",
         "cii-instruction-in-the-middle",
         "cii-element-in-the-middle",
@@ -799,6 +850,7 @@ def test_bt_24_in_pieces_is_compared_as_kosits_scenarios_compare_it(
     ]
 
 
+# REQ-002-D049
 def test_bt_24_inside_an_element_is_named_not_missing(xpath: Callable[[str], str]) -> None:
     """Its text, all inside a child element, is no text node of BT-24's own (REQ-002-PRS-F003);
     `HAFL-PROFILE` names it (REQ-002-PRS-F010)."""
@@ -811,6 +863,7 @@ def test_bt_24_inside_an_element_is_named_not_missing(xpath: Callable[[str], str
     ]
 
 
+# REQ-002-D050
 def test_hafl_profile_names_the_first_pieces_of_many() -> None:
     """Split into 1,000 pieces, BT-24 is named shortened, and the first five pieces and how many
     more (REQ-002-PRS-F010)."""
@@ -826,6 +879,7 @@ def test_hafl_profile_names_the_first_pieces_of_many() -> None:
 # Validation and writing from several threads at once
 
 
+# REQ-002-D197
 def test_validation_from_several_threads() -> None:
     inputs = [
         CII.read_bytes(),
@@ -839,6 +893,7 @@ def test_validation_from_several_threads() -> None:
     assert results == expected * 10
 
 
+# REQ-002-D197
 def test_schema_checks_from_several_threads() -> None:
     valid = CII.read_bytes()
     invalid = valid.replace(b"<ram:TypeCode>380</ram:TypeCode>", b"<ram:Unknown/>", 1)
@@ -852,14 +907,16 @@ def test_schema_checks_from_several_threads() -> None:
 # REQ-002-PRS-F004: other profiles get CEN's rules
 
 
+# REQ-002-D052, REQ-002-D053
 @pytest.mark.parametrize(
     ("path", "specification_id"),
     [
         (UBL, f"{EN16931}#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0"),
         (CII, f"{EN16931}#compliant#urn:xoev-de:kosit:standard:xrechnung_2.1"),
+        (UBL, f"{EN16931}#compliant#urn:factur-x.eu:1p0:basic"),
         (UBL, f"{EN16931}<!--x-->{XRECHNUNG_REST}"),
     ],
-    ids=["peppol", "xrechnung-2.1", "ubl-en16931-and-xrechnung"],
+    ids=["peppol", "xrechnung-2.1", "ubl-factur-x-basic", "ubl-en16931-and-xrechnung"],
 )
 def test_other_profiles_run_cens_rules(path: Path, specification_id: str) -> None:
     findings = validate(with_specification_id(path, specification_id, WRONG_TOTAL[path]))
@@ -869,6 +926,7 @@ def test_other_profiles_run_cens_rules(path: Path, specification_id: str) -> Non
 # REQ-002-PRS-F011: the XML Schema first
 
 
+# REQ-002-D082
 @pytest.mark.parametrize(
     ("path", "edit"),
     [
@@ -892,6 +950,7 @@ def test_the_schema_comes_before_the_rules(path: Path, edit: tuple[str, str]) ->
     assert all(finding.flag == "fatal" for finding in findings)
 
 
+# REQ-002-D084
 def test_a_factur_x_invoice_gets_its_profiles_schema() -> None:
     """KoSIT case 01.01a holds lines, which MINIMUM's XML Schema doesn't allow."""
     findings = validate(with_specification_id(CII, "urn:factur-x.eu:1p0:minimum"))
@@ -949,6 +1008,7 @@ def with_empty_notes(total: int) -> bytes:
     return data.replace(b"</ram:IncludedNote>", b"</ram:IncludedNote>" + note, 1)
 
 
+# REQ-002-D015
 def test_thousands_of_empty_elements_are_refused_at_once() -> None:
     start = time.monotonic()
     with pytest.raises(InvoiceReadError, match=r"25,000 empty elements"):
@@ -956,6 +1016,16 @@ def test_thousands_of_empty_elements_are_refused_at_once() -> None:
     assert time.monotonic() - start < 1
 
 
+# REQ-002-D011
+def test_an_element_holding_only_whitespace_counts_as_empty() -> None:
+    data = with_empty_notes(1_001).replace(
+        b"<ram:IncludedNote/>", b"<ram:IncludedNote> </ram:IncludedNote>"
+    )
+    with pytest.raises(InvoiceReadError, match=r"1,001 empty elements"):
+        validate(data)
+
+
+# REQ-002-D010
 def test_a_thousand_empty_elements_are_validated() -> None:
     findings = validate(with_empty_notes(1_000))
     assert "PEPPOL-EN16931-R008" in {finding.rule for finding in findings}
@@ -963,6 +1033,7 @@ def test_a_thousand_empty_elements_are_validated() -> None:
         validate(with_empty_notes(1_001))
 
 
+# REQ-002-D012, REQ-002-D015
 def test_empty_elements_whose_locations_take_ten_million_characters_are_validated(
     extended: Callable[..., bytes],
 ) -> None:
@@ -992,6 +1063,7 @@ def with_telephone(path: Path, number: str) -> bytes:
     return edited(path, (TELEPHONE[path], element))
 
 
+# REQ-002-D014, REQ-002-D015
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_a_long_telephone_number_is_refused_at_once(path: Path) -> None:
     assert invalid(validate(with_telephone(path, "+49 " + "1" * 96))) == []
@@ -1003,6 +1075,7 @@ def test_a_long_telephone_number_is_refused_at_once(path: Path) -> None:
     assert time.monotonic() - start < 1
 
 
+# REQ-002-D013, REQ-002-D015
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_a_long_number_is_refused_at_once(path: Path) -> None:
     old, new = WRONG_TOTAL[path]
@@ -1025,16 +1098,18 @@ DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>'
 LINE_TOTAL = "<ram:LineTotalAmount>314.86</ram:LineTotalAmount>"
 
 
+# REQ-002-D002
 @pytest.mark.parametrize(
     "data",
     ["text", memoryview(b"<x/>"), bytearray(b"<x/>"), None],
     ids=["str", "memoryview", "bytearray", "none"],
 )
 def test_refuses_input_that_is_not_bytes(data: object) -> None:
-    with pytest.raises(InvoiceReadError, match="not bytes"):
+    with pytest.raises(InvoiceReadError, match=f"not bytes but {type(data).__name__}"):
         validate(data)  # pyright: ignore[reportArgumentType]
 
 
+# REQ-002-D007
 @pytest.mark.parametrize(
     ("doctype", "seller"),
     [
@@ -1055,18 +1130,21 @@ def test_refuses_dtds_and_external_entities(doctype: str, seller: str | None) ->
         validate(edited(CII, *edits))
 
 
+# REQ-002-D005
 def test_refuses_a_byte_order_mark_that_contradicts_the_declaration() -> None:
     data = b"\xef\xbb\xbf" + edited(CII, (DECLARATION, DECLARATION.replace("UTF-8", "ISO-8859-1")))
     with pytest.raises(InvoiceReadError, match="byte order mark"):
         validate(data)
 
 
+# REQ-002-D009
 def test_validates_input_as_large_as_max_size() -> None:
     """REQ-001-PRS-NF003: just below the limit, for validate."""
     data = CII.read_bytes()
     assert invalid(validate(data, max_size=len(data))) == []
 
 
+# REQ-002-D016, REQ-002-D022, REQ-002-D080, REQ-002-D145
 @pytest.mark.parametrize(
     ("path", "edit"),
     [
@@ -1097,8 +1175,10 @@ def test_rules_that_fail_on_a_schema_valid_invoice_are_hafl_rules(
         "/rsm:CrossIndustryInvoice" if path == CII else "/ubl:Invoice"
     )
     assert "EN16931 XRechnung" in findings[0].text
+    assert findings[0].terms == ()  # at the root, which gives no term
 
 
+# REQ-002-D055
 def test_hafl_profile_also_when_the_schema_fails() -> None:
     """REQ-002-PRS-F004: one HAFL-PROFILE each, whatever the schema finds."""
     data = with_specification_id(
@@ -1110,6 +1190,7 @@ def test_hafl_profile_also_when_the_schema_fails() -> None:
     assert len(profile_findings(validate(data))) == 1
 
 
+# REQ-002-D086
 def test_the_schema_reads_the_text_the_rules_read() -> None:
     """REQ-002-PRS-F011: an encoding Python knows and libxml2 doesn't."""
     text = CII.read_text(encoding="utf-8")
@@ -1117,6 +1198,7 @@ def test_the_schema_reads_the_text_the_rules_read() -> None:
     assert invalid(validate(data)) == []
 
 
+# REQ-002-D093
 def test_deeply_nested_xml_is_a_schema_finding() -> None:
     """libxml2 stops at a depth of its own; the result is a finding, not a crash."""
     nested = "<ram:Bogus>" * 50_000 + "x" + "</ram:Bogus>" * 50_000
@@ -1131,6 +1213,7 @@ def test_every_scenarios_schema_is_one_the_schema_check_names() -> None:
     assert {scenario.schema for scenario in _scenarios().values()} <= set(SCHEMAS)
 
 
+# REQ-002-D024, REQ-002-D091, REQ-002-D145
 @pytest.mark.parametrize(
     "declaration",
     ['<?xml version="1.0" encoding="UTF-8"?>', '<?xml version="1.0"\n  encoding="UTF-8"?>'],
@@ -1148,8 +1231,10 @@ def test_a_schema_finding_located_at_a_line_names_the_inputs_line(declaration: s
     line = data.decode().split("\n").index(nested.strip()) + 1
     (finding,) = [finding for finding in validate(data) if finding.rule == "HAFL-XSD"]
     assert finding.location == f"line {line}"
+    assert finding.terms == ()
 
 
+# REQ-002-D094
 @pytest.mark.parametrize("levels", [100, 101, 2048])
 def test_an_extension_as_deep_as_the_schema_check_parses_gets_the_rules(
     extended: Callable[..., bytes], levels: int
@@ -1162,6 +1247,7 @@ def test_an_extension_as_deep_as_the_schema_check_parses_gets_the_rules(
     assert invalid(findings) == []
 
 
+# REQ-002-D095
 def test_an_extension_deeper_than_the_schema_check_parses_is_a_schema_finding(
     extended: Callable[..., bytes],
 ) -> None:
@@ -1173,6 +1259,7 @@ def test_an_extension_deeper_than_the_schema_check_parses_is_a_schema_finding(
     assert [finding.rule for finding in check_rules(extended(levels=2049))] == ["HAFL-RULES"]
 
 
+# REQ-002-D096
 @pytest.mark.parametrize("attributes", [201, 10_000])
 def test_an_element_of_ten_thousand_attributes_gets_the_rules(
     extended: Callable[..., bytes], attributes: int
@@ -1184,6 +1271,7 @@ def test_an_element_of_ten_thousand_attributes_gets_the_rules(
     assert invalid(findings) == []
 
 
+# REQ-002-D097
 def test_an_element_of_more_than_ten_thousand_attributes_fails_the_rules(
     extended: Callable[..., bytes],
 ) -> None:
@@ -1193,8 +1281,20 @@ def test_an_element_of_more_than_ten_thousand_attributes_fails_the_rules(
     assert "10,000" in finding.text
 
 
+# REQ-002-D085
 def test_a_text_over_ten_megabytes_passes_the_schema() -> None:
     """REQ-002-PRS-F011: libxml2's limit on a text doesn't apply (`huge_tree`)."""
     content = "<ram:Content>Es gelten"
     data = edited(CII, (content, "<ram:Content>" + "A" * 11_000_000 + " Es gelten"))
     assert "HAFL-XSD" not in {f.rule for f in validate(data)}
+
+
+# REQ-002-D020
+def test_an_unknown_flag_and_none_are_errors() -> None:
+    """No bundled rule set gives another flag than KoSIT's and CEN's; a new one might."""
+    report = parse(
+        b'<s:schematron-output xmlns:s="http://purl.oclc.org/dsdl/svrl">'
+        b'<s:failed-assert id="A" flag="other"/><s:failed-assert id="B"/>'
+        b"</s:schematron-output>"
+    )
+    assert [(f.rule, f.flag) for f in _findings(report, {})] == [("A", "error"), ("B", "error")]

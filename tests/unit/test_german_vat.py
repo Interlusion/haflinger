@@ -5,6 +5,7 @@ files."""
 import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from xml.etree.ElementTree import Element
 
 import defusedxml.ElementTree
 import pytest
@@ -97,6 +98,7 @@ def rules(findings: Sequence[Finding]) -> set[str]:
 # REQ-002-PRS-F012: the entry point
 
 
+# REQ-002-D101
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_checks_cii_and_ubl(path: Path) -> None:
     findings = check_german_vat(path.read_bytes())
@@ -104,6 +106,7 @@ def test_checks_cii_and_ubl(path: Path) -> None:
     assert rules(findings) == {"BR-DE-TMP-32"}
 
 
+# REQ-002-D116
 def test_the_kosit_suite_gets_only_the_time_of_supply() -> None:
     """KoSIT's accepted files hold city and post code for both parties; many state no time of
     supply (REQ-002's assumptions)."""
@@ -138,6 +141,7 @@ REFUSED = {
 }
 
 
+# REQ-002-D103
 @pytest.mark.parametrize("data", REFUSED.values(), ids=REFUSED.keys())
 def test_refuses_what_validate_refuses(data: object) -> None:
     """REQ-002-PRS-F001's refusals, with `validate`'s reasons."""
@@ -147,17 +151,20 @@ def test_refuses_what_validate_refuses(data: object) -> None:
         check_german_vat(data)  # pyright: ignore[reportArgumentType]
 
 
+# REQ-002-D105
 def test_refuses_more_than_max_size() -> None:
     with pytest.raises(InputTooLargeError, match="larger than max_size"):
         check_german_vat(CII.read_bytes(), max_size=1000)
 
 
+# REQ-002-D105
 def test_checks_input_as_large_as_max_size() -> None:
     """REQ-001-PRS-NF003: just below the limit, for check_german_vat."""
     data = CII.read_bytes()
     assert check_german_vat(data, max_size=len(data)) == check_german_vat(data)
 
 
+# REQ-002-D104
 def test_refuses_empty_elements_whose_locations_take_ten_million_characters(
     extended: Callable[..., bytes],
 ) -> None:
@@ -165,11 +172,13 @@ def test_refuses_empty_elements_whose_locations_take_ten_million_characters(
         check_german_vat(extended(levels=2048, empty="<x:b/>" * 256))
 
 
+# REQ-002-D106
 def test_refuses_a_pdf() -> None:
     with pytest.raises(InvoiceReadError, match=r"check the XML that haflinger\.pdf\.extract_xml"):
         check_german_vat(b"%PDF-1.7\n")
 
 
+# REQ-002-D107
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_the_schema_comes_first(path: Path) -> None:
     opening = "<rsm:ExchangedDocumentContext>" if path == CII else "<cbc:CustomizationID>"
@@ -180,6 +189,7 @@ def test_the_schema_comes_first(path: Path) -> None:
     assert rules(findings) == {"HAFL-XSD"}
 
 
+# REQ-002-D022, REQ-002-D109, REQ-002-D144
 @pytest.mark.parametrize("specification_id", MINIMUM + BASIC_WL)
 def test_minimum_and_basic_wl_are_no_e_invoices(
     specification_id: str, factur_x: Callable[..., bytes], xpath: Callable[[str], str]
@@ -196,21 +206,27 @@ def test_minimum_and_basic_wl_are_no_e_invoices(
     assert finding.text.startswith(f"{profile} is no e-invoice under §14(1) UStG")
     assert "§14(4) UStG" in finding.text
     assert "weren't run" in finding.text
+    assert finding.terms == ("BT-24",)
 
 
-def test_a_minimum_invoice_that_fails_its_schema() -> None:
-    """KoSIT case 01.01a holds lines, which MINIMUM's XML Schema doesn't allow."""
-    findings = check_german_vat(edited(CII, (f">{XRECHNUNG}<", f">{MINIMUM[0]}<")).encode())
+# REQ-002-D108
+@pytest.mark.parametrize("specification_id", [MINIMUM[0], BASIC_WL[0]])
+def test_an_invoice_of_minimum_or_basic_wl_that_fails_its_schema(specification_id: str) -> None:
+    """KoSIT case 01.01a holds lines, which their XML Schemas don't allow."""
+    data = edited(CII, (f">{XRECHNUNG}<", f">{specification_id}<")).encode()
+    findings = check_german_vat(data)
     assert findings
     assert rules(findings) == {"HAFL-XSD"}
 
 
+# REQ-002-D110
 def test_xrechnung_and_minimum_in_bt_24_get_the_rules() -> None:
     """REQ-002-PRS-F003 chooses XRechnung's rules where BT-24 names both."""
     data = edited(CII, (f">{XRECHNUNG}<", f">{XRECHNUNG}{SECOND_BT_24}{MINIMUM[0]}<"))
     assert rules(check_german_vat(data.encode())) == {"BR-DE-TMP-32"}
 
 
+# REQ-002-D111
 def test_a_bt_24_naming_no_profile_is_checked() -> None:
     data = edited(CII, (f">{XRECHNUNG}<", ">urn:example:other<")).encode()
     assert check_german_vat(data) == check_german_vat(plain(CII).encode())
@@ -219,27 +235,36 @@ def test_a_bt_24_naming_no_profile_is_checked() -> None:
 # REQ-002-PRS-F013: the rules
 
 
+# REQ-002-D112
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
-def test_the_time_of_supply(path: Path) -> None:
+def test_the_time_of_supply(path: Path, xpath: Callable[[str], str]) -> None:
     (finding,) = check_german_vat(plain(path).encode())
     assert (finding.rule, finding.flag) == ("BR-DE-TMP-32", "information")
+    assert finding.location == xpath(
+        "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction"
+        if path == CII
+        else "/ubl:Invoice"
+    )
 
 
+# REQ-002-D113
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 @pytest.mark.parametrize(
     ("party", "found"), [("seller", {"BR-DE-3", "BR-DE-4"}), ("buyer", {"BR-DE-8", "BR-DE-9"})]
 )
 def test_the_addresses(
-    path: Path, party: str, found: set[str], selects: Callable[[bytes, str], object]
+    path: Path, party: str, found: set[str], selects: Callable[[bytes, str], Element]
 ) -> None:
     data = without_address(plain(path), syntax(path), party).encode()
     findings = [f for f in check_german_vat(data) if f.rule != "BR-DE-TMP-32"]
     assert rules(findings) == found
+    address = "PostalTradeAddress" if path == CII else "PostalAddress"
     for finding in findings:
         assert finding.flag == "fatal"
-        selects(data, finding.location)
+        assert selects(data, finding.location).tag.endswith(address)
 
 
+# REQ-002-D102, REQ-002-D115
 def test_the_addresses_of_a_credit_note(selects: Callable[[bytes, str], object]) -> None:
     """CEN's credit note, above the limit for small invoices; a credit note keeps no time of
     supply (REQ-002-PRS-F014)."""
@@ -258,6 +283,7 @@ def test_the_addresses_of_a_credit_note(selects: Callable[[bytes, str], object])
         selects(data, finding.location)
 
 
+# REQ-002-D117
 @pytest.mark.parametrize("pdf", sorted(MUSTANG.glob("*.pdf")), ids=lambda path: path.name)
 def test_zugferd_invoices_between_businesses(pdf: Path) -> None:
     """The corpus's correct EN 16931 invoices fail some of XRechnung's own rules, which the check
@@ -266,6 +292,15 @@ def test_zugferd_invoices_between_businesses(pdf: Path) -> None:
     assert check_german_vat(xml) == ()
 
 
+# REQ-002-D114
+def test_the_check_runs_whatever_the_profile(factur_x: Callable[..., bytes]) -> None:
+    extended = factur_x("urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended")
+    basic = factur_x("urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic")
+    for data in (extended, basic):
+        assert rules(check_german_vat(data)) == {"BR-DE-TMP-32"}
+
+
+# REQ-002-D119
 def test_the_rules_failing_give_hafl_rules(extended: Callable[..., bytes]) -> None:
     """Saxon refuses an element of 10,001 attributes, which the XML Schema check passes
     (REQ-002-PRS-F011)."""
@@ -274,6 +309,7 @@ def test_the_rules_failing_give_hafl_rules(extended: Callable[..., bytes]) -> No
     assert "German VAT check" in finding.text
 
 
+# REQ-002-D118
 def test_the_rules_are_in_the_vendored_stylesheets() -> None:
     """A KoSIT release that drops or renames one of the rules fails here (ADR-014)."""
     for name in ("XRechnung-CII-validation.xsl", "XRechnung-UBL-validation.xsl"):
@@ -294,6 +330,7 @@ def small(path: Path, *edits: tuple[str, str]) -> bytes:
 DROPPED = {"BR-DE-TMP-32", "BR-DE-8", "BR-DE-9"}
 
 
+# REQ-002-D120, REQ-002-D121
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 @pytest.mark.parametrize(
     ("total", "found"),
@@ -304,6 +341,7 @@ def test_small_invoices(path: Path, total: str, found: set[str]) -> None:
     assert rules(check_german_vat(data)) == found
 
 
+# REQ-002-D122, REQ-002-D123, REQ-002-D127
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 @pytest.mark.parametrize(
     ("edited_codes", "old", "new"),
@@ -314,6 +352,8 @@ def test_small_invoices(path: Path, total: str, found: set[str]) -> None:
         (LINE_CATEGORY, "S<", "AE<"),
         (LINE_CATEGORY, "S<", "K<"),
         (LINE_CATEGORY, "S<", "<"),
+        (BREAKDOWN_CATEGORY, "S<", "<"),
+        (CURRENCY, "EUR", ""),
     ],
     ids=[
         "usd",
@@ -322,6 +362,8 @@ def test_small_invoices(path: Path, total: str, found: set[str]) -> None:
         "reverse-charge-line",
         "intra-community-line",
         "line-category-not-read",
+        "breakdown-category-not-read",
+        "currency-not-read",
     ],
 )
 def test_no_small_invoice(path: Path, edited_codes: dict[Path, str], old: str, new: str) -> None:
@@ -332,11 +374,28 @@ def test_no_small_invoice(path: Path, edited_codes: dict[Path, str], old: str, n
     assert rules(check_german_vat(data)) == DROPPED
 
 
+# REQ-002-D129
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_no_total_no_small_invoice(path: Path) -> None:
     assert rules(check_german_vat(small(path, (TOTAL[path], "")))) == DROPPED
 
 
+# REQ-002-D128
+@pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
+def test_a_type_code_not_read_shows_no_exception(path: Path) -> None:
+    data = small(path, (TYPE[path], TYPE[path].replace("380", "")))
+    assert rules(check_german_vat(data)) == DROPPED
+
+
+# REQ-002-D126
+@pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
+def test_a_small_invoice_needs_the_sellers_address(path: Path) -> None:
+    text = plain(path, (TOTAL[path], TOTAL[path].replace("336.9", "100.00")))
+    text = without_address(without_address(text, syntax(path), "seller"), syntax(path), "buyer")
+    assert rules(check_german_vat(text.encode())) == {"BR-DE-3", "BR-DE-4"}
+
+
+# REQ-002-D130
 def test_no_breakdown_no_small_invoice() -> None:
     """UBL's XML Schema allows an invoice without a VAT breakdown, CII's doesn't."""
     text = plain(UBL, (TOTAL[UBL], TOTAL[UBL].replace("336.9", "100.00")))
@@ -345,6 +404,7 @@ def test_no_breakdown_no_small_invoice() -> None:
     assert rules(check_german_vat(data)) == DROPPED
 
 
+# REQ-002-D124
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 @pytest.mark.parametrize("code", ["381", "386"])
 def test_credit_notes_and_advance_payments(path: Path, code: str) -> None:
@@ -352,6 +412,7 @@ def test_credit_notes_and_advance_payments(path: Path, code: str) -> None:
     assert rules(check_german_vat(data)) == {"BR-DE-8", "BR-DE-9"}
 
 
+# REQ-002-D125
 def test_a_ubl_credit_note() -> None:
     text = edited(
         CREDIT_NOTE,
