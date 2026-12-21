@@ -132,6 +132,7 @@ def test_term_report_refuses_a_missing_directory(tmp_path: Path) -> None:
     assert result.stdout == ""
 
 
+# REQ-002-D166
 def test_benchmark_without_the_corpus() -> None:
     output = script("benchmark.py")
     assert output.startswith("Machine: ")
@@ -143,6 +144,7 @@ def test_benchmark_without_the_corpus() -> None:
     assert sum("| German VAT check of a KoSIT file | 50 ms | max " in line for line in table) == 1
 
 
+# REQ-002-D167
 def test_benchmark_measures_the_workers_peak_memory(tmp_path: Path) -> None:
     """A KoSIT file in the place of the 25.7 MB Peppol invoice: validating it reports the worker's
     peak memory beside the caller's, as the rules hold the invoice there; reading it, the

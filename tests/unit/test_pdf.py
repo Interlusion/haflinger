@@ -569,11 +569,13 @@ def test_embed_refusals(pdf: bytes, xml: bytes, reason: str) -> None:
 
 
 # REQ-004-D140
+# REQ-002-D153
 def test_embed_refuses_an_invalid_invoice_with_its_findings() -> None:
     xml = XML.replace(b"<ram:GrandTotalAmount>336.9<", b"<ram:GrandTotalAmount>336.91<")
     with pytest.raises(InvoiceWriteError, match="BR-CO-15") as refusal:
         embed(PDFA, xml)
-    assert "BR-CO-15" in {finding.rule for finding in refusal.value.findings}
+    terms = {f.terms for f in refusal.value.findings if f.rule == "BR-CO-15"}
+    assert terms == {("BT-112", "BT-109", "BT-110")}
     assert refusal.value.document == xml
 
 
@@ -1592,11 +1594,13 @@ def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
 
 
 # REQ-003-D192, REQ-003-D198
+# REQ-002-D017, REQ-002-D176
 def test_the_refusals_a_caller_tells_apart_are_read_refusals() -> None:
     """REQ-003-PRS-F007, REQ-001-PRS-NF003: a caller catching InvoiceReadError still catches
     them."""
     assert issubclass(NoInvoiceError, InvoiceReadError)
     assert issubclass(InputTooLargeError, InvoiceReadError)
+    assert issubclass(TimeLimitError, InvoiceReadError)
     assert not issubclass(NoInvoiceError, InputTooLargeError)
     assert not issubclass(InputTooLargeError, NoInvoiceError)
 

@@ -5,6 +5,7 @@
 | **Status** | Baselined |
 | **Version** | 0.29 |
 | **Date** | 2026-12-21 |
+| **Next case key** | D214 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -129,21 +130,23 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Validate: a test validates a CII file of the KoSIT suite
-- Validate: a test validates a UBL file of the KoSIT suite
-- Refusals: one test per refusal
-- Refusals: a `str` for the type: refused
-- Refusals: a `memoryview` for the type: refused
-- Refusals: a UTF-8 byte order mark with `encoding="ISO-8859-1"`: refused
-- Refusals: empty elements, the limit itself: validated
-- Refusals: empty elements, far beyond the limit: refused within a second
-- Refusals: the locations of empty elements, the limit itself: validated
-- Refusals: the locations of empty elements, far beyond the limit: refused within a second
-- Refusals: digits, the limit itself: validated
-- Refusals: digits, far beyond the limit: refused within a second
-- Refusals: telephone numbers, the limit itself: validated
-- Refusals: telephone numbers, far beyond the limit: refused within a second
-- The rest is covered by REQ-002-PRS-F006
+- D001 Validate: KoSIT case 01.01a in CII and in UBL: a tuple of findings, none of them `fatal` or `error`
+- D002 Refusals: an input that isn't `bytes`, as a `str`, a `memoryview`, a `bytearray` or `None`: refused, naming its type
+- D003 Refusals: XML that is not well-formed: refused, saying so
+- D004 Refusals: an encoding Python doesn't know: refused, naming it
+- D005 Refusals: a UTF-8 byte order mark with `encoding="ISO-8859-1"`: refused, naming the byte order mark
+- D006 Refusals: a PDF: refused, the reason naming `haflinger.pdf.extract_xml` for its XML
+- D007 Refusals: a document type declaration, alone or with an internal or external entity: refused, naming the declaration
+- D008 Refusals: another root element, `<Order/>`: refused, saying that it is neither a CII nor a UBL invoice
+- D009 Refusals: an invoice of exactly `max_size` bytes: validated; a larger one: refused with `InputTooLargeError`
+- D010 Refusals: 1,000 empty elements: validated, with `PEPPOL-EN16931-R008`; 1,001: refused, naming their number
+- D011 Refusals: an element that holds only whitespace: counted as empty
+- D012 Refusals: empty elements whose locations total 9,991,812 characters: validated; one more, 10,030,996 characters: refused, naming the total
+- D013 Refusals: a BT-112 of 1,000 digits, in CII and UBL: validated, with `BR-CO-15`; of 1,001: refused, naming their number
+- D014 Refusals: a telephone number of 100 characters, in CII and UBL: validated; of 101: refused, naming their number
+- D015 Refusals: far beyond each limit, 25,000 empty elements, 1,000 empty elements nested 2,048 levels deep, a number of 200,000 digits and a telephone number of 8,001 characters: refused within a second
+- D016 Findings: a total one cent off, and an invoice that passes the XML Schema but on which CEN's stylesheet fails: findings, `BR-CO-15` and `HAFL-RULES`, not a refusal
+- D017 Time and worker: rules that don't end within `timeout`: refused with `TimeLimitError`; a worker that dies and a `timeout` that isn't valid: refused with an `InvoiceReadError` that is no `TimeLimitError`
 
 #### REQ-002-PRS-F002: Findings
 
@@ -165,23 +168,23 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Fields; Verdict: a test changes BT-112 of KoSIT case 01.01a by one cent and gets findings `BR-CO-15` and `BR-CO-16` with flag `fatal`, a location and the rules' texts, which `is_valid` calls invalid
-- Fields: in a CII invoice, the location of a rule's finding selects the element it names, and only that one
-- Fields: in a CII invoice, the location of each of Haflinger's own findings (REQ-002-PRS-F010) selects the element it names, and only that one
-- Fields: in a UBL invoice, the location of a rule's finding selects the element it names, and only that one
-- Fields: in a UBL invoice, the location of each of Haflinger's own findings (REQ-002-PRS-F010) selects the element it names, and only that one
-- Fields: the location of a finding on an element in no namespace selects that element, and only that one
-- Verdict: `is_valid` calls findings valid that hold only warnings and information, given as a tuple, a list or a generator
-- Verdict: `is_valid` calls findings valid that hold no finding, given as a tuple, a list or a generator
-- Verdict: `is_valid` calls findings invalid that hold one `fatal`, given as a tuple, a list or a generator
-- Verdict: `is_valid` calls findings invalid that hold one `error`, given as a tuple, a list or a generator
+- D018 Fields; Verdict: KoSIT case 01.01a with BT-112 one cent off, in CII and UBL: the findings `BR-CO-15` and `BR-CO-16`, each `fatal`, with a location and its rule's text, which `is_valid` calls invalid
+- D019 Fields: a rule set that gives neither ID nor flag, FeRD's for an element Factur-X MINIMUM doesn't use: a finding with an empty `rule` and the flag `error`
+- D020 Fields: a rule set that gives another flag than KoSIT's and CEN's, or none: a finding with the flag `error`
+- D021 Fields: the location of a rule's finding, in CII and UBL: selects the element the rule names, and only that one, each step written `Q{namespace}name[position]`
+- D022 Fields: the location of each of Haflinger's own findings (REQ-002-PRS-F010), in CII and UBL: selects the element it names, and only that one
+- D023 Fields: the location of a finding on an element in no namespace: selects that element, and only that one
+- D024 Fields: an XML Schema finding that names no element, or one Haflinger can't tell from its siblings: the location `line n`
+- D025 Verdict: findings that hold only warnings and information, or no finding at all, given as a tuple, a list or a generator: `is_valid` calls them valid
+- D026 Verdict: findings that hold one `fatal` or one `error`, given as a tuple, a list or a generator: `is_valid` calls them invalid
+- D027 Verdict: a valid invoice whose BT-24 names no profile: the `HAFL-PROFILE` warning alone, and `is_valid` calls the findings valid
 
 #### REQ-002-PRS-F003: Rule sets
 
 **Description**:
 
 - **Choice**: The rule set SHALL be chosen by the invoice's syntax and its specification identifier (BT-24) exactly as written, whitespace included, as KoSIT's scenarios match it, from this table.
-- **Spellings**: The alternative spellings, used by ZUGFeRD 2.0 and by some producers, SHALL select the same rule set as the row's identifier; no other identifier SHALL.
+- **Spellings**: The alternative spellings, used by ZUGFeRD 2.0 and by some producers, SHALL select the same rule set as the row's identifier; no other identifier SHALL. FeRD's code list for BT-24 lacks the spellings with a colon (`:compliant:factur-x.eu:`), so its rules report an `error` on each, which Haflinger gives as it is.
 
 | Profile | BT-24 | Alternative spellings | Syntax | Rule set |
 | :- | :- | :- | :- | :- |
@@ -205,17 +208,30 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Choice: a test per row checks that its rule set ran (by the rule IDs in its findings, or by a deliberately broken copy failing a rule of that set), with an official test file of that profile where one is vendored, otherwise with a copy of a KoSIT file with BT-24 changed
-- Spellings: a test per alternative spelling, with a test file that uses it where the vendored files have one, otherwise with a copy of a KoSIT file with BT-24 changed
-- Comparison: a test checks that each row other than Factur-X's is compared as its scenario's match expression compares it
-- Comparison; No profile: copies of KoSIT case 01.01a in CII and UBL and of CEN's UBL credit note, with a comment at the start, in the middle or at the end of BT-24, get the rule set this rule names, or a `HAFL-PROFILE` finding, with the text of REQ-002-PRS-F010
-- Comparison; No profile: copies of KoSIT case 01.01a in CII and UBL and of CEN's UBL credit note, with a processing instruction at the start, in the middle or at the end of BT-24, get the rule set this rule names, or a `HAFL-PROFILE` finding, with the text of REQ-002-PRS-F010
-- Comparison; No profile: copies of KoSIT case 01.01a in CII and UBL and of CEN's UBL credit note, with an element inside BT-24, get the rule set this rule names, or a `HAFL-PROFILE` finding, with the text of REQ-002-PRS-F010
-- Several elements; No profile: copies of KoSIT case 01.01a in CII and UBL and of CEN's UBL credit note, with two BT-24 elements, get the rule set this rule names, or a `HAFL-PROFILE` finding, with the text of REQ-002-PRS-F010
-- Comparison: a copy of KoSIT case 01.01a in CII with the identifiers of XRechnung 3.0 and Factur-X MINIMUM gets the rule set this rule names
-- No profile: for a BT-24 with all its text inside an element, the `HAFL-PROFILE` finding, with the text of REQ-002-PRS-F010, names that BT-24
-- No profile: for a BT-24 of 1,000 pieces, the `HAFL-PROFILE` finding, with the text of REQ-002-PRS-F010, names it by its first five
-- Comparison; Several elements; No profile: KoSIT's validator chooses the same scenario for each copy of KoSIT case 01.01a in CII and UBL and of CEN's UBL credit note with a comment or a processing instruction at the start, in the middle or at the end of BT-24, with an element inside BT-24, or with two BT-24 elements, and for the copy of KoSIT case 01.01a in CII with the identifiers of XRechnung 3.0 and Factur-X MINIMUM, and none where Haflinger gives `HAFL-PROFILE` (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+- D028 Choice: an invoice of EN 16931 in CII and UBL, with a total one cent off and no buyer reference: CEN's `BR-CO-15`, none of XRechnung's rules, no `HAFL-PROFILE`
+- D029 Choice: CEN's UBL credit note, of EN 16931: the EN 16931 rule set for credit notes, no finding
+- D030 Choice: an invoice of XRechnung 3.0 in CII and UBL: CEN's rules and KoSIT's, `BR-CO-15` for a total one cent off and `BR-DE-15` for a missing buyer reference
+- D031 Choice: KoSIT's files of the XRechnung extension, in CII and UBL: `BR-CL-10` and `BR-CO-16` with the flag `information`, which the extension's scenario gives them
+- D032 Choice; No profile: a UBL credit note of the XRechnung extension: `HAFL-PROFILE`
+- D033 Choice: KoSIT's files of XRechnung CVD, in CII and UBL: `BR-CL-13` with the flag `information`, which CVD's scenario gives it
+- D034 Choice; Spellings: an invoice of each Factur-X profile, in each spelling of its row, with an invoice type code of `999`: FeRD's rule of that profile fails, no `HAFL-PROFILE`
+- D035 Spellings: the ZUGFeRD corpus's EXTENDED invoice, which names `urn:cen.eu:en16931:2017:compliant:factur-x.eu:1p0:extended`: checked as Factur-X EXTENDED
+- D036 Spellings: a spelling with a colon: FeRD's rule on BT-24's code list as an `error`
+- D037 Choice; Spellings: the identifiers that choose a rule set: for Factur-X exactly the table's, for the other rows those of KoSIT's scenarios for the syntax, each scenario used
+- D038 Choice; No profile: XRechnung 3.0's identifier with whitespace around it: `HAFL-PROFILE`, none of XRechnung's rules
+- D039 Comparison: each row other than Factur-X's: compared by whole text or by piece, as its scenario's match expression compares it
+- D040 Comparison: a comment or a processing instruction before or after XRechnung 3.0's identifier, in a CII invoice, a UBL invoice and a UBL credit note: XRechnung's rule set
+- D041 Comparison: a comment, a processing instruction or an element between EN 16931's identifier and the rest of XRechnung 3.0's, in a CII invoice and a UBL credit note: the EN 16931 rule set, its first piece's
+- D042 Comparison; No profile: the same in a UBL invoice, whose whole text names XRechnung 3.0 and whose first piece EN 16931: `HAFL-PROFILE`, naming both rule sets and the pieces
+- D043 Comparison; No profile: a comment between the identifiers of EN 16931 and XRechnung 3.0, each whole: `HAFL-PROFILE` in a CII invoice and a UBL credit note, the EN 16931 rule set in a UBL invoice
+- D044 Comparison; No profile: a comment within EN 16931's identifier, in CII and UBL: `HAFL-PROFILE`, naming the pieces
+- D045 Comparison: XRechnung 3.0's and Factur-X MINIMUM's identifiers, a comment between them, in CII: XRechnung's rule set
+- D046 Comparison; No profile: a comment beside Factur-X MINIMUM's identifier: the rules of MINIMUM; one within it: `HAFL-PROFILE`
+- D047 Several elements: a CII invoice whose first BT-24 names no profile and whose second EN 16931: the EN 16931 rule set
+- D048 Several elements; No profile: two BT-24, XRechnung 3.0 and EN 16931, in a CII invoice, a UBL invoice and a UBL credit note: `HAFL-PROFILE`, naming both and their rule sets
+- D049 No profile: a BT-24 with all its text inside an element: `HAFL-PROFILE` names that text, not a missing BT-24
+- D050 No profile: a BT-24 of 1,000 pieces: `HAFL-PROFILE` names the first five and how many more
+- D051 Comparison; Several elements; No profile: a CII invoice, a UBL invoice and a UBL credit note with a BT-24 in pieces or given twice, as above: KoSIT's validator chooses the same scenario, and none where Haflinger gives `HAFL-PROFILE` (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
 
 #### REQ-002-PRS-F004: Profiles not supported
 
@@ -225,11 +241,10 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- a test with a Peppol BIS invoice gets the EN 16931 findings and one `HAFL-PROFILE` finding
-- a test with an XRechnung 2.1 invoice gets the EN 16931 findings and one `HAFL-PROFILE` finding
-- a test with a UBL invoice that claims Factur-X BASIC gets the EN 16931 findings and one `HAFL-PROFILE` finding
-- a test with a UBL invoice whose BT-24 a comment splits into the identifiers of EN 16931 and XRechnung 3.0 gets the EN 16931 findings and one `HAFL-PROFILE` finding
-- a test with an invoice without BT-24 gets the EN 16931 findings and one `HAFL-PROFILE` finding
+- D052 a BT-24 that names no profile for its syntax, Peppol BIS in UBL, XRechnung 2.1 in CII and Factur-X BASIC in UBL: CEN's EN 16931 findings and one `HAFL-PROFILE`, none of XRechnung's rules
+- D053 a BT-24 that a comment splits so that it names EN 16931 and XRechnung 3.0, in UBL and CII: CEN's EN 16931 findings and one `HAFL-PROFILE`
+- D054 an invoice without BT-24, in CII and UBL: CEN's EN 16931 findings and one `HAFL-PROFILE`
+- D055 an XRechnung 2.1 invoice that fails the XML Schema: one `HAFL-PROFILE` beside `HAFL-XSD`
 
 #### REQ-002-PRS-F005: KoSIT's rule levels
 
@@ -239,7 +254,8 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- a test with an XRechnung file that fails `CII-SR-475` gets the finding with flag `information`, as KoSIT's configuration sets it
+- D056 an XRechnung file that fails `CII-SR-475`: the flag `information`, as KoSIT's configuration sets it
+- D057 the same file as EN 16931, for which the configuration sets no level: the stylesheet's `warning`
 
 #### REQ-002-PRS-F006: The document as received
 
@@ -249,7 +265,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- a test validates KoSIT case 01.01a in CII, whose `ram:ApplicableHeaderTradeDelivery` is empty, and gets no `PEPPOL-EN16931-R008` finding, while the same file written out again by ElementTree gets one
+- D058 KoSIT case 01.01a in CII, whose `ram:ApplicableHeaderTradeDelivery` is empty: no `PEPPOL-EN16931-R008`, while the same file written out again by ElementTree gets one
 
 #### REQ-002-PRS-F007: Official verdicts reproduced
 
@@ -259,33 +275,24 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Every file of the KoSIT test suite is valid (no `fatal` or `error` finding).
-- Every expectation of CEN's per-rule unit tests, from the release of the EN 16931 rules in use, is met: each listed rule fails where the test expects an error and doesn't where it expects success.
-- Every sample of FeRD's ZUGFeRD package for the Factur-X profiles of REQ-002-PRS-F003 is valid.
-  - The package's samples aren't vendored, as its rights of use don't name them ([ITEM-002](../backlog/item-002-official-test-material.md)): the test reads the maintainer's copy of the package and is skipped where it isn't present.
-- KoSIT's validator, the official tool, run with the same release of KoSIT's configuration, gives the same verdict and the same findings for every file of the KoSIT test suite: each rule with its level after the configuration's levels (REQ-002-PRS-F005), `fatal` as `error`, which KoSIT's reports name it, and its location.
-  - KoSIT's validator is Java, so it runs as an oracle in CI and where `HAFLINGER_KOSIT_VALIDATOR` names it, never at runtime; the test is skipped elsewhere.
-- KoSIT's validator, the official tool, run with the same release of KoSIT's configuration, gives the same verdict and the same findings for every invoice written from the KoSIT test suite as each target profile (REQ-004-PRS-F006): each rule with its level after the configuration's levels (REQ-002-PRS-F005), `fatal` as `error`, which KoSIT's reports name it, and its location.
-  - KoSIT's validator is Java, so it runs as an oracle in CI and where `HAFLINGER_KOSIT_VALIDATOR` names it, never at runtime; the test is skipped elsewhere.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of the KoSIT test suite's files, made when the test runs, each with one error (an amount due that doesn't add up), every copy failing.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of the KoSIT test suite's files, made when the test runs, each with one error (an unknown invoice type code), every copy failing.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of the KoSIT test suite's files, made when the test runs, each with one error (an unknown VAT category), every copy failing.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of the KoSIT test suite's files, made when the test runs, each with one error (the buyer reference left out), every copy failing.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of the KoSIT test suite's files, made when the test runs, each with one error (an amount with three decimals), every copy failing.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of the KoSIT test suite's files, made when the test runs, each with one error (an element the XML Schema doesn't know), every copy failing.
+- D059 every file of the KoSIT test suite: valid, no `fatal` or `error` finding
+- D060 every expectation of CEN's per-rule unit tests, from the release of the EN 16931 rules in use: each listed rule fails where the test expects an error or a warning, and doesn't where it expects success
+- D061 every sample of FeRD's ZUGFeRD package for the Factur-X profiles of REQ-002-PRS-F003 and EN 16931: valid with its profile's rules (skipped where the maintainer's copy of the package isn't present)
+  - The package's samples aren't vendored, as its rights of use don't name them ([ITEM-002](../backlog/item-002-official-test-material.md)).
+- D062 every file of the KoSIT test suite: KoSIT's validator, with the same release of KoSIT's configuration, gives the same verdict and the same findings, each rule with its level and location (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+  - KoSIT's validator is Java, so it runs as an oracle in CI and where `HAFLINGER_KOSIT_VALIDATOR` names it, never at runtime. Levels are compared after the configuration's (REQ-002-PRS-F005), `fatal` as `error`, which KoSIT's reports name it.
+- D063 every invoice written from the KoSIT test suite as XRechnung 3.0 and as EN 16931 (REQ-004-PRS-F006): the same verdict and the same findings from KoSIT's validator (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+- D064 copies of the KoSIT test suite's files with one error each, an amount due that doesn't add up, an unknown invoice type code, an unknown VAT category, no buyer reference, an amount with three decimals: each fails, with the same verdict and the same findings from KoSIT's validator (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+- D065 copies of the KoSIT test suite's files with an element the XML Schema doesn't know: Haflinger and KoSIT's validator both reject them, with XML Schema errors alone (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
   - Where the XML Schema fails, both stop there, and their parsers word and count its errors differently: the verdicts are compared, and that both report XML Schema errors alone.
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of KoSIT's case 01.01a with a tax other than VAT (`GST`) in the VAT breakdown, alone, which CEN's rules reject (REQ-003-PRS-F002).
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of KoSIT's case 01.01a with a tax other than VAT (`GST`) in the VAT breakdown, beside VAT, which CEN's rules reject (REQ-003-PRS-F002).
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of KoSIT's case 01.01a with a tax other than VAT (`GST`) as a line's category, which CEN's rules reject (REQ-003-PRS-F002).
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: copies of KoSIT's case 01.01a with a tax other than VAT (`GST`) in a UBL `cac:TaxTotal` of its own, which CEN's rules reject (REQ-003-PRS-F002).
-- KoSIT's validator gives the same verdict and the same findings for invoices that fail too: the broken invoices of the ZUGFeRD corpus selection kept with the tests whose profile KoSIT's configuration covers.
-  - Where the XML Schema fails, both stop there, and their parsers word and count its errors differently: the verdicts are compared, and that both report XML Schema errors alone.
+- D066 copies of KoSIT case 01.01a with a tax other than VAT (`GST`) in the VAT breakdown, alone or beside VAT, as a line's category, or in a UBL `cac:TaxTotal` of its own (REQ-003-PRS-F002): each fails, with the same verdict and the same findings from KoSIT's validator (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+- D067 the broken invoices of the ZUGFeRD corpus selection whose profile KoSIT's configuration covers: each fails, with the same verdict and the same findings from KoSIT's validator, or, where the XML Schema fails, XML Schema errors alone from both (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
 
 #### REQ-002-PRS-F008: Differences in the official files
 
 **Description**:
 
-- **Record**: Where official test files disagree with each other (the CII and UBL files of one KoSIT business case giving different values), the test SHALL record the case, the business term and the reason, and leave out only that term.
+- **Record**: Where official test files disagree with each other (the CII and UBL files of one KoSIT business case giving different values), the test SHALL record the case, the business term and the reason, and leave out only that term. An optional sum that one file gives as zero and the other leaves out counts as agreeing, without a record (REQ-003-PRS-F004).
 - **Upstream**: Each record SHALL link the upstream issue that reports the difference, say why there is none (for example, a difference the standard allows), or, until the report is filed, name the backlog item that tracks it.
 - **Removed difference**: A further test SHALL fail once a new release of the files removes a recorded difference.
 
@@ -293,8 +300,9 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Record; Removed difference: the recorded differences are tested both ways (test)
-- Record; Upstream: inspection of each recorded reason and upstream link
+- D068 Record: the CII and the UBL file of each KoSIT business case: read to the same model but for the terms recorded for that case
+- D069 Removed difference: each recorded difference, of a value or of an order: still there, so that a release without it fails the test
+- D070 Record; Upstream: each record: names its case, business term and reason, and links the upstream issue, says why there is none, or names the backlog item (inspection)
 
 #### REQ-002-PRS-F009: Editions supported
 
@@ -312,18 +320,15 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Refusal; Another edition: a CII file with BT-24 `urn:cen.eu:en16931:2026` is refused by `validate`, naming 2026
-- Refusal; Another edition: a UBL file with BT-24 `urn:cen.eu:en16931:2026` is refused by `validate`, naming 2026
-- Refusal; Another edition: a CII file with a second BT-24 `urn:cen.eu:en16931:2026` after its own is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a UBL file with a second BT-24 `urn:cen.eu:en16931:2026` after its own is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a CII file with a BT-24 that holds `urn:cen.eu:en16931:2026` and an element is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a UBL file with a BT-24 that holds `urn:cen.eu:en16931:2026` and an element is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a CII file with a BT-24 `urn:cen.eu:en16931:` whose year `2026` lies within an element is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a UBL file with a BT-24 `urn:cen.eu:en16931:` whose year `2026` lies within an element is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a CII file with a BT-24 that names XRechnung 3.0, a comment, and `urn:cen.eu:en16931:2026` is refused by `validate` and `read_invoice`, naming 2026
-- Refusal; Another edition: a UBL file with a BT-24 that names XRechnung 3.0, a comment, and `urn:cen.eu:en16931:2026` is refused by `validate` and `read_invoice`, naming 2026
-- Another edition: the reason for a BT-24 of 2 MB is under 1,000 characters
-- Refusal: the refusals of reading and writing are tested in REQ-003 and REQ-004
+- D071 Refusal; Another edition: BT-24 `urn:cen.eu:en16931:2026`, in CII and UBL: refused by `validate` and `read_invoice`, naming 2026
+- D072 Refusal: a model with BT-24 `urn:cen.eu:en16931:2026`: refused by `write_cii`, naming BT-24
+- D073 Refusal; Another edition: a second BT-24 `urn:cen.eu:en16931:2026` after the invoice's own, in CII and UBL: refused by `validate` and `read_invoice`, naming 2026
+- D074 Refusal; Another edition: a BT-24 that holds `urn:cen.eu:en16931:2026` and an element, in CII and UBL: refused by `validate` and `read_invoice`, naming 2026
+- D075 Refusal; Another edition: a BT-24 `urn:cen.eu:en16931:` whose year `2026` lies within an element, in CII and UBL: refused by `validate` and `read_invoice`, naming 2026
+- D076 Refusal; Another edition: a BT-24 that names XRechnung 3.0, a comment, and `urn:cen.eu:en16931:2026`, in CII and UBL: refused by `validate` and `read_invoice`, naming 2026
+- D077 Another edition: more text after the year, `urn:cen.eu:en16931:2026-01#compliant#x`, in CII and UBL: refused by `read_invoice`, naming 2026
+- D078 Another edition: a BT-24 of 2 MB: the reason quotes its start and is under 1,000 characters
+- D079 No edition: BT-24 `urn:example:other`, and no BT-24 at all: read, or validated with CEN's rules, not refused
 
 #### REQ-002-PRS-F010: Haflinger's own findings
 
@@ -333,7 +338,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 | :- | :- | :- | :- | :- |
 | `HAFL-PROFILE` | `warning` | `validate` | BT-24 names no profile for the invoice's syntax, or more than one, or is missing (REQ-002-PRS-F004) | BT-24's element, or the root; the text names BT-24's text, of each BT-24 element, and its pieces where a comment, a processing instruction or an element splits it (REQ-002-PRS-F003), each shortened to its start and its end and at most five, with how many more, and the rule sets it names where it names more than one, and says that the profile's own rules weren't run |
 | `HAFL-XSD` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | the document violates an XML Schema it must pass, or can't be parsed for the check (REQ-002-PRS-F011, REQ-004-PRS-F004) | the element the schema check names, or the line where it names none or one Haflinger can't tell from its siblings; a text of more than 500 characters shortened to its start and its end; the text names the schema |
-| `HAFL-RULES` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | a stylesheet of the official rules fails on an invoice that passed the XML Schema, as when a value it expects once occurs twice: one finding for each stylesheet that fails, the findings of the rule set's other stylesheets kept; KoSIT's validator reports this as a processing error, runs the other stylesheets and rejects the invoice (REQ-002-PRS-F001, REQ-002-PRS-F013) | the root element; the text names the rule set, for `check_german_vat` the German VAT check's rules, and the processor's message |
+| `HAFL-RULES` | `fatal` | `validate`, `check_german_vat`, `write_cii`, `haflinger.pdf.embed` | a stylesheet of the official rules fails on an invoice that passed the XML Schema, as when a value it expects once occurs twice: one finding for each stylesheet that fails, but one for all that fail alike, as on an invoice Saxon can't parse, the findings of the rule set's other stylesheets kept; KoSIT's validator reports this as a processing error, runs the other stylesheets and rejects the invoice (REQ-002-PRS-F001, REQ-002-PRS-F013) | the root element; the text names the rule set, for `check_german_vat` the German VAT check's rules, and the processor's message |
 | `HAFL-DE-PROFILE` | `error` | `check_german_vat` | REQ-002-PRS-F003 chooses the rules of Factur-X MINIMUM or BASIC WL (REQ-002-PRS-F012) | the BT-24 element that names the profile; the text names the profile and says that it is no e-invoice under §14(1) UStG, that its XML lacks what §14(4) UStG asks for, such as the invoice lines, and that the check's rules weren't run |
 | `HAFL-VALUE` | `error` | `read_invoice` | a value isn't written as its business term requires, and is read as missing (REQ-003-PRS-F002) | the element; the text names the business term and the value |
 | `HAFL-DROPPED` | `warning` | `read_invoice` | a value the model has no place for: a repeat of a term the model holds once, a VAT total in a third currency, a Factur-X EXTENDED line that isn't `DETAIL` (REQ-003-PRS-F002, REQ-003-PRS-F010, REQ-003-PRS-F015) | the element left out; the text names the business term |
@@ -342,9 +347,8 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- each finding is tested in the requirement the table names
-- copies of KoSIT case 01.01a in CII and UBL that CEN's stylesheet fails on get `HAFL-RULES` and the findings of XRechnung's stylesheet, as KoSIT's validator gives
-- no other `HAFL-` rule exists (inspection)
+- D080 copies of KoSIT case 01.01a on which CEN's stylesheet fails, in CII with BT-106 twice and in UBL with the seller's legal entity twice: one `HAFL-RULES`, `fatal`, located at the root element and naming the rule set, beside the findings of XRechnung's stylesheet
+- D081 no other `HAFL-` rule exists (inspection)
 
 #### REQ-002-PRS-F011: XML Schema first
 
@@ -353,7 +357,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - **Schema**: `validate` SHALL check the invoice against the XML Schema of its rule set before the rules, as KoSIT's validator does:
   - for KoSIT's scenarios the schema the scenario names (CII D16B, UBL 2.1 Invoice or CreditNote);
   - for a Factur-X profile FeRD's XML Schema of the profile.
-- **Text**: The check SHALL read the text Saxon gets, decoded once by the byte order mark or the declared encoding, so that the schema, the rules and the reader see the same characters.
+- **Text**: The check SHALL read the text Saxon gets, decoded once by the byte order mark or the declared encoding, so that the schema, the rules and the reader see the same characters, and SHALL take a text longer than libxml2's default limit of 10 MB.
 - **Findings**: Each violation SHALL be a `HAFL-XSD` finding (REQ-002-PRS-F010), its text shortened where the schema check quotes a long value, such as an attached document's Base64.
 - **Rules**: For these calls, the rules SHALL run only on an invoice that passes the schema.
 - **Limits**: Saxon SHALL parse such an invoice, an invoice that passes the schema, as KoSIT's validator does, within the limits of the check. SaxonC parses with the JDK's strict limits, 100 levels (`jdk.xml.maxElementDepth`) and 200 attributes an element, namespace declarations counted (`jdk.xml.elementAttributeLimit`), which a UBL invoice can pass the schema beyond, since UBL's extensions (`ext:ExtensionContent`) take any foreign elements; KoSIT's validator has Java's defaults, no depth limit and 10,000 attributes. Haflinger's limits:
@@ -364,22 +368,25 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Schema; Findings; Rules: a CII and a UBL file of the KoSIT suite with an unknown element each get `HAFL-XSD` findings and no finding of a rule
-- Schema; Findings; Rules: a file of the KoSIT suite with an amount written `1,00` gets `HAFL-XSD` findings and no finding of a rule
-- Schema; Findings: a Factur-X copy that violates its profile's schema gets `HAFL-XSD`
-- Text: a copy of a KoSIT file declaring an encoding that Python knows and libxml2 doesn't (`mac-roman`) gets no `HAFL-XSD`
-- Limits: a copy nested 50,000 elements deep gets `HAFL-XSD`, not a crash
-- Limits: a copy of KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 2,048 gets the rules' findings and no `HAFL-` finding
-- Limits: a copy of KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 2,049 gets `HAFL-XSD`, and `HAFL-RULES` from the rules without the check
-- Limits: a copy of KoSIT's 01.01a UBL file with an element of 10,000 attributes in its extension gets the rules' findings and no `HAFL-` finding
-- Limits: a copy of KoSIT's 01.01a UBL file with an element of 10,001 attributes in its extension gets `HAFL-RULES`
-- Limits: KoSIT's validator gives the same findings as `validate` for the copy at level 2,048 (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
-- Limits: KoSIT's validator gives the same findings as `validate` for the copy of 10,000 attributes (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
-- Limits: KoSIT's validator accepts the copy at level 2,049 (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
-- Limits: KoSIT's validator rejects the copy of 10,001 attributes with a processing error (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
-- Findings: a copy with an unknown element whose prefixed name is longer than the 98 bytes libxml2's paths keep gets a `HAFL-XSD` finding located at it, or at its line where the cut splits a character, not a crash
-- Findings: a finding located at a line names the input's line, also where the XML declaration spans lines
-- Findings: a copy with an attached document of 400,000 characters the schema refuses gets a `HAFL-XSD` finding under 1,000 characters
+- D082 Schema; Findings; Rules: an unknown element and an amount written `1,00`, in CII and in UBL: `HAFL-XSD` findings, `fatal`, and no finding of a rule
+- D083 Schema; Findings: an unknown element in a CII invoice, a UBL invoice and a UBL credit note: `HAFL-XSD` located at it
+- D084 Schema; Findings: an invoice of Factur-X MINIMUM and one of EXTENDED that violate their profile's XML Schema: `HAFL-XSD` alone, naming that schema
+- D085 Schema: a text of 11,000,000 characters, longer than libxml2 takes by default: no `HAFL-XSD`
+- D086 Text: a KoSIT file declaring an encoding that Python knows and libxml2 doesn't, `mac-roman`: no `HAFL-XSD`, and valid
+- D087 Text: a KoSIT file whose UTF-8 is declared as `UTF8` or `utf_8`, with a byte order mark and without: the findings of the file declared as `UTF-8`
+- D088 Text: an invoice in UTF-16, with its byte order mark and without: the findings of the same invoice in UTF-8
+- D089 Findings: an unknown element whose prefixed name is longer than the 98 bytes libxml2's paths keep: `HAFL-XSD` located at it
+- D090 Findings: an element Haflinger can't tell from the path libxml2 gives, as the cut splits a character of its name or leaves two siblings the same name: `HAFL-XSD` located at its line
+- D091 Findings: a finding located at a line: the input's line, also where the XML declaration spans lines
+- D092 Findings: an attached document of 400,000 characters the schema refuses, in CII and in UBL: `HAFL-XSD` with a text under 1,000 characters that gives the value's start and how many characters it leaves out
+- D093 Limits: a copy of KoSIT case 01.01a nested 50,000 elements deep: `HAFL-XSD`, not a crash
+- D094 Limits: KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 100, 101 or 2,048: the rules' findings and no `HAFL-` finding
+- D095 Limits: KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 2,049: `HAFL-XSD` alone
+- D096 Limits: KoSIT's 01.01a UBL file with an element of 201 or 10,000 attributes in its extension: valid, with no `HAFL-` finding
+- D097 Limits: KoSIT's 01.01a UBL file with an element of 10,001 attributes in its extension: `HAFL-RULES` alone, `fatal`, with the processor's message that names the limit
+- D098 Limits: KoSIT's validator on the copies at level 2,048 and of 10,000 attributes: the findings of `validate` (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+- D099 Limits: KoSIT's validator on the copy at level 2,049: accepted, where `validate` stops at the XML Schema (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
+- D100 Limits: KoSIT's validator on the copy of 10,001 attributes: rejected with a processing error, as `validate` rejects it with `HAFL-RULES` (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
 
 #### REQ-002-PRS-F012: The German VAT check
 
@@ -396,13 +403,17 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Check: a CII and a UBL file of the KoSIT suite are checked
-- Refusals: each refusal of REQ-002-PRS-F001 tested against the check as against `validate`
-- Schema: a copy with an unknown element gets `HAFL-XSD` findings and nothing else
-- Rules: invoices of Factur-X MINIMUM and BASIC WL that pass their XML Schema, under each spelling of REQ-002-PRS-F003, get one `HAFL-DE-PROFILE` finding each, located at BT-24, and nothing else
-- Schema: an invoice of Factur-X MINIMUM or BASIC WL that fails its profile's XML Schema gets `HAFL-XSD` and no `HAFL-DE-PROFILE`
-- Rules: a copy of KoSIT case 01.01a in CII whose BT-24 names XRechnung 3.0 and Factur-X MINIMUM gets the check's rules, as REQ-002-PRS-F003 chooses XRechnung's
-- Rules: a copy of KoSIT case 01.01a in CII whose BT-24 names no profile is checked like one that names EN 16931
+- D101 Check: KoSIT case 01.01a in CII and in UBL, which states no time of supply: `BR-DE-TMP-32` alone
+- D102 Check; Scope: CEN's UBL credit note, its seller and its buyer in Belgium, without their cities and post codes: the findings of the check's rules
+- D103 Refusals: a `str`, XML that isn't well-formed, a byte order mark that contradicts the declaration, a document type declaration, another root element, the edition of 2026, and more empty elements, digits or characters of a telephone number than REQ-002-PRS-F001 allows: refused with `validate`'s reason
+- D104 Refusals: empty elements whose locations total more than 10,000,000 characters: refused, naming the total
+- D105 Refusals: input larger than `max_size`: refused with `InputTooLargeError`; as large as `max_size`: checked
+- D106 Refusals: a PDF: refused, saying to check the XML that `haflinger.pdf.extract_xml` gives
+- D107 Schema: an unknown element, in CII and in UBL: `HAFL-XSD` findings and nothing else
+- D108 Schema: an invoice of Factur-X MINIMUM and one of BASIC WL that fail their profile's XML Schema: `HAFL-XSD` findings and no `HAFL-DE-PROFILE`
+- D109 Rules: invoices of Factur-X MINIMUM and BASIC WL that pass their XML Schema, under each spelling of REQ-002-PRS-F003: one `HAFL-DE-PROFILE` each and nothing else, `error`, located at BT-24, saying that the profile is no e-invoice under §14(1) UStG and that the rules weren't run
+- D110 Rules: a copy of KoSIT case 01.01a in CII whose BT-24 names XRechnung 3.0 and Factur-X MINIMUM: the findings of the check's rules, and no `HAFL-DE-PROFILE`
+- D111 Rules: a copy of KoSIT case 01.01a in CII whose BT-24 names no profile: the findings of one that names EN 16931
 
 #### REQ-002-PRS-F013: The check's rules
 
@@ -425,13 +436,14 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Stylesheet; Findings: copies of KoSIT case 01.01a in CII and UBL, BT-24 set to `urn:cen.eu:en16931:2017` without BT-72, BG-14 and BG-26 get `BR-DE-TMP-32` with flag `information`, located as the rule locates it
-- Stylesheet; Findings: copies of KoSIT case 01.01a in CII and UBL, BT-24 set to `urn:cen.eu:en16931:2017` without the seller's city and post code get `BR-DE-3` and `BR-DE-4`, each located as the rule locates it
-- Stylesheet; Findings: copies of KoSIT case 01.01a in CII and UBL, BT-24 set to `urn:cen.eu:en16931:2017` without the buyer's city and post code get `BR-DE-8` and `BR-DE-9`, each located as the rule locates it
-- Stylesheet; Findings: a copy of CEN's UBL credit note with BT-112 above 250, without the seller's and the buyer's city and post code, gets the four address findings
-- Findings: the XML of the three files under `ZUGFeRDv2/correct/Mustangproject/` of the ZUGFeRD corpus, of the EN 16931 profile, gets no finding, though the stylesheet finds `BR-DE-21`, `BR-DE-2` and Peppol's rules among them
-- Failure: KoSIT's 01.01a UBL file with an element of 10,001 attributes in its extension (REQ-002-PRS-F011), on which the stylesheet fails, gets `HAFL-RULES` naming the check's rules
-- Stylesheet; Findings: a test fails when one of the five IDs no longer occurs in the vendored stylesheets
+- D112 Stylesheet; Findings: copies of KoSIT case 01.01a in CII and UBL, BT-24 set to `urn:cen.eu:en16931:2017`, without BT-72, BG-14 and BG-26: `BR-DE-TMP-32` alone, `information`, located at the transaction in CII and at the root element in UBL
+- D113 Stylesheet; Findings: copies of KoSIT case 01.01a in CII and UBL, BT-24 set to `urn:cen.eu:en16931:2017`, without the seller's city and post code: `BR-DE-3` and `BR-DE-4`, `fatal`, each located at the party's postal address; without the buyer's: `BR-DE-8` and `BR-DE-9`, the same
+- D114 Stylesheet: an invoice of Factur-X BASIC and one of EXTENDED without a time of supply: `BR-DE-TMP-32`
+- D115 Stylesheet; Findings: a copy of CEN's UBL credit note with BT-112 above 250, without the seller's and the buyer's city and post code: the four address findings
+- D116 Findings: every file of the KoSIT test suite: no finding but `BR-DE-TMP-32`
+- D117 Findings: the XML of the three files under `ZUGFeRDv2/correct/Mustangproject/` of the ZUGFeRD corpus, of the EN 16931 profile: no finding, as the check leaves out XRechnung's own rules
+- D118 Stylesheet; Findings: each of the five IDs in each of the two vendored stylesheets
+- D119 Failure: KoSIT's 01.01a UBL file with an element of 10,001 attributes in its extension (REQ-002-PRS-F011), on which the stylesheet fails: `HAFL-RULES` alone, naming the German VAT check
 
 #### REQ-002-PRS-F014: Exceptions under German law
 
@@ -446,16 +458,17 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Exceptions: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-112 at 250.00 and at -250.00 `EUR` get none of the three findings
-- Exceptions: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-112 at 250.01 and at -250.01 `EUR` get all three findings
-- Exceptions: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-112 at 100.00 `USD` get all three findings
-- Exceptions: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-112 at 100.00 `EUR` with a breakdown of category `K`, and one of `AE`, get all three findings
-- Exceptions: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-112 at 100.00 `EUR` with a line of category `K`, and one of `AE`, get all three findings
-- Not read: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-112 at 100.00 `EUR` with a line whose category isn't read get all three findings
-- Exceptions; Not read: a UBL copy of KoSIT case 01.01a without the time of supply and the buyer's city and post code, without a VAT breakdown, which UBL's XML Schema allows, gets all three findings
-- Exceptions: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code with BT-3 `381` or `386` and BT-112 above 250 get `BR-DE-8` and `BR-DE-9` and no `BR-DE-TMP-32`
-- Not read: copies of KoSIT case 01.01a in CII and UBL without the time of supply and the buyer's city and post code, and without BT-112, which the XML Schema allows, get all three findings
-- Exceptions: a copy of CEN's UBL credit note (BT-3 `381` in `cbc:CreditNoteTypeCode`) with BT-112 above 250, without BG-14 and the buyer's city and post code, gets `BR-DE-8` and `BR-DE-9` and no `BR-DE-TMP-32`
+- D120 Exceptions: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 250.00 and at -250.00 `EUR`: no finding
+- D121 Exceptions: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 250.01 and at -250.01 `EUR`: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
+- D122 Exceptions: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 100.00 `USD`: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
+- D123 Exceptions: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 100.00 `EUR`, with a VAT breakdown or a line of category `K` or `AE`: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
+- D124 Exceptions: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 336.90 `EUR` and BT-3 `381` or `386`: `BR-DE-8` and `BR-DE-9`, and no `BR-DE-TMP-32`
+- D125 Exceptions: a copy of CEN's UBL credit note (BT-3 `381` in `cbc:CreditNoteTypeCode`), BT-112 above 250, without BG-14 and the buyer's city and post code: `BR-DE-8` and `BR-DE-9`, and no `BR-DE-TMP-32`
+- D126 Exceptions: KoSIT case 01.01a, in CII and UBL, without the seller's and the buyer's city and post code, BT-112 at 100.00 `EUR`: `BR-DE-3` and `BR-DE-4` alone
+- D127 Not read: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 100.00 `EUR`, with a line's or the VAT breakdown's category, or the currency, not read: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
+- D128 Not read: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code, BT-112 at 336.90 `EUR` and BT-3 not read: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
+- D129 Not read: KoSIT case 01.01a, in CII and UBL, without the time of supply and the buyer's city and post code and without BT-112, which the XML Schema allows: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
+- D130 Exceptions; Not read: KoSIT case 01.01a in UBL, without the time of supply and the buyer's city and post code, BT-112 at 100.00 `EUR`, without a VAT breakdown, which UBL's XML Schema allows: `BR-DE-TMP-32`, `BR-DE-8` and `BR-DE-9`
 
 #### REQ-002-PRS-F015: What the check states
 
@@ -480,7 +493,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- the docstring against the list of the Description (inspection)
+- D131 the docstring states each point of the Description's list (inspection)
 
 #### REQ-002-PRS-F016: The terms of a finding
 
@@ -499,28 +512,33 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Sources: copies of KoSIT case 01.01a give `BR-CO-16` naming BT-115, BT-112, BT-113 and BT-114, from its text
-- Sources: copies of KoSIT case 01.01a give `BR-CL-01` for a type code of `999` naming BT-3, in CII and UBL
-- Sources: copies of KoSIT case 01.01a give `BR-CL-23` for a unit code of `QQQ` naming BT-129 and BT-130
-- Sources: copies of KoSIT case 01.01a give `HAFL-XSD` for an issue date of `x` naming BT-2
-- Terms; Sources: copies of KoSIT case 01.01a give `HAFL-XSD` for an element outside EN 16931 naming none
-- Sources; Findings: copies of KoSIT case 01.01a give `read_invoice`'s `HAFL-VALUE` for an amount of `x` naming BT-109
-- Sources; Findings: copies of KoSIT case 01.01a give `check_german_vat`'s `BR-DE-TMP-32` naming BT-72, BG-14 and BG-26
-- Sources: copies of KoSIT case 01.01a: a buyer without an electronic address giving `PEPPOL-EN16931-R010` naming BT-49, in CII and UBL
-- Sources: copies of KoSIT case 01.01a: a seller without an electronic address giving `PEPPOL-EN16931-R020` naming BT-34, in CII and UBL
-- Sources: copies of KoSIT case 01.01a: a direct debit (payment means code 59) without a mandate reference giving `PEPPOL-EN16931-R061` naming BT-89, in CII and UBL
-- Sources; Findings: copies of KoSIT case 01.01a give `write_cii`'s refusal for a currency code of `QQQ` holding `BR-CL-04` naming BT-5
-- Sources: an issue date of `BT-5` gives `HAFL-XSD` naming BT-2
-- Sources: an amount of `BT-8 x` gives `HAFL-VALUE` naming BT-109 alone
-- Sources: a second delivery gives `HAFL-DROPPED` naming BG-13
-- Sources: a UBL VAT entry's second `cac:TaxCategory` gives `HAFL-DROPPED` naming BT-118, BT-119, BT-120 and BT-121
-- Terms; Sources: a finding at a supporting document's type code, which only selects the document, names none
-- Time: 20,000 lines with a finding each get their terms in under 6 s, where a walk from the root over every sibling took 14 s
-- Terms: a `Finding` made without `terms` has none
-- Sources: over the KoSIT suite, CEN's UBL credit note and the ZUGFeRD corpus's PDFs that read, a finding at each element KoSIT's reading stylesheet records as the source of a field, or at an attribute's element, names that field (test). The test records its exceptions with their reasons:
+- D132 Terms: a `Finding` made without `terms`: none
+- D133 Terms; Sources: KoSIT case 01.01a with a wrong amount due: `BR-CO-16` names BT-115, BT-112, BT-113 and BT-114, in the order of its text, and no term of its location
+- D134 Terms: a second partial payment amount in Factur-X EXTENDED's payment terms: `HAFL-DROPPED` names BT-X-275
+- D135 Sources: an invoice type code of `999`, in CII and UBL: `BR-CL-01`, whose text names no term, names BT-3
+- D136 Sources: a unit code of `QQQ`: `BR-CL-23`, located at the quantity, names BT-129 and BT-130
+- D137 Terms: an electronic address with the scheme `QQ`: `BR-CL-25` names BT-49 and its scheme, BT-49-1
+- D138 Terms: a line period that ends before it starts: `BR-30`, whose text names BT-134 and BT-135 twice, names each once
+- D139 Sources: a buyer without an electronic address, a seller without one, and a direct debit (payment means code 59) without a mandate reference, in CII and UBL: `PEPPOL-EN16931-R010` names BT-49, `PEPPOL-EN16931-R020` BT-34 and `PEPPOL-EN16931-R061` BT-89
+- D140 Sources: an issue date of `x`: `HAFL-XSD` names BT-2
+- D141 Terms; Sources: an element outside EN 16931: `HAFL-XSD` names none
+- D142 Terms; Sources: a finding at a supporting document's type code, which only selects the document: names none
+- D143 Sources: a BT-24 that names no profile, or none: `HAFL-PROFILE` names BT-24
+- D144 Sources: an invoice of Factur-X MINIMUM or BASIC WL: `check_german_vat`'s `HAFL-DE-PROFILE` names BT-24
+- D145 Terms; Sources: a finding located at `line n`, and `HAFL-RULES`, located at the root: name none
+- D146 Sources: values that look like a term, an issue date of `BT-5` and an amount of `BT-8 x`: `HAFL-XSD` names BT-2 alone, `HAFL-VALUE` BT-109 alone
+- D147 Sources: a second delivery: `HAFL-DROPPED` names BG-13
+- D148 Sources: a UBL VAT entry's second `cac:TaxCategory`: `HAFL-DROPPED` names BT-118, BT-119, BT-120 and BT-121
+- D149 Sources: over the KoSIT suite, CEN's UBL credit note and the ZUGFeRD corpus's PDFs that read: a finding at each element KoSIT's reading stylesheet records as the source of a field, or at an attribute's element, names that field, but for the exceptions the test records with their reasons:
   - where KoSIT names another element than reading takes the field from (BT-23 and BT-24 in UBL, at the root; BT-9 in CII, at `ram:DueDateDateTime` instead of its `udt:DateTimeString`);
   - where KoSIT reads more than reading does (BT-122 in UBL, for BT-18's document, which it reads as a supporting document too, REQ-003-PRS-F005);
   - and the extension's sub-lines, which the model doesn't hold.
+- D150 Sources; Findings: an amount of `x`: `read_invoice`'s `HAFL-VALUE` names BT-109
+- D151 Sources; Findings: KoSIT case 01.01a: `check_german_vat`'s `BR-DE-TMP-32` names BT-72, BG-14 and BG-26
+- D152 Sources; Findings: a currency code of `QQQ`: `write_cii`'s refusal holds `BR-CL-04` naming BT-5
+- D153 Findings: an XML whose BT-112 is one cent off: the refusal of `embed` holds `BR-CO-15` naming BT-112, BT-109 and BT-110
+- D154 Findings: a written invoice too large to read again: its `HAFL-XSD` finding names none
+- D155 Time: 20,000 lines with a finding each: their terms in under 6 s
 
 ## PRS — Non-Functional
 
@@ -532,10 +550,10 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- no artefact or setting makes Saxon or lxml fetch anything beyond the vendored files (inspection: a test that blocks the network can't reach Saxon, which runs native code)
-- the package contains every artefact it uses (inspection)
-- the tests run without network access
-- the corpus report runs without network access
+- D156 a stylesheet that fetches a URL, `http` or `https`: refused by Saxon before any connection
+- D157 no artefact or setting makes Saxon or lxml fetch anything beyond the vendored files; a test that blocks the network can't reach Saxon, which runs native code (inspection)
+- D158 the package contains every artefact it uses, and installing it downloads nothing but it and its dependencies (inspection)
+- D159 the tests and the corpus report run without network access (inspection)
 
 #### REQ-002-PRS-NF002: Speed
 
@@ -550,7 +568,14 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Validation; 61.1 MB invoice; German VAT check: a benchmark run against the KoSIT suite and the ZUGFeRD corpus, the first validation measured in a fresh process per rule set, its figures and the 61.1 MB invoice's time and peak memory recorded with the release, together with the machine they ran on (processor, Python version)
+- D160 Validation: the first validation with each rule set, in a fresh process, compiling it included: at most 2 s (benchmark)
+- D161 Validation: a file of the KoSIT test suite, once its rule set is compiled: at most 50 ms (benchmark)
+- D162 Validation: the 25.7 MB Peppol invoice: at most 30 s (benchmark)
+- D163 61.1 MB invoice: the 61.1 MB Peppol invoice: at most 60 s, its peak memory measured (benchmark)
+- D164 German VAT check: a file of the KoSIT test suite, after the check's first call: at most 50 ms (benchmark)
+- D165 Machine: the figures recorded with the release, together with the machine they ran on (processor, Python version) (benchmark)
+- D166 Validation; German VAT check: the benchmark without the ZUGFeRD corpus: names the machine, measures the first validation with each of the 15 rule sets and the German VAT check, and skips the two Peppol invoices
+- D167 61.1 MB invoice: the benchmark on a large invoice: gives the peak memory of the calling process and of the rules' worker
 
 #### REQ-002-PRS-NF003: Traceable to a release
 
@@ -560,7 +585,9 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- inspection of the provenance of each source
+- D168 each vendored source, of official artefacts and of test files: a README that names its source, release, commit and licence
+- D169 each vendored source of official artefacts: its licence file next to it, and its licence in the package's `THIRD-PARTY-NOTICES`
+- D170 each README's release, commit and, for a release asset, SHA-256 are those its files came from (inspection)
 
 #### REQ-002-PRS-NF004: Time limit
 
@@ -573,26 +600,26 @@ The personas are [REQ-001's](req-001-core.md#personas).
   - When `timeout` passes while the call still waits for its turn, the worker SHALL be left to the other call.
 - **Refusal**:
   - Either way (**Limit**), `validate` and `check_german_vat` SHALL raise `haflinger.TimeLimitError`, a subclass of `InvoiceReadError`, and `write_cii` and `embed` `InvoiceWriteError` (REQ-004-PRS-F001, REQ-004-PRS-F007), with a reason that says the rules took longer than the limit and names it.
-  - No other refusal SHALL be a `TimeLimitError`: a worker that dies, can't be started or doesn't stop raises `InvoiceReadError`, from `write_cii` and `embed` `InvoiceWriteError` (REQ-002-PRS-NF005).
+  - No other refusal of these calls SHALL be a `TimeLimitError`: a worker that dies, can't be started or doesn't stop raises `InvoiceReadError`, from `write_cii` and `embed` `InvoiceWriteError` (REQ-002-PRS-NF005).
 - **Invalid**: A `timeout` (a `bool` included) that isn't such a number of seconds, or, where no `timeout` is given, a `HAFLINGER_RULES_TIMEOUT` that isn't one, SHALL be refused with `InvoiceReadError`, from `write_cii` and `embed` `InvoiceWriteError`, with a reason that names it, before the rules run.
 
 **Related URS**: REQ-002-URS-NF004 | **Rationale**: The default lies well above the largest real invoice's time (the 61.1 MB invoice of REQ-002-PRS-NF002 validated in 18.5 s on the development machine; a usual invoice takes milliseconds) and below what hostile input takes. A caller that validates invoices of tens of megabytes on a slower machine passes a higher one. A limit must leave room for starting the worker and compiling a rule set, up to about 1 s, which it includes; a year is longer than any validation, and the platform's own limits on waiting lie beyond it. The variable lets a host set the limit without code. A time limit passed is no verdict on the invoice, which may validate on a later try or with a higher limit: a class of its own lets a caller retry it or say so, without matching the reason's text; for writing, no caller has asked for one.
 
 **Definition of Done**:
 
-- Limit; Refusal: a crafted UBL invoice of 16,000 distinct `cbc:PaymentID` (about 5 s) with `timeout=0.5` is refused within 1.5 s, naming the limit, and the next call validates a KoSIT file
-- Limit; Refusal: the same holds for `write_cii` with a `timeout` too short for its rules: it is refused within 1.5 s, naming the limit, and the next call validates a KoSIT file
-- Limit; Refusal: the same holds for `embed` with a `timeout` too short for its rules: it is refused within 1.5 s, naming the limit, and the next call validates a KoSIT file
-- Limit; Refusal: the same holds for `check_german_vat` with a `timeout` too short for its stylesheet's first compile in a fresh worker: it is refused within 1.5 s, naming the limit, and the next call validates a KoSIT file
-- Default: `HAFLINGER_RULES_TIMEOUT` sets the default
-- Default; Invalid: an explicit `timeout` overrides `HAFLINGER_RULES_TIMEOUT`, an invalid variable included
-- Limit; Refusal: a call that waits behind another thread's slow call past its own `timeout` is refused while the other call goes on
-- Refusal: each refusal of `validate` and `check_german_vat` for the time limit, waiting included, is a `TimeLimitError`
-- Refusal: a refusal of `validate` and `check_german_vat` for a worker that dies isn't a `TimeLimitError`
-- Refusal: a refusal of `validate` and `check_german_vat` for an invalid `timeout` isn't a `TimeLimitError`
-- Invalid: `0`, `-1`, `nan`, `inf`, `1e10`, `10**400`, `True` and `"60"` as `timeout` are refused
-- Invalid: `abc`, `0` and `1e10` as the variable `HAFLINGER_RULES_TIMEOUT` are refused
-- Argument; Invalid: a year (31,536,000 s) is accepted
+- D171 Limit; Refusal: a UBL invoice of 16,000 distinct `cbc:PaymentID` (about 5 s) with `timeout=0.5`: `TimeLimitError` within 1.5 s, naming the limit, the worker killed, and the next call validates
+- D172 Limit; Refusal: `check_german_vat` with a `timeout` too short to start the worker and compile its stylesheet: `TimeLimitError` within 1.5 s, naming the limit, and the next call checks
+- D173 Limit; Refusal: `write_cii` and `embed` with a `timeout` too short to start the worker and compile their rules: `InvoiceWriteError` within 1.5 s, naming the limit, and the next call succeeds
+- D174 Limit; Refusal: `validate` and `check_german_vat` waiting behind another thread's slow call past their `timeout`: `TimeLimitError`, while the other call goes on to its findings
+- D175 Refusal: a worker that dies, during a call or while it takes the request, and a worker or helper thread that can't be started: `InvoiceReadError`, no `TimeLimitError`
+- D176 Refusal: `TimeLimitError`: a subclass of `InvoiceReadError`
+- D177 Default: `HAFLINGER_RULES_TIMEOUT` at 0.5, set between two calls: the limit of a call without `timeout`
+- D178 Default: without the variable: 60 s
+- D179 Default; Invalid: an explicit `timeout`: overrides `HAFLINGER_RULES_TIMEOUT`, a valid and an invalid one
+- D180 Argument; Default: a year (31,536,000 s), as `timeout` and as `HAFLINGER_RULES_TIMEOUT`: accepted
+- D181 Invalid; Refusal: `0`, `-1`, `nan`, `inf`, `1e10`, `10**400`, a year and half a second, `True` and `"60"` as the `timeout` of `validate` and `check_german_vat`: `InvoiceReadError` naming it, no `TimeLimitError`
+- D182 Invalid: the same as the `timeout` of `write_cii` and `embed`: `InvoiceWriteError` naming it
+- D183 Invalid: `abc`, `0`, `-1`, `nan`, `inf`, `1e10` and a number of 401 digits as `HAFLINGER_RULES_TIMEOUT`: refused naming it, by `validate` and `check_german_vat` with `InvoiceReadError` and by `write_cii` with `InvoiceWriteError`
 
 #### REQ-002-PRS-NF005: Rules in a worker process
 
@@ -616,33 +643,36 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Definition of Done**:
 
-- Worker process: in a fresh interpreter, `saxonche` isn't in `sys.modules` after `validate`, `check_german_vat`, `write_cii` and `embed`
-- Lifetime: a worker killed between calls is replaced, and the next call validates
-- Failure: a worker killed during a call gives the refusal saying that it died
-- Fork: a child forked after a validation validates with the same findings and with a worker of its own
-- Fork: a child forked while another thread waits on the worker validates with the same findings and with a worker of its own
-- Fork: a child forked while the worker starts holds none of its pipes
-- Turns: 8 threads validating different KoSIT files at once each get their own file's findings
-- Logging: an invoice that makes Saxon print to stderr leaves the text in the `haflinger` log
-- Early end: a call interrupted by a signal handler's exception, at any moment of hundreds tried, in the XML Schema check (REQ-002-PRS-F011) too, leaves the next call its own findings within its time limit
-- Early end: an exception at any step of a process's first call, threading's own code included, reaches the caller as it is and leaves the next call its own findings within its time limit
-- Early end: a slow call interrupted after 1 s leaves the next call its findings within 2 s
-- Lifetime: with `HAFLINGER_WORKER_IDLE` at 1, the worker has ended 3 s after its last reply and the next call validates with a new one
-- Lifetime: with `HAFLINGER_WORKER_IDLE` at 3, a call of several seconds keeps its worker, the idle time counting from its reply
-- Idle time: with `HAFLINGER_WORKER_IDLE` at 0, the worker still runs 3 s after its last reply
-- Idle time: an invalid `HAFLINGER_WORKER_IDLE` is refused, naming it
-- Helper threads: a call whose helper thread ended before taking its request gets its findings
-- Helper threads: a helper started beside the one kept ends with its worker within two seconds of its last request
-- Failure: a worker killed while it takes a request is reported as having died
-- Failure: a helper thread that can't be started is refused
-- Failure: a stylesheet that doesn't compile is refused, not a finding
-- Failure: a worker that can't be started is refused, not a finding
-- Early end: a call whose deadline has passed before it sends anything leaves the worker running
-- Open files: validation works with more than 1,024 files open
-- Import path: a caller that finds Haflinger on an import path of its own has a worker that uses the same
-- Bytecode cache: the worker of a caller that writes no bytecode writes none
-- Bytecode cache: the worker of a caller with a cache prefix writes its bytecode below it
-- Exchange: inspection that no `pickle` crosses the boundary
+- D184 Worker process: `validate`, `check_german_vat`, `write_cii` and `embed` in a fresh interpreter: `saxonche` isn't in `sys.modules` after them
+- D185 Worker process; Lifetime: importing Haflinger and reading an invoice in a fresh interpreter: neither `saxonche` loaded nor a worker started
+- D186 Exchange: no `pickle` crosses the boundary (inspection)
+- D187 Lifetime: `HAFLINGER_WORKER_IDLE` at 1: the worker has ended 3 s after its last reply, and the next call validates with a new one
+- D188 Lifetime: `HAFLINGER_WORKER_IDLE` at 3 and a call of several seconds: its worker is the one of the call before, and still runs 1.5 s after the reply, from which the idle time counts
+- D189 Lifetime: a worker killed between calls: replaced, and the next call validates
+- D190 Idle time: `HAFLINGER_WORKER_IDLE` at 0, and not set: the worker still runs 3 s after its last reply
+- D191 Idle time: without the variable: 300 s
+- D192 Idle time: `HAFLINGER_WORKER_IDLE` at 0 for one call and at 1 for the next: the worker ends, as the last call's value counts
+- D193 Idle time: `abc`, `-1`, `nan`, `inf`, `1e10`, a year and half a second, and a number of 401 digits as `HAFLINGER_WORKER_IDLE`: refused naming it, by `validate` and `check_german_vat` with `InvoiceReadError` and by `write_cii` with `InvoiceWriteError`
+- D194 Idle time: a year (31,536,000 s) as `HAFLINGER_WORKER_IDLE`: accepted
+- D195 Helper threads: a call whose helper thread ended before taking its request: gets its findings
+- D196 Helper threads: a helper thread started beside the one kept: ends within two seconds of its last request, and its worker with it
+- D197 Turns: 8 threads validating at once, different KoSIT files, valid ones among copies with a wrong total, and copies that fail the XML Schema: each gets its own file's findings
+- D198 Early end: a signal handler's exception 1 s into a slow call: reaches the caller as it is, and the next call gets its own findings within 2 s; so does one made once the slow call's rules would have ended
+- D199 Early end: an exception at any step of a call, in the XML Schema check (REQ-002-PRS-F011) too: leaves the next call its own findings within its time limit
+- D200 Early end: an exception at any step of a process's first call, `threading`'s own code included: reaches the caller as it is, and leaves the next call its own findings and new threads able to start
+- D201 Early end: a call whose deadline has passed before it sends anything: leaves the worker running
+- D202 Import path: a caller that finds Haflinger on an import path of its own: its worker runs that Haflinger
+- D203 Bytecode cache: a caller that writes no bytecode: its worker writes none
+- D204 Bytecode cache: a caller with a cache prefix: its worker's bytecode is below it
+- D205 Failure: a worker killed during a call, or while it takes the request: refused, saying that it died, and the next call validates with a new one
+- D206 Failure: a worker that writes to stderr during a call and dies: the refusal holds what it wrote during that call
+- D207 Failure: a worker that can't be started: refused, saying so, by `validate` with `InvoiceReadError` and by `write_cii` with `InvoiceWriteError` and no findings
+- D208 Failure: a helper thread that can't be started: refused, saying so, and the next call validates
+- D209 Failure: a stylesheet that doesn't compile, or isn't there: refused, saying so, not reported as a failure on the invoice, and the worker runs the next
+- D210 Open files: validation with more than 1,024 files open: works
+- D211 Logging: a stylesheet that makes Saxon print to stderr: the text is in the `haflinger` log
+- D212 Fork: a child forked after a validation, and one forked while another thread waits on the worker: each validates with the same findings and a worker of its own, and the parent keeps its worker
+- D213 Fork: a child forked while the worker starts, and one forked while it runs: hold none of its pipes
 
 ## Acceptance Criteria
 

@@ -138,6 +138,7 @@ def test_cii_vat_total_without_currency_is_bt_110() -> None:
 
 
 # REQ-003-D034
+# REQ-002-D022
 def test_cii_vat_total_in_a_third_currency_is_dropped(
     selects: Callable[[bytes, str], Element],
 ) -> None:
@@ -446,12 +447,14 @@ def test_refuses_other_root_elements(data: bytes) -> None:
 
 
 # REQ-003-D176
+# REQ-002-D071
 @pytest.mark.parametrize("data", [CII, UBL], ids=["cii", "ubl"])
 def test_refuses_another_edition(data: bytes) -> None:
     assert "2026" in refusal(edit(data, XRECHNUNG_ID, OTHER_EDITION))
 
 
 # REQ-003-D176
+# REQ-002-D073, REQ-002-D074, REQ-002-D075, REQ-002-D076
 @pytest.mark.parametrize(
     ("data", "written"),
     [
@@ -464,6 +467,7 @@ def test_refuses_another_edition(data: bytes) -> None:
         (CII, OTHER_EDITION + b"<ram:X/>"),
         (UBL, OTHER_EDITION + b"<cbc:X/>"),
         (CII, b"urn:cen.eu:en16931:<ram:X>2026</ram:X>"),
+        (UBL, b"urn:cen.eu:en16931:<cbc:X>2026</cbc:X>"),
         (CII, XRECHNUNG_ID + b"<!--x-->" + OTHER_EDITION),
         (UBL, XRECHNUNG_ID + b"<!--x-->" + OTHER_EDITION),
     ],
@@ -473,6 +477,7 @@ def test_refuses_another_edition(data: bytes) -> None:
         "cii-before-an-element",
         "ubl-before-an-element",
         "cii-within-an-element",
+        "ubl-within-an-element",
         "cii-after-a-comment",
         "ubl-after-a-comment",
     ],
@@ -484,6 +489,7 @@ def test_refuses_another_edition_in_any_bt_24_anywhere(data: bytes, written: byt
     assert "the invoice follows EN 16931-1:2026 (BT-24 'urn:cen.eu:en16931:" in reason
 
 
+# REQ-002-D078
 def test_a_refusal_for_another_edition_quotes_bt_24_shortened() -> None:
     """REQ-002-PRS-F009: BT-24's whole text can be megabytes long."""
     reason = refusal(edit(CII, XRECHNUNG_ID, OTHER_EDITION + b"<ram:X/>" + b"a" * 2_000_000))
@@ -491,6 +497,7 @@ def test_a_refusal_for_another_edition_quotes_bt_24_shortened() -> None:
     assert len(reason) < 1000
 
 
+# REQ-002-D079
 def test_reads_an_invoice_that_names_no_edition_as_2017() -> None:
     result = read_invoice(edit(CII, XRECHNUNG_ID, b"urn:example:other"))
     assert result.invoice.specification_id == "urn:example:other"
@@ -860,6 +867,7 @@ def test_a_value_holding_elements_is_malformed() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", "BT-1")]
 
 
+# REQ-002-D077
 @pytest.mark.parametrize("data", [CII, UBL], ids=["cii", "ubl"])
 def test_any_year_after_the_prefix_is_an_edition(data: bytes) -> None:
     reason = refusal(data.replace(XRECHNUNG_ID, b"urn:cen.eu:en16931:2026-01#compliant#x", 1))
@@ -1241,6 +1249,7 @@ def test_every_value_holding_elements_is_malformed(
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", term)]
 
 
+# REQ-002-D022
 @pytest.mark.parametrize(
     ("syntax", "name"),
     [("uncefact", b"ram:Name"), ("ubl", b"cbc:Name")],
@@ -1553,11 +1562,13 @@ def encoded(name: str, codec: str) -> bytes:
 
 
 # REQ-003-D184
+# REQ-002-D088
 @pytest.mark.parametrize("mark", ["", "\ufeff"], ids=["without-bom", "with-bom"])
 @pytest.mark.parametrize("codec", ["utf-16-le", "utf-16-be"])
 def test_reads_utf_16_by_its_first_bytes(codec: str, mark: str) -> None:
     data = mark.encode(codec) + encoded("UTF-16", codec)
     assert read_invoice(data) == read_invoice(CII)
+    assert validate(data) == validate(CII)
 
 
 # REQ-003-D184
@@ -1569,6 +1580,7 @@ def test_refuses_utf_16_under_another_name_and_utf_32(name: str, codec: str) -> 
 
 
 # REQ-003-D179
+# REQ-002-D087
 @pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"], ids=["without-bom", "with-bom"])
 @pytest.mark.parametrize("name", [b"UTF8", b"utf_8"])
 def test_reads_utf_8_declared_by_another_name(name: bytes, bom: bytes) -> None:
@@ -4362,6 +4374,7 @@ def test_an_attached_document_not_written_as_base64_is_missing(
 
 
 # REQ-003-D085
+# REQ-002-D092
 @ATTACHED
 def test_findings_on_a_large_attachment_show_neither_its_content_nor_a_long_file_name(
     attached: Callable[..., bytes],
@@ -4375,6 +4388,9 @@ def test_findings_on_a_large_attachment_show_neither_its_content_nor_a_long_file
     findings = (*read_invoice(data).findings, *validate(data))
     assert {"HAFL-VALUE", "HAFL-XSD"} <= {finding.rule for finding in findings}
     assert all(len(finding.text) < 1_000 for finding in findings), findings
+    (quoted, *_) = [finding.text for finding in findings if finding.rule == "HAFL-XSD"]
+    assert "'JVBEJVBE" in quoted
+    assert " characters left out)" in quoted
 
 
 # REQ-003-D086
@@ -5185,6 +5201,7 @@ def test_a_payment_term_with_a_partial_amount_and_a_discount_is_a_schedule(
 
 
 # REQ-003-D148
+# REQ-002-D134
 def test_a_second_partial_amount_is_left_out() -> None:
     second = b"<ram:PartialPaymentAmount>100.00</ram:PartialPaymentAmount>"
     term = TERM_WITH_DISCOUNT.replace(second, second + second.replace(b"100", b"200"))

@@ -15,6 +15,7 @@ CEN_TESTS = ROOT / "tests/data/cen-en16931/test"
 VEFA = "{http://difi.no/xsd/vefa/validator/1.0}"
 
 
+# REQ-002-D059
 @pytest.mark.parametrize("path", sorted(SUITE.rglob("*.xml")), ids=lambda path: path.name)
 def test_every_kosit_file_is_valid(path: Path) -> None:
     findings = validate(path.read_bytes())
@@ -38,6 +39,7 @@ def test_cens_tests_are_there() -> None:
     assert len(CEN) == 1140
 
 
+# REQ-002-D054, REQ-002-D060
 @pytest.mark.parametrize("test", [test for _, test in CEN], ids=[name for name, _ in CEN])
 def test_cens_expectations_are_met(test: Element) -> None:
     """Each rule an `<error>` or `<warning>` names fails, as often as its `number` says (once at

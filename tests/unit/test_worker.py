@@ -67,42 +67,57 @@ def no_variable(monkeypatch: pytest.MonkeyPatch) -> None:
 # REQ-002-PRS-NF004: the time limit
 
 
+# REQ-002-D017, REQ-002-D171
 def test_validate_gives_up_after_its_timeout() -> None:
+    validate(CII.read_bytes())
+    pid = _saxon.worker_pid()
+    assert pid is not None
     start = time.monotonic()
     with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
         validate(SLOW, timeout=0.5)
     assert time.monotonic() - start < 1.5
+    assert _gone_within(pid, 1)  # killed, not left to its rules
     assert is_valid(validate(CII.read_bytes()))
 
 
+# REQ-002-D172
 def test_check_german_vat_gives_up_after_its_timeout() -> None:
     """Its stylesheet is quick on `SLOW`, whose cost lies in CEN's rules; compiling it in a new
     worker isn't."""
     _saxon.clear_caches()
+    start = time.monotonic()
     with pytest.raises(TimeLimitError, match=r"took longer than 0\.05 s"):
         check_german_vat(CII.read_bytes(), timeout=0.05)
+    assert time.monotonic() - start < 1.5
     assert isinstance(check_german_vat(CII.read_bytes()), tuple)
 
 
 # REQ-004-D013
+# REQ-002-D173
 def test_write_cii_gives_up_after_its_timeout() -> None:
     _saxon.clear_caches()  # starting the worker and compiling the rules count against the limit
+    start = time.monotonic()
     with pytest.raises(InvoiceWriteError, match=r"took longer than 0\.05 s") as error:
         write_cii(INVOICE, timeout=0.05)
+    assert time.monotonic() - start < 1.5
     assert error.value.document is not None
     assert error.value.findings == ()
     assert write_cii(INVOICE)
 
 
 # REQ-004-D142
+# REQ-002-D173
 def test_embed_gives_up_after_its_timeout() -> None:
     xml = write_cii(INVOICE)
     _saxon.clear_caches()
+    start = time.monotonic()
     with pytest.raises(InvoiceWriteError, match=r"took longer than 0\.05 s"):
         embed(PDFA.read_bytes(), xml, timeout=0.05)
+    assert time.monotonic() - start < 1.5
     assert embed(PDFA.read_bytes(), xml)
 
 
+# REQ-002-D177
 def test_the_variable_sets_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(VARIABLE, "0.5")
     start = time.monotonic()
@@ -111,6 +126,13 @@ def test_the_variable_sets_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
     assert time.monotonic() - start < 1.5
 
 
+# REQ-002-D178, REQ-002-D191
+def test_the_defaults_without_the_variables() -> None:
+    assert _saxon.time_limit() == 60
+    assert _saxon.idle_time() == 300
+
+
+# REQ-002-D179
 def test_an_explicit_timeout_overrides_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(VARIABLE, "60")
     with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
@@ -122,6 +144,7 @@ def test_an_explicit_timeout_overrides_the_variable(monkeypatch: pytest.MonkeyPa
 INVALID = [0, -1, float("nan"), float("inf"), 1e10, 10**400, 31_536_000.5, True, "60"]
 
 
+# REQ-002-D017, REQ-002-D181
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_validate_refuses_an_invalid_timeout(timeout: Any) -> None:
     with pytest.raises(InvoiceReadError, match="timeout") as refused:
@@ -129,6 +152,7 @@ def test_validate_refuses_an_invalid_timeout(timeout: Any) -> None:
     assert not isinstance(refused.value, TimeLimitError)
 
 
+# REQ-002-D181
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_check_german_vat_refuses_an_invalid_timeout(timeout: Any) -> None:
     with pytest.raises(InvoiceReadError, match="timeout") as refused:
@@ -137,6 +161,7 @@ def test_check_german_vat_refuses_an_invalid_timeout(timeout: Any) -> None:
 
 
 # REQ-004-D014, REQ-004-D016
+# REQ-002-D182
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_write_cii_refuses_an_invalid_timeout_before_writing(timeout: Any) -> None:
     with pytest.raises(InvoiceWriteError, match="timeout") as error:
@@ -146,21 +171,26 @@ def test_write_cii_refuses_an_invalid_timeout_before_writing(timeout: Any) -> No
 
 
 # REQ-004-D126
+# REQ-002-D182
 @pytest.mark.parametrize("timeout", INVALID, ids=repr)
 def test_embed_refuses_an_invalid_timeout(timeout: Any) -> None:
     with pytest.raises(InvoiceWriteError, match="timeout"):
         embed(PDFA.read_bytes(), write_cii(INVOICE), timeout=timeout)
 
 
+# REQ-002-D183
 @pytest.mark.parametrize("value", ["abc", "0", "-1", "nan", "inf", "1e10", "1" + "0" * 400])
 def test_an_invalid_variable_is_refused(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(VARIABLE, value)
     with pytest.raises(InvoiceReadError, match=VARIABLE):
         validate(CII.read_bytes())
+    with pytest.raises(InvoiceReadError, match=VARIABLE):
+        check_german_vat(CII.read_bytes())
     with pytest.raises(InvoiceWriteError, match=VARIABLE):
         write_cii(INVOICE)
 
 
+# REQ-002-D174
 def test_a_call_waiting_behind_a_slow_one_gives_up_alone() -> None:
     """The wait for another thread's call counts against the limit; the other call goes on."""
     with ThreadPoolExecutor(1) as pool:
@@ -173,6 +203,7 @@ def test_a_call_waiting_behind_a_slow_one_gives_up_alone() -> None:
         assert "UBL-SR-44" in {finding.rule for finding in slow.result()}
 
 
+# REQ-002-D174
 def test_a_german_vat_check_waiting_behind_a_slow_call_gives_up_alone() -> None:
     """REQ-002-PRS-NF004: for check_german_vat too, the wait is a time limit passed."""
     with ThreadPoolExecutor(1) as pool:
@@ -188,6 +219,7 @@ def test_a_german_vat_check_waiting_behind_a_slow_call_gives_up_alone() -> None:
 # REQ-002-PRS-NF005: the worker process
 
 
+# REQ-002-D184
 def test_the_caller_never_imports_saxon() -> None:
     script = f"""
 import sys
@@ -204,6 +236,7 @@ assert "saxonche" not in sys.modules, "saxonche loaded"
     subprocess.run([sys.executable, "-c", script], check=True)  # noqa: S603
 
 
+# REQ-002-D189
 def test_a_worker_killed_between_calls_is_replaced() -> None:
     validate(CII.read_bytes())
     pid = _saxon.worker_pid()
@@ -226,6 +259,7 @@ def _ended(pid: int) -> bool:
         return True
 
 
+# REQ-002-D017, REQ-002-D175, REQ-002-D205
 def test_a_worker_killed_during_a_call_is_reported() -> None:
     validate(CII.read_bytes())
     pid = _saxon.worker_pid()
@@ -241,6 +275,7 @@ def test_a_worker_killed_during_a_call_is_reported() -> None:
     assert is_valid(validate(CII.read_bytes()))
 
 
+# REQ-002-D212
 def test_a_forked_child_starts_its_own_worker(tmp_path: Path) -> None:
     """Also when another thread of the parent is in a call at the fork, which holds the lock."""
     slow = tmp_path / "slow.xml"
@@ -276,6 +311,7 @@ assert results and _saxon.worker_pid() == parent, "the parent's call or worker w
     subprocess.run([sys.executable, "-c", script], check=True, timeout=120)  # noqa: S603
 
 
+# REQ-002-D197
 def test_threads_each_get_their_own_findings() -> None:
     files = sorted(SUITE.glob("*.xml"))[:8]
     expected = [validate(path.read_bytes()) for path in files]
@@ -299,19 +335,26 @@ def artefacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]
     _saxon.clear_caches()
 
 
+def _logged(caplog: pytest.LogCaptureFixture, text: str) -> None:
+    """Wait until `text`, which a thread of its own reads from the worker's stderr, is logged."""
+    deadline = time.monotonic() + 5
+    while text not in caplog.text and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert text in caplog.text
+
+
+# REQ-002-D211
 def test_what_saxon_prints_goes_to_logging(
     artefacts: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG, logger="haflinger")
     (result,) = _saxon.transform(b"<x/>", "message.xsl", timeout=10)
     assert result.endswith(b"<r/>")
-    deadline = time.monotonic() + 5
-    while "a message on stderr" not in caplog.text and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert "a message on stderr" in caplog.text
+    _logged(caplog, "a message on stderr")
     assert all(record.name.startswith("haflinger") for record in caplog.records)
 
 
+# REQ-002-D180
 def test_a_year_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     assert is_valid(validate(CII.read_bytes(), timeout=31_536_000))
     monkeypatch.setenv(VARIABLE, "31536000")
@@ -328,6 +371,7 @@ def _gone_within(pid: int, seconds: float) -> bool:
     return _ended(pid)
 
 
+# REQ-002-D187
 def test_an_idle_worker_ends_and_the_next_call_starts_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -341,6 +385,7 @@ def test_an_idle_worker_ends_and_the_next_call_starts_one(
     assert _saxon.worker_pid() not in (None, pid)
 
 
+# REQ-002-D190
 @pytest.mark.parametrize("value", ["0", None], ids=["0", "default"])
 def test_a_worker_stays_without_an_idle_time_passed(
     value: str | None, monkeypatch: pytest.MonkeyPatch
@@ -354,6 +399,19 @@ def test_a_worker_stays_without_an_idle_time_passed(
     assert _saxon.worker_pid() == pid
 
 
+# REQ-002-D192
+def test_the_last_calls_idle_time_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(IDLE, "0")
+    validate(CII.read_bytes())
+    pid = _saxon.worker_pid()
+    assert pid is not None
+    monkeypatch.setenv(IDLE, "1")
+    validate(CII.read_bytes())
+    assert _saxon.worker_pid() == pid
+    assert _gone_within(pid, 3)
+
+
+# REQ-002-D188
 def test_a_call_longer_than_the_idle_time_keeps_its_worker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -374,6 +432,7 @@ def test_a_call_longer_than_the_idle_time_keeps_its_worker(
     assert _saxon.worker_pid() == pid
 
 
+# REQ-002-D193
 @pytest.mark.parametrize(
     "value", ["abc", "-1", "nan", "inf", "1e10", "31536000.5", "1" + "0" * 400]
 )
@@ -387,6 +446,7 @@ def test_an_invalid_idle_time_is_refused(value: str, monkeypatch: pytest.MonkeyP
         write_cii(INVOICE)
 
 
+# REQ-002-D194
 def test_an_idle_time_of_a_year_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(IDLE, "31536000")
     assert is_valid(validate(CII.read_bytes()))
@@ -396,6 +456,7 @@ class _InterruptedError(Exception):
     pass
 
 
+# REQ-002-D198
 @pytest.mark.timeout(method="thread")  # its own SIGALRM
 def test_a_call_ended_by_a_signal_leaves_no_reply_behind() -> None:
     """As an RQ job timeout does, with SIGALRM: the next call gets its own findings."""
@@ -406,6 +467,7 @@ def test_a_call_ended_by_a_signal_leaves_no_reply_behind() -> None:
     assert validate(CII.read_bytes()) == expected
 
 
+# REQ-002-D198
 @pytest.mark.timeout(method="thread")  # its own SIGALRM
 def test_a_slow_call_ended_by_a_signal_doesnt_hold_up_the_next() -> None:
     """Its rules would run about 4 s more; the next call doesn't wait for them."""
@@ -438,6 +500,35 @@ BROKEN = """<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" ver
 </xsl:stylesheet>"""
 
 
+LOOP = """<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">
+  <xsl:template match="/"><xsl:message>before it died</xsl:message>
+    <xsl:value-of select="sum(for $i in 1 to 100000000 return $i mod 7)"/></xsl:template>
+</xsl:stylesheet>"""
+
+
+# REQ-002-D206
+def test_a_worker_that_dies_is_refused_with_what_it_wrote(
+    artefacts: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """What it wrote to stderr during that call; a line of the call before, once logged, isn't
+    part of it."""
+    caplog.set_level(logging.DEBUG, logger="haflinger")
+    (artefacts / "loop.xsl").write_text(LOOP, encoding="utf-8")
+    _saxon.transform(b"<x/>", "message.xsl", timeout=10)
+    _logged(caplog, "a message on stderr")
+    pid = _saxon.worker_pid()
+    assert pid is not None
+    killer = threading.Timer(1.5, os.kill, (pid, signal.SIGKILL))
+    killer.start()
+    try:
+        with pytest.raises(_saxon.WorkerError, match=r"died .*before it died") as refused:
+            _saxon.transform(b"<x/>", "loop.xsl", timeout=30)
+        assert "a message on stderr" not in str(refused.value)
+    finally:
+        killer.cancel()
+
+
+# REQ-002-D209
 def test_a_stylesheet_that_doesnt_compile_is_no_finding(artefacts: Path) -> None:
     (artefacts / "broken.xsl").write_text(BROKEN, encoding="utf-8")
     for stylesheet in ("broken.xsl", "missing.xsl"):
@@ -449,6 +540,7 @@ def test_a_stylesheet_that_doesnt_compile_is_no_finding(artefacts: Path) -> None
 
 
 # REQ-004-D013
+# REQ-002-D175, REQ-002-D207
 def test_a_worker_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     _saxon.clear_caches()
 
@@ -470,6 +562,7 @@ def test_a_worker_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) ->
     assert not isinstance(refused.value, TimeLimitError)
 
 
+# REQ-002-D201
 def test_a_call_past_its_deadline_before_sending_leaves_the_worker() -> None:
     validate(CII.read_bytes())
     pid = _saxon.worker_pid()
@@ -478,6 +571,7 @@ def test_a_call_past_its_deadline_before_sending_leaves_the_worker() -> None:
     assert _saxon.worker_pid() == pid
 
 
+# REQ-002-D210
 def test_validation_works_with_many_files_open() -> None:
     """Beyond the 1,024 file descriptors that select() handles."""
     import resource
@@ -505,6 +599,7 @@ def _copy_of_haflinger(tmp_path: Path) -> Path:
     return copy
 
 
+# REQ-002-D202
 def test_the_worker_uses_the_callers_haflinger(tmp_path: Path) -> None:
     """A copy of Haflinger found on the caller's own import path, as with PYTHONPATH: the worker
     runs that copy, not the one installed in the environment."""
@@ -542,12 +637,14 @@ haflinger.validate(open({str(CII)!r}, "rb").read())
     subprocess.run([sys.executable, *flags, "-c", script], check=True, timeout=60)  # noqa: S603
 
 
+# REQ-002-D203
 def test_the_worker_writes_no_bytecode_where_the_caller_writes_none(tmp_path: Path) -> None:
     copy = _copy_of_haflinger(tmp_path)
     _validate_in(copy, "-B")
     assert not list(copy.rglob("__pycache__"))
 
 
+# REQ-002-D204
 def test_the_worker_writes_bytecode_where_the_caller_does(tmp_path: Path) -> None:
     copy = _copy_of_haflinger(tmp_path)
     prefix = tmp_path / "pycache"
@@ -567,6 +664,7 @@ haflinger.read_invoice(open({str(CII)!r}, "rb").read())
     subprocess.run([sys.executable, "-c", script], check=True, timeout=60)  # noqa: S603
 
 
+# REQ-002-D199
 def test_an_exception_at_any_step_leaves_the_worker_in_step() -> None:
     """A signal handler's exception, as RQ's job timeout raises, lands between any two bytecodes
     of the calling thread. Raised at each bytecode of `_saxon` and of the XML Schema check,
@@ -582,6 +680,7 @@ def test_an_exception_at_any_step_leaves_the_worker_in_step() -> None:
         assert _within(10, lambda: validate(data, timeout=5)) == expected, f"at step {step}"
 
 
+# REQ-002-D200
 def test_an_exception_while_the_helper_starts_reaches_the_caller() -> None:
     """Raised at each step of a process's first call up to its request, `threading`'s code
     included: the exception reaches the caller as it is, no lock of `threading` is left held,
@@ -643,6 +742,7 @@ assert validate(data) == expected
     subprocess.run([sys.executable, "-c", script], check=True, timeout=120)  # noqa: S603
 
 
+# REQ-002-D195
 def test_a_request_left_with_an_ended_helper_goes_to_the_current_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -660,6 +760,7 @@ def test_a_request_left_with_an_ended_helper_goes_to_the_current_one(
     assert validate(CII.read_bytes(), timeout=5) == expected
 
 
+# REQ-002-D196
 def test_a_helper_not_kept_ends_with_its_worker_once_idle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -685,6 +786,7 @@ def test_a_helper_not_kept_ends_with_its_worker_once_idle(
     assert current.alive
 
 
+# REQ-002-D213
 def test_a_child_forked_while_the_worker_starts_holds_none_of_its_pipes() -> None:
     """The child would keep the worker's stdin open, and the worker running, after the parent
     has ended."""
@@ -694,6 +796,33 @@ warnings.simplefilter("ignore", DeprecationWarning)
 from haflinger import _saxon, validate
 
 data = open({str(CII)!r}, "rb").read()
+validate(data)
+running = _saxon._helper.worker
+# By the pipe, not the descriptor's number, which the child's listing may take again.
+pipes = {{os.fstat(p.fileno()).st_ino for p in (running.stdin, running.stdout, running.stderr)}}
+
+
+def open_files():
+    for fd in os.listdir("/dev/fd"):
+        try:
+            yield os.fstat(int(fd)).st_ino
+        except OSError:  # the listing's own
+            pass
+
+
+read, write = os.pipe()
+pid = os.fork()
+if pid == 0:
+    os.write(write, " ".join(map(str, open_files())).encode())
+    os._exit(0)
+os.close(write)
+held = {{int(inode) for inode in os.read(read, 65536).split()}}
+os.close(read)
+_, status = os.waitpid(pid, 0)
+assert os.waitstatus_to_exitcode(status) == 0, "the child failed"
+assert held, "the child reported no descriptors"
+assert not held & pipes, f"the child held pipes of the running worker: {{sorted(held & pipes)}}"
+_saxon.clear_caches()
 started = threading.Event()
 
 
@@ -762,6 +891,7 @@ def _steps_of_a_call(data: bytes, raise_at: int | None) -> int:
     return steps
 
 
+# REQ-002-D175, REQ-002-D205
 def test_a_worker_killed_while_taking_a_request_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -790,6 +920,7 @@ def test_a_worker_killed_while_taking_a_request_is_reported(
     assert is_valid(validate(CII.read_bytes()))
 
 
+# REQ-002-D175, REQ-002-D208
 def test_a_thread_that_cant_start_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """The helper, and the thread that reads the worker's stderr."""
 
