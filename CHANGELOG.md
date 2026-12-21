@@ -7,6 +7,7 @@ What changed in each release of Haflinger, for its callers. The format follows [
 ### Fixed
 
 - A PDF that gives the invoice's file name, its embedded file, the filter or a decode parameter as `null`, or as a reference to an object that isn't there, reads as if that value weren't given, as the PDF format has it. Such a file name was refused with `NoInvoiceError`, though the PDF held the invoice.
+- `write_cii`'s refusal of a Factur-X EXTENDED term for EN 16931 or XRechnung says that only the target profile EXTENDED has it; it still said that no target profile has.
 
 ## [0.7.1] - 2026-12-15
 

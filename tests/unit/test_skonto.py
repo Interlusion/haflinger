@@ -84,6 +84,7 @@ def test_lines_written_read_the_same() -> None:
     assert read_skonto(skonto_terms(*skontos)) == skontos
 
 
+# REQ-004-D076
 def test_an_xrechnung_invoice_with_them_passes_the_rules() -> None:
     """write_cii hands out only an invoice that passes the official rules, BR-DE-18 included."""
     invoice = read_invoice((STANDARD / "01.01a-INVOICE_uncefact.xml").read_bytes()).invoice

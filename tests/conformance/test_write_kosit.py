@@ -65,6 +65,7 @@ def failed(findings: tuple[Finding, ...]) -> set[str]:
     return {finding.rule for finding in findings if finding.flag in ("fatal", "error")}
 
 
+# REQ-004-D106
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_reads_back_with_haflinger(path: Path) -> None:
     invoice, document, _ = write(path)
@@ -73,6 +74,7 @@ def test_reads_back_with_haflinger(path: Path) -> None:
     assert result.invoice == invoice
 
 
+# REQ-004-D107
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_reads_back_with_kosit(path: Path) -> None:
     invoice, document, _ = write(path)
@@ -82,6 +84,7 @@ def test_reads_back_with_kosit(path: Path) -> None:
     assert read == expected
 
 
+# REQ-004-D092, REQ-004-D097
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_fails_only_listed_rules(path: Path) -> None:
     """The document is schema-valid (no `HAFL-XSD`), and every rule it fails is listed."""
@@ -91,6 +94,7 @@ def test_fails_only_listed_rules(path: Path) -> None:
         assert rule not in failed(findings) or path.name in files, rule
 
 
+# REQ-004-D098
 def test_every_listed_rule_still_fails() -> None:
     """Once no file fails a listed rule, its entry goes: a missing term's once the model holds
     it."""
@@ -99,6 +103,7 @@ def test_every_listed_rule_still_fails() -> None:
     assert set(OTHER_PROFILE) - still == set()
 
 
+# REQ-004-D093
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_written_as_en16931_passes_both_schemas_and_reads_back(path: Path) -> None:
     """REQ-004-PRS-F004: the EN 16931 target also passes Factur-X's XML Schema."""

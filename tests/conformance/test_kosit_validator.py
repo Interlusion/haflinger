@@ -356,6 +356,7 @@ def test_kosit_finds_what_validate_finds(reports: dict[str, Element], path: Path
         assert_same(name, document, reports[name])
 
 
+# REQ-004-D105
 def test_kosit_accepts_every_invoice_write_cii_hands_out(reports: dict[str, Element]) -> None:
     """Those it refuses fail rules the round trip lists (REQ-004-PRS-F005). The comparison above
     implies it; it stays as REQ-004-PRS-F005's own test."""

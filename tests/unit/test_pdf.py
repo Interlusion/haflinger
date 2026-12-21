@@ -31,6 +31,7 @@ from pypdf.generic import (
     DictionaryObject,
     NameObject,
     StreamObject,
+    TextStringObject,
 )
 
 from haflinger import (
@@ -456,21 +457,34 @@ EXTENDED_INVOICE = replace(
 EXTENDED_XML = write_cii(EXTENDED_INVOICE)
 
 
+# REQ-004-D108, REQ-004-D109, REQ-004-D111, REQ-004-D113
 @pytest.mark.parametrize("incremental", [False, True], ids=["pdfa", "incrementally updated"])
 def test_embeds_an_extended_invoice(incremental: bool) -> None:
     """REQ-004-PRS-F007: EXTENDED is the second profile embed writes."""
     result = embed(incrementally_updated(PDFA) if incremental else PDFA, EXTENDED_XML)
     assert extract_xml(result) == EXTENDED_XML
     assert read_invoice(result).invoice == EXTENDED_INVOICE
-    assert xmp_values(result, FACTUR_X)["ConformanceLevel"] == ["EXTENDED"]
+    assert xmp_values(result, FACTUR_X) == {
+        "ConformanceLevel": ["EXTENDED"],
+        "DocumentFileName": ["factur-x.xml"],
+        "DocumentType": ["INVOICE"],
+        "Version": ["1.0"],
+    }
+    pages, before = PdfReader(io.BytesIO(result)).pages, PdfReader(io.BytesIO(PDFA)).pages
+    contents, original = pages[0].get_contents(), before[0].get_contents()
+    assert contents is not None
+    assert original is not None
+    assert contents.get_data() == original.get_data()
 
 
+# REQ-004-D108, REQ-004-D109, REQ-004-D111, REQ-004-D113, REQ-004-D124
 @pytest.mark.parametrize("incremental", [False, True], ids=["pdfa", "incrementally updated"])
 def test_embeds_an_invoice_into_a_pdfa_file(incremental: bool) -> None:
     result = embed(incrementally_updated(PDFA) if incremental else PDFA, XML)
     assert extract_xml(result) == XML
     assert read_invoice(result).invoice == INVOICE
     reader, original = PdfReader(io.BytesIO(result)), PdfReader(io.BytesIO(PDFA))
+    assert reader.root_object["/PageMode"] == "/UseAttachments"
     assert len(reader.pages) == len(original.pages)
     for page, before in zip(reader.pages, original.pages, strict=True):
         contents, original_contents = page.get_contents(), before.get_contents()
@@ -498,6 +512,7 @@ def pdfa_3(pdf: bytes) -> tuple[int, str]:
     return result.returncode, (result.stdout + result.stderr).decode(errors="replace")
 
 
+# REQ-004-D114
 @pytest.mark.skipif(verapdf() is None, reason="veraPDF isn't installed")
 @pytest.mark.parametrize("incremental", [False, True], ids=["pdfa", "incrementally updated"])
 @pytest.mark.parametrize("extended", [False, True], ids=["en16931", "extended"])
@@ -509,6 +524,7 @@ def test_verapdf_finds_the_result_pdfa_3(incremental: bool, extended: bool) -> N
     assert (status, output.split()[:1]) == (0, ["PASS"]), output
 
 
+# REQ-004-D114
 @pytest.mark.skipif(verapdf() is None, reason="veraPDF isn't installed")
 def test_verapdf_finds_the_pdfa_2_input_not_pdfa_3() -> None:
     """The oracle tells the two apart, so its PASS above is veraPDF's verdict."""
@@ -516,6 +532,7 @@ def test_verapdf_finds_the_pdfa_2_input_not_pdfa_3() -> None:
     assert (status, output.split()[:1]) == (1, ["FAIL"]), output
 
 
+# REQ-004-D127, REQ-004-D128, REQ-004-D132, REQ-004-D133, REQ-004-D134
 @pytest.mark.parametrize(
     ("pdf", "xml", "reason"),
     [
@@ -551,6 +568,7 @@ def test_embed_refusals(pdf: bytes, xml: bytes, reason: str) -> None:
         embed(pdf, xml)
 
 
+# REQ-004-D140
 def test_embed_refuses_an_invalid_invoice_with_its_findings() -> None:
     xml = XML.replace(b"<ram:GrandTotalAmount>336.9<", b"<ram:GrandTotalAmount>336.91<")
     with pytest.raises(InvoiceWriteError, match="BR-CO-15") as refusal:
@@ -572,6 +590,7 @@ def test_two_embedded_files_of_one_name_are_two_invoices() -> None:
         extract_xml(output.getvalue())
 
 
+# REQ-004-D139
 def test_embed_refuses_xml_the_schema_check_cant_parse() -> None:
     """lxml knows no encoding `latin_1`, which defusedxml accepts: a finding, not lxml's error."""
     xml = XML.replace(b'encoding="UTF-8"', b'encoding="latin_1"', 1)
@@ -580,6 +599,7 @@ def test_embed_refuses_xml_the_schema_check_cant_parse() -> None:
     assert "HAFL-XSD" in {finding.rule for finding in refusal.value.findings}
 
 
+# REQ-004-D128
 def test_embed_checks_the_pdf_before_the_invoice() -> None:
     """A PDF that isn't PDF/A is refused without the seconds a validation can take."""
     plain = raw_pdf(b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [] /Count 0 >>")
@@ -606,6 +626,7 @@ def incrementally_updated(base: bytes) -> bytes:
     return second.getvalue()
 
 
+# REQ-004-D122
 def test_embed_replaces_the_document_information() -> None:
     """REQ-004-PRS-F007: none of the input's document information is left, neither its producer
     nor a key of its own; the title, subject, keywords and author are the invoice's."""
@@ -623,6 +644,7 @@ def test_embed_replaces_the_document_information() -> None:
     assert info["/Author"] == "[Seller name]"
 
 
+# REQ-004-D110
 def test_embed_into_an_incrementally_updated_pdf() -> None:
     """REQ-004-PRS-F007: the result is one PDF that a strict reader reads."""
     result = embed(incrementally_updated(PDFA), XML)
@@ -632,6 +654,7 @@ def test_embed_into_an_incrementally_updated_pdf() -> None:
     assert extract_xml(result) == XML
 
 
+# REQ-004-D128, REQ-004-D130
 @pytest.mark.parametrize(
     ("pdf", "reason"),
     [
@@ -646,6 +669,7 @@ def test_embed_refuses_what_it_would_damage(pdf: bytes, reason: str) -> None:
         embed(pdf, XML)
 
 
+# REQ-004-D125
 @pytest.mark.parametrize(
     ("pdf", "xml"), [(PDFA, None), (PDFA, XML.decode()), (None, XML), (bytearray(PDFA), XML)]
 )
@@ -956,6 +980,7 @@ def embedded_relationship(pdf: bytes) -> object:
     return specification["/AFRelationship"]
 
 
+# REQ-004-D112
 def test_embed_relates_the_invoice_as_alternative() -> None:
     """REQ-004-PRS-F007: ZUGFeRD 2.5.2 allows only /Alternative for EN 16931 in Germany."""
     assert embedded_relationship(embed(PDFA, XML)) == "/Alternative"
@@ -982,17 +1007,20 @@ def with_catalogue_entry(base: bytes, key: str, value: object) -> bytes:
     return output.getvalue()
 
 
+# REQ-004-D116
 def test_embed_into_a_pdf_whose_content_holds_a_pdf_header() -> None:
     pdf = with_page_content(PDFA, b"% a comment naming %PDF-1.7\n")
     assert extract_xml(embed(pdf, XML)) == XML
 
 
+# REQ-004-D117
 def test_embed_into_a_pdfa_with_another_namespace_prefix() -> None:
     pdf = PDFA.replace(b"pdfaid", b"pdfaix")
     assert b'pdfaix:part="2"' in pdf
     assert extract_xml(embed(pdf, XML)) == XML
 
 
+# REQ-004-D118
 def test_embed_keeps_a_catalogues_named_destinations() -> None:
     page = PdfReader(io.BytesIO(PDFA)).pages[0].indirect_reference
     destinations = DictionaryObject(
@@ -1003,6 +1031,7 @@ def test_embed_keeps_a_catalogues_named_destinations() -> None:
     assert "/chapter1" in cast(DictionaryObject, root["/Dests"])
 
 
+# REQ-004-D129
 def test_embed_refuses_a_description_that_only_mentions_pdfa() -> None:
     xmp = (
         b'<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>'
@@ -1023,6 +1052,7 @@ def test_embed_refuses_a_description_that_only_mentions_pdfa() -> None:
         embed(pdf, XML)
 
 
+# REQ-004-D130, REQ-004-D131
 @pytest.mark.parametrize(
     ("key", "reason"),
     [("/Names", "/Names /JavaScript"), ("/AF", "/AF")],
@@ -1040,20 +1070,44 @@ def test_embed_refuses_what_factur_x_drops(key: str, reason: str) -> None:
         embed(with_catalogue_entry(PDFA, key, value), XML)
 
 
+# REQ-004-D135
 def test_embed_takes_bt_24_exactly_as_written() -> None:
     xml = XML.replace(b">urn:cen.eu:en16931:2017<", b"> urn:cen.eu:en16931:2017\n<", 1)
     with pytest.raises(InvoiceWriteError, match="BT-24"):
         embed(PDFA, xml)
 
 
+# REQ-004-D137
 def test_embed_quotes_a_long_bt_24_shortened() -> None:
     """REQ-004-PRS-F007: as findings quote values."""
     xml = XML.replace(b">urn:cen.eu:en16931:2017<", b">urn:" + b"x" * 1_000_000 + b"<", 1)
     with pytest.raises(InvoiceWriteError, match="BT-24") as refusal:
         embed(PDFA, xml)
     assert len(str(refusal.value)) < 1_000
+    assert "urn:xxx" in str(refusal.value)
+    assert "xxx'" in str(refusal.value)
 
 
+# REQ-004-D138
+def test_embed_refuses_an_xml_above_the_size_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("haflinger.pdf.MAX_SIZE", len(XML) - 1)
+    with pytest.raises(InvoiceWriteError, match="larger than"):
+        embed(PDFA, XML)
+
+
+# REQ-004-D150
+def test_embed_refuses_a_result_haflinger_cant_read_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Such as one above 100 MiB."""
+
+    def refuse(data: bytes) -> bytes:
+        raise InputTooLargeError("the input is larger than max_size")
+
+    monkeypatch.setattr("haflinger.pdf.extract_xml", refuse)
+    with pytest.raises(InvoiceWriteError, match="larger than max_size"):
+        embed(PDFA, XML)
+
+
+# REQ-004-D136
 @pytest.mark.parametrize("split", [b"<!--x-->", b"<?x y?>"], ids=["comment", "instruction"])
 def test_embed_takes_bt_24_as_kosits_scenarios_compare_it(split: bytes) -> None:
     """REQ-004-PRS-F007: in pieces, as KoSIT's validator, which then chooses no scenario."""
@@ -1062,6 +1116,7 @@ def test_embed_takes_bt_24_as_kosits_scenarios_compare_it(split: bytes) -> None:
         embed(PDFA, xml)
 
 
+# REQ-004-D141
 def test_embed_runs_ferds_rules_of_the_profile() -> None:
     """REQ-004-PRS-F005: valid by CEN's rules, but Factur-X EN 16931 doesn't use a line's VAT
     exemption reason."""
@@ -1076,6 +1131,7 @@ def test_embed_runs_ferds_rules_of_the_profile() -> None:
     assert any("ExemptionReason" in finding.text for finding in refusal.value.findings)
 
 
+# REQ-004-D139
 def test_embed_refuses_xml_breaking_factur_xs_schema() -> None:
     xml = XML.replace(
         b"<ram:ID>123456XX</ram:ID>", b"<ram:ID>123456XX</ram:ID><ram:Name>Rechnung</ram:Name>", 1
@@ -1141,6 +1197,7 @@ def factur_x_writing(monkeypatch: pytest.MonkeyPatch, change: Callable[[bytes], 
     monkeypatch.setattr(facturx, "generate_from_file", other_release)
 
 
+# REQ-004-D143, REQ-004-D144, REQ-004-D145, REQ-004-D146
 @pytest.mark.parametrize(
     ("replacements", "reason"),
     [
@@ -1226,6 +1283,7 @@ def test_embed_refuses_a_result_whose_xmp_differs(
         embed(PDFA, XML)
 
 
+# REQ-004-D120
 @pytest.mark.parametrize(
     "replacements",
     [
@@ -1256,6 +1314,21 @@ def test_embed_takes_a_result_whose_xmp_says_the_same_otherwise(
     }
 
 
+# REQ-004-D121
+def test_embed_replaces_the_xmp_metadata() -> None:
+    marker = "<!-- the input's own -->"
+    pdf = with_xmp(PDFA, ("</rdf:RDF>", f"{marker}</rdf:RDF>"))
+
+    def xmp(data: bytes) -> str:
+        metadata = PdfReader(io.BytesIO(data)).xmp_metadata
+        assert metadata is not None
+        return metadata.stream.get_data().decode()
+
+    assert marker in xmp(pdf)
+    assert marker not in xmp(embed(pdf, XML))
+
+
+# REQ-004-D147
 @pytest.mark.parametrize(
     ("relationship", "associated"),
     [("/Data", True), ("/Alternative", False)],
@@ -1271,6 +1344,7 @@ def test_embed_refuses_a_result_that_doesnt_relate_the_invoice_as_alternative(
         embed(PDFA, XML)
 
 
+# REQ-004-D119
 def test_embed_takes_an_attachment_over_ten_megabytes() -> None:
     """factur-x would parse the XML with libxml2's limit on a text; embed gives it the metadata."""
     attachment = (
@@ -1399,6 +1473,7 @@ def test_a_tree_of_100_entries_is_read_and_101_refused(invoice: int) -> None:
         extract_xml(tree_of_leaves(99, invoice))
 
 
+# REQ-004-D115
 @pytest.mark.parametrize("part", [b"1", b"2", b"3"])
 def test_embed_takes_each_pdfa_part(part: bytes) -> None:
     assert PDFA.count(b'pdfaid:part="2"') == 1
@@ -1441,6 +1516,7 @@ def test_embed_opens_no_network_connection(monkeypatch: pytest.MonkeyPatch) -> N
     assert addresses == []
 
 
+# REQ-004-D123
 @pytest.mark.parametrize(
     ("code", "kind"), [("380", "Invoice"), ("381", "Refund"), ("384", "Invoice")]
 )
@@ -1461,6 +1537,7 @@ def shifted(pdf: bytes) -> bytes:
     return pdf[:end] + b"% shifted\n" + pdf[end:]
 
 
+# REQ-004-D148
 def test_embed_refuses_a_result_a_strict_reader_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     factur_x_writing(monkeypatch, shifted)
     with pytest.raises(InvoiceWriteError, match="can't be read back"):
@@ -1483,10 +1560,25 @@ def with_invoice_written_otherwise(pdf: bytes) -> bytes:
     return output.getvalue()
 
 
+def with_invoice_under_another_name(pdf: bytes) -> bytes:
+    """`pdf` whose embedded invoice is named `xrechnung.xml`, another name reading takes."""
+    writer = PdfWriter(clone_from=io.BytesIO(pdf))
+    tree = cast(DictionaryObject, writer.root_object["/Names"])["/EmbeddedFiles"]
+    names = cast(ArrayObject, cast(DictionaryObject, tree.get_object())["/Names"])
+    specification = cast(DictionaryObject, names[1].get_object())
+    names[0] = TextStringObject("xrechnung.xml")
+    for key in ("/F", "/UF"):
+        specification[NameObject(key)] = TextStringObject("xrechnung.xml")
+    output = io.BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+# REQ-004-D149
 @pytest.mark.parametrize(
     "change",
-    [with_another_file, with_invoice_written_otherwise],
-    ids=["another-file", "xml-written-otherwise"],
+    [with_another_file, with_invoice_written_otherwise, with_invoice_under_another_name],
+    ids=["another-file", "xml-written-otherwise", "another-name"],
 )
 def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
     monkeypatch: pytest.MonkeyPatch, change: Callable[[bytes], bytes]
