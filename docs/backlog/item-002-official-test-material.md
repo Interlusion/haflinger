@@ -29,7 +29,7 @@ Vendor the official material beyond KoSIT's test suite that the specs' Definitio
 - one valid file per supported Factur-X profile (MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, as XML and as PDF);
 - one file per alternative spelling of BT-24 the corpus has (`urn:zugferd.de:2p0:minimum`, the ZUGFeRD 2.0 BASIC and EXTENDED identifiers, the colon spellings of BASIC and EXTENDED), for REQ-002-PRS-F003;
 - a Peppol BIS invoice and an XRechnung 2.1 invoice, for REQ-002-PRS-F004;
-- the EXTENDED invoice with two due dates, for REQ-003-PRS-F002;
+- the EXTENDED invoice with two due dates, for REQ-003-PRS-F015;
 - the broken PDFs REQ-003-PRS-NF003 uses, and a ZUGFeRD 1.0 and a FatturaPA file for the refusals of REQ-003-PRS-F006.
 
 The two large Peppol invoices (25.7 MB, 61.1 MB) stay out; the benchmarks use a local clone.

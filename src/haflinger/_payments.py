@@ -1,5 +1,5 @@
 """What reading the payment instructions (BG-16) shares across the syntaxes
-(REQ-003-PRS-F002)."""
+(REQ-003-PRS-F013)."""
 
 from collections.abc import Callable
 

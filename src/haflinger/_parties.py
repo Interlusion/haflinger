@@ -1,6 +1,6 @@
 """The seller, the buyer, the payee, the tax representative and the deliver to address: the
 business term IDs of their fields, which reading, writing and findings name (REQ-001-PRS-F001),
-and what reading them shares across the syntaxes (REQ-003-PRS-F002)."""
+and what reading them shares across the syntaxes (REQ-003-PRS-F011)."""
 
 from dataclasses import dataclass
 from typing import TypedDict

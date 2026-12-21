@@ -39,6 +39,7 @@ def test_the_files_are_there() -> None:
     assert len(FILES) == 87 + 12
 
 
+# REQ-003-D068, REQ-003-D124, REQ-003-D168, REQ-003-D169
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_kosit_reads_what_haflinger_reads(path: Path) -> None:
     data = path.read_bytes()
@@ -50,6 +51,7 @@ def test_kosit_reads_what_haflinger_reads(path: Path) -> None:
     assert read == expected
 
 
+# REQ-003-D170
 def test_kosit_still_loses_a_cii_line_objects_scheme() -> None:
     """Once a new release gives `ram:ReferenceTypeCode` as BT-128-1 without a schemeID,
     `_kosit.comparable` stops evening it out."""
@@ -60,6 +62,7 @@ def test_kosit_still_loses_a_cii_line_objects_scheme() -> None:
     assert theirs == [Identifier(value="ANG987654321")]
 
 
+# REQ-003-D170
 def test_kosit_still_loses_a_cii_invoiced_objects_scheme() -> None:
     """Once a new release gives `ram:ReferenceTypeCode` as BT-18-1 without a schemeID,
     `_kosit.comparable` stops evening it out."""
@@ -83,6 +86,7 @@ def with_invoiced_object(after: bytes) -> bytes:
     return data.replace(end, end + document)
 
 
+# REQ-003-D171
 def test_comparable_still_compares_the_schemes_kosit_gives() -> None:
     """A scheme KoSIT's CII stylesheet gives, and every one in UBL, is compared: only one it
     loses is evened out."""
@@ -106,6 +110,7 @@ def test_comparable_still_compares_the_schemes_kosit_gives() -> None:
     assert read.invoiced_object_id == Identifier(value="O-18")
 
 
+# REQ-003-D170
 def test_kosit_still_gives_a_cii_vat_point_date_code_as_written() -> None:
     """Once a new release gives EN 16931's code for CII's, `_kosit.comparable` stops evening it
     out."""
@@ -116,6 +121,7 @@ def test_kosit_still_gives_a_cii_vat_point_date_code_as_written() -> None:
     assert read == expected
 
 
+# REQ-003-D170
 def test_kosit_still_loses_a_cii_payment_reference_without_payment_means() -> None:
     """Once a new release gives BT-83 without a `ram:SpecifiedTradeSettlementPaymentMeans`,
     `_kosit.comparable` stops evening it out (ITEM-006)."""
@@ -129,6 +135,7 @@ def test_kosit_still_loses_a_cii_payment_reference_without_payment_means() -> No
     assert read == expected
 
 
+# REQ-003-D171
 def test_comparable_still_compares_payment_instructions_with_a_payment_means() -> None:
     """Only CII payment instructions without a payment means, which KoSIT's stylesheet loses, are
     evened out, a direct debit's mandate and creditor among them: those with a payment means
@@ -152,6 +159,7 @@ def test_comparable_still_compares_payment_instructions_with_a_payment_means() -
     assert _kosit.comparable(ubl, replace(theirs, syntax="ubl"))[0] == ubl
 
 
+# REQ-003-D170
 def test_kosit_reads_a_cii_vat_point_date_code_repeated_in_each_vat_entry_once() -> None:
     """KoSIT's CII stylesheet gives one BT-8 for each ram:ApplicableTradeTax holding one, which
     CEN's CII-SR-462 allows with the same code; another code is left out with a finding."""
@@ -198,6 +206,7 @@ def test_kosit_reads_a_repeated_ubl_vat_point_date_code_as_haflinger_does() -> N
         assert [finding.text.split()[0] for finding in result.findings] == ["BT-8"]
 
 
+# REQ-003-D170
 def test_kosit_reads_no_allowance_where_its_elements_are_empty() -> None:
     """KoSIT's stylesheet gives BG-20 and BG-27 for an allowance whose only term element is
     empty; it holds no term, as Haflinger's reading finds."""
@@ -214,6 +223,7 @@ def test_kosit_reads_no_allowance_where_its_elements_are_empty() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D170
 def test_kosit_still_leaves_the_subject_code_in_ubl_notes() -> None:
     """Once a new release reads `#XXX#` as BT-21, `_kosit.comparable` stops evening it out."""
     data = (SUITE / "standard/01.01a-INVOICE_ubl.xml").read_bytes()
@@ -222,9 +232,10 @@ def test_kosit_still_leaves_the_subject_code_in_ubl_notes() -> None:
     assert (note.text or "").startswith("#ADU#")
 
 
+# REQ-003-D170
 def test_kosit_leaves_out_the_references_documents_as_supporting_documents() -> None:
     """KoSIT's stylesheets give BT-17's and BT-18's additional documents as supporting documents
-    too where they hold a description or location; REQ-003-PRS-F002 reads neither as one."""
+    too where they hold a description or location; REQ-003-PRS-F012 reads neither as one."""
     data = (SUITE / "standard/01.01a-INVOICE_uncefact.xml").read_bytes()
     documents = (
         b"<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>T-17</ram:IssuerAssignedID>"

@@ -1,5 +1,5 @@
 """The attached document of a supporting document (BT-125): what reading it shares across the
-syntaxes and with the tests' second reader (REQ-003-PRS-F002, REQ-003-PRS-F005, ADR-011).
+syntaxes and with the tests' second reader (REQ-003-PRS-F012, REQ-003-PRS-F005, ADR-011).
 
 Haflinger decodes an attachment's Base64 and hands back its bytes; it never opens them.
 """

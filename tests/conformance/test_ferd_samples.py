@@ -27,8 +27,9 @@ def test_the_samples_are_there() -> None:
     assert counts == [2, 2, 3, 25, 25]
 
 
+# REQ-003-D147
 def test_two_payment_terms_give_a_payment_schedule() -> None:
-    """REQ-003-PRS-F002: sample X07 of EXTENDED holds two payment terms; BT-9 is the first's."""
+    """REQ-003-PRS-F015: sample X07 of EXTENDED holds two payment terms; BT-9 is the first's."""
     (path,) = (EXAMPLES / "4. EXTENDED/X07_Fremdwaehrung").glob("*.xml")
     result = read_invoice(path.read_bytes())
     assert result.invoice.due_date == date(2025, 12, 31)
@@ -41,6 +42,7 @@ def name(path: Path) -> str:
     return f"{path.parent.parent.name}/{path.name}"
 
 
+# REQ-003-D163
 @pytest.mark.parametrize("path", SAMPLES, ids=name)
 def test_every_sample_is_valid_with_its_profiles_rules(path: Path) -> None:
     findings = validate(path.read_bytes())
@@ -48,6 +50,7 @@ def test_every_sample_is_valid_with_its_profiles_rules(path: Path) -> None:
     assert "HAFL-PROFILE" not in {finding.rule for finding in findings}
 
 
+# REQ-003-D186
 @pytest.mark.parametrize("path", SAMPLES, ids=name)
 def test_every_sample_reads_like_its_pdf(path: Path) -> None:
     """The PDF next to each XML embeds it: the model read from the PDF is that of the XML."""
@@ -61,6 +64,7 @@ def test_every_sample_reads_like_its_pdf(path: Path) -> None:
     pytest.skip(f"no PDF next to {path.name} embeds it")
 
 
+# REQ-003-D163
 @pytest.mark.parametrize("profile", PROFILES[:2])
 def test_minimum_and_basic_wl_read_without_lines(profile: str) -> None:
     """REQ-003-PRS-F003: what EN 16931 requires but the profile leaves out is missing, without a

@@ -239,7 +239,7 @@ def _counted(line: Node, extended: bool) -> bool:
     """Whether the totals count the line. FeRD's EXTENDED rules count a line without a subtype
     (Factur-X's BT-X-8) or of the subtype `DETAIL`, compared as written (`BR-FXEXT-CO-13`);
     another, a group's or an information's, is left out with a finding. Other profiles' rules
-    count every line (REQ-003-PRS-F002)."""
+    count every line (REQ-003-PRS-F015)."""
     document = "ram:AssociatedDocumentLineDocument"
     subtypes = line.findall(f"{document}/ram:LineStatusReasonCode")
     written = ["".join(subtype.element.itertext()) for subtype in subtypes]
@@ -259,7 +259,7 @@ def _counted(line: Node, extended: bool) -> bool:
 
 def _logistics_charges(root: Node) -> tuple[LogisticsCharge, ...]:
     """Factur-X EXTENDED's logistics service charges (BG-X-42), which its totals and VAT
-    breakdown count, each with its VAT category and rate (REQ-003-PRS-F002)."""
+    breakdown count, each with its VAT category and rate (REQ-003-PRS-F015)."""
     charges: list[LogisticsCharge] = []
     for charge in root.findall(f"{_SETTLEMENT}/ram:SpecifiedLogisticsServiceCharge"):
         if not charge.holds_value():
@@ -278,7 +278,7 @@ def _logistics_charges(root: Node) -> tuple[LogisticsCharge, ...]:
     return tuple(charges)
 
 
-# The elements of a payment term the payment schedule reads (REQ-003-PRS-F002).
+# The elements of a payment term the payment schedule reads (REQ-003-PRS-F015).
 _DUE_DATE = "ram:DueDateDateTime/udt:DateTimeString"
 _SCHEDULED = (
     "ram:Description",
@@ -290,7 +290,7 @@ _SCHEDULED = (
 
 def _schedule_terms(root: Node) -> list[Node]:
     """The payment terms holding a value of the schedule, where there is more than one or one
-    holds a partial amount or discount terms, Factur-X EXTENDED's (REQ-003-PRS-F002); else none,
+    holds a partial amount or discount terms, Factur-X EXTENDED's (REQ-003-PRS-F015); else none,
     and BT-9 and BT-20 are read as EN 16931 binds them."""
     terms = [
         node
@@ -303,7 +303,7 @@ def _schedule_terms(root: Node) -> list[Node]:
 
 
 def _due_date(root: Node, nodes: list[Node], schedule: tuple[PaymentTerm, ...]) -> date | None:
-    """BT-9: of a payment schedule, its first term's that holds one (REQ-003-PRS-F002)."""
+    """BT-9: of a payment schedule, its first term's that holds one (REQ-003-PRS-F015)."""
     if not schedule:
         return _date(root, f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms/{_DUE_DATE}", "BT-9")
     first = _first_holding(nodes, _DUE_DATE)
@@ -311,7 +311,7 @@ def _due_date(root: Node, nodes: list[Node], schedule: tuple[PaymentTerm, ...]) 
 
 
 def _payment_terms(root: Node, nodes: list[Node], schedule: tuple[PaymentTerm, ...]) -> str | None:
-    """BT-20: of a payment schedule, its first term's that holds one (REQ-003-PRS-F002)."""
+    """BT-20: of a payment schedule, its first term's that holds one (REQ-003-PRS-F015)."""
     if not schedule:
         return root.text(f"{_SETTLEMENT}/ram:SpecifiedTradePaymentTerms/ram:Description", "BT-20")
     first = _first_holding(nodes, "ram:Description")
@@ -361,7 +361,7 @@ def _supporting_documents(
 ) -> tuple[SupportingDocument, ...]:
     """BG-24: of the additional documents other than BT-17's and BT-18's, those of the type code
     916, to which EN 16931-3-3 binds the group; one of another type code, or without one, holding
-    a term of the group is left out with a finding (REQ-003-PRS-F002)."""
+    a term of the group is left out with a finding (REQ-003-PRS-F012)."""
     paths = ("ram:IssuerAssignedID", *(path for path, _ in _SUPPORTING_ONLY))
     return tuple(
         document
@@ -388,7 +388,7 @@ _CII_TAX_POINT_CODES = {en: cii for cii, en in _EN_TAX_POINT_CODES.items()}
 
 def _tax_point_date(taxes: list[Node]) -> date | None:
     """BT-7: the VAT breakdown's ram:TaxPointDate, which CEN's CII-SR-461 allows in one
-    ram:ApplicableTradeTax; a further one is left out with a finding (REQ-003-PRS-F002)."""
+    ram:ApplicableTradeTax; a further one is left out with a finding (REQ-003-PRS-F010)."""
     dates = [
         node for tax in taxes for node in tax.holding("BT-7", "ram:TaxPointDate/udt:DateString")
     ]
@@ -398,7 +398,7 @@ def _tax_point_date(taxes: list[Node]) -> date | None:
 def _tax_point_code(taxes: list[Node]) -> str | None:
     """BT-8: the VAT breakdown's ram:DueDateTypeCode, which CEN's CII-SR-462 allows in each
     ram:ApplicableTradeTax with the same code; one with another code is left out with a finding
-    (REQ-003-PRS-F002)."""
+    (REQ-003-PRS-F010)."""
     codes = [
         (node, node.value)
         for tax in taxes
@@ -506,7 +506,7 @@ def _legal_registration(organization: Node | None, term: str) -> Identifier | No
 
 def _identifier_nodes(party: Node, term: str) -> list[Node]:
     """A party's identifiers: each ram:ID, and each ram:GlobalID with its scheme, without which it
-    identifies nothing and is left out with a finding (REQ-003-PRS-F002)."""
+    identifies nothing and is left out with a finding (REQ-003-PRS-F011)."""
     nodes = party.holding(term, "ram:ID")
     for node in party.holding(term, "ram:GlobalID"):
         if node.attribute("schemeID") is None:
@@ -540,7 +540,7 @@ def _preceding_invoice_of(node: Node) -> PrecedingInvoice | None:
 
 
 def _delivery(root: Node) -> Delivery | None:
-    """BG-13 from the deliver to party and the delivery event (REQ-003-PRS-F002)."""
+    """BG-13 from the deliver to party and the delivery event (REQ-003-PRS-F012)."""
     ship_to = root.group(f"{_DELIVERY}/ram:ShipToTradeParty", "BT-70, BT-71, BG-15")
     address = None if ship_to is None else ship_to.group("ram:PostalTradeAddress", DELIVER_TO.group)
     return none_if_empty(
@@ -590,7 +590,7 @@ def _registrations(
     out with a finding. One with another scheme or none is left out with a finding too, as the
     official rules count no other; among them is `VAT`, a tax type code some producers write for
     `VA`. One with the scheme `ignored`, the buyer's `FC`, is left out without one: EN 16931 has
-    no tax registration identifier for the buyer (REQ-003-PRS-F002)."""
+    no tax registration identifier for the buyer (REQ-003-PRS-F011)."""
     label = " or ".join(terms.values())
     schemes = "not VA" if len(terms) == 1 else "neither VA nor FC"
     found: dict[str, list[Node]] = {scheme: [] for scheme in terms}
@@ -614,7 +614,7 @@ def _registrations(
 
 
 def _contact(element: Node, terms: PartyTerms) -> Contact | None:
-    """A person name, or else a department name, is the contact point (REQ-003-PRS-F002)."""
+    """A person name, or else a department name, is the contact point (REQ-003-PRS-F011)."""
     person, department, telephone, email, fax = _CONTACT
     return contact(
         point=element.text(person, terms.contact_point, department),
@@ -626,7 +626,7 @@ def _contact(element: Node, terms: PartyTerms) -> Contact | None:
 
 def _payment_instructions(root: Node) -> PaymentInstructions | None:
     """BG-16 from the payment means, repeated for each account, and from the settlement and its
-    payment terms (REQ-003-PRS-F002)."""
+    payment terms (REQ-003-PRS-F013)."""
     means, code = payment_means(
         root.findall(f"{_SETTLEMENT}/ram:SpecifiedTradeSettlementPaymentMeans"),
         lambda node: node.text("ram:TypeCode", "BT-81"),
@@ -721,7 +721,7 @@ def _totals(
 
 def _allowance_charge(node: Node, terms: AllowanceChargeTerms) -> AllowanceCharge:
     """BG-20, BG-21, or of a line BG-27, BG-28, whose ram:CategoryTradeTax EN 16931 doesn't
-    give it and isn't read (REQ-003-PRS-F002)."""
+    give it and isn't read (REQ-003-PRS-F014)."""
     vat_category_code = vat_rate = None
     if terms.vat is not None:
         label = f"{terms.vat} (ram:CategoryTradeTax)"
@@ -850,7 +850,7 @@ def _line(line: Node) -> InvoiceLine:
 def _base_quantity(price: Node | None) -> tuple[Decimal | None, str | None]:
     """BT-149 and BT-150: the net price's ram:BasisQuantity, to which BT-146 applies, or else the
     gross price's; a unit that only one of them gives counts. Where both give a value or a unit,
-    the gross price's is left out with a finding if it differs (REQ-003-PRS-F002)."""
+    the gross price's is left out with a finding if it differs (REQ-003-PRS-F014)."""
     if price is None:
         return None, None
     _, net_value, net_unit = _basis_quantity(price, _NET_PRICE)
@@ -897,7 +897,7 @@ def _object_identifier(document: Node | None, term: str) -> Identifier | None:
 
 def _order_date(root: Node, document: str, term: str) -> date | None:
     """The date of the order document BT-13 or BT-14 comes from, the first holding a
-    reference, or else of the first holding a date (REQ-003-PRS-F002)."""
+    reference, or else of the first holding a date (REQ-003-PRS-F015)."""
     documents = root.findall(document)
     chosen = next((node for node in documents if node.holds_value("ram:IssuerAssignedID")), None)
     chosen = chosen or next((node for node in documents if node.holds_value(_ISSUE_DATE)), None)
@@ -905,7 +905,7 @@ def _order_date(root: Node, document: str, term: str) -> date | None:
 
 
 def _delivery_note(note: Node | None) -> DeliveryNote | None:
-    """A line's delivery note, Factur-X EXTENDED's (REQ-003-PRS-F002)."""
+    """A line's delivery note, Factur-X EXTENDED's (REQ-003-PRS-F015)."""
     if note is None:
         return None
     return none_if_empty(
