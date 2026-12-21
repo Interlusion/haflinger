@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.40 |
+| **Version** | 0.41 |
 | **Date** | 2026-12-21 |
 | **Next case key** | D097 |
 | **Author** | loxy (drafted with Claude) |
@@ -278,7 +278,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 **Definition of Done**:
 
 - D001 the model's fields: those this table names, `syntax` (REQ-001-PRS-F002) and `edition` (REQ-001-PRS-F003), no others
-- D002 a model built with nothing: a missing term `None`, a missing repeated group an empty tuple
+- D002 the model and each of its groups built with nothing: each missing term `None`, each missing repeated group an empty tuple
 - D003 KoSIT case 01.01a, in CII and in UBL: read to one exact expected model
 
 #### REQ-001-PRS-F002: Equality and origin
@@ -287,7 +287,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 - **Equality**: Two models SHALL compare equal when all their business terms are equal; numbers compare by value (`10.50` equals `10.5`).
 - **Syntax**: `Invoice.syntax` SHALL record the syntax an invoice was read from (`"cii"` or `"ubl"`), or `None` for a model built otherwise, and SHALL NOT take part in the comparison.
-- **Attachment**: An attachment (BT-125) SHALL compare by its bytes; its `repr` SHALL give its size, media type and file name, not its content, so that a model in a log or a failing test stays readable ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)).
+- **Attachment**: An attachment's content (BT-125) SHALL compare by its bytes; the attachment's `repr` SHALL give the content's size, media type and file name, not the content itself, so that a model in a log or a failing test stays readable ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)).
 
 **Related URS**: REQ-001-URS-F001
 
@@ -339,7 +339,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 - **Refusal**: A refusal's reason SHALL name:
   - the business term or group (`BT-n`, `BG-n`) it concerns, where there is one, or for a refusal of the model as data the path of fields instead (REQ-001-PRS-F009)
   - for a term or group within an invoice line (BG-25) also the line: its position among the lines and its identifier (BT-126), where it has one
-- **Finding**: Reading's findings on a value of a business term (REQ-003-PRS-F002) SHALL name that term or its group in their text; a UBL `cac:TaxTotal` of another tax than VAT is no term's. A finding SHALL carry the ID of its rule, empty where the rule set gives none, and a location that selects its element with no prefixes declared, or `line n` where the XML Schema check names no element or one Haflinger can't tell from its siblings ([REQ-002-PRS-F002](req-002-conformance.md#req-002-prs-f002-findings)).
+- **Finding**: Reading's findings on a value of a business term (REQ-003-PRS-F008) SHALL name that term or its group in their text; a UBL `cac:TaxTotal` of another tax than VAT is no term's. A finding SHALL carry the ID of its rule, empty where the rule set gives none, and a location that selects its element with no prefixes declared, or `line n` where the XML Schema check names no element or one Haflinger can't tell from its siblings ([REQ-002-PRS-F002](req-002-conformance.md#req-002-prs-f002-findings)).
 
 **Related URS**: REQ-001-URS-NF002
 

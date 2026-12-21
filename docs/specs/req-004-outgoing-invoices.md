@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.40 |
+| **Version** | 0.41 |
 | **Date** | 2026-12-21 |
 | **Next case key** | D152 |
 | **Author** | loxy (drafted with Claude) |
@@ -110,7 +110,7 @@ Otherwise it SHALL raise `haflinger.InvoiceWriteError`, and no other exception, 
   - a card (BG-18) holds no account number (BT-87);
   - a credit transfer (BG-17) holds a provider (BT-86) but no account (BT-84, BT-85), which CEN's `BR-50` checks only under the means codes `30` and `58`;
   - an attachment holds no media type (BT-125-1) or holds no file name (BT-125-2); EN 16931 requires both, and no official rule checks them in CII D16B, which XRechnung is checked against;
-  - payment instructions (BG-16), a credit transfer (BG-17), a direct debit (BG-19), a preceding invoice (BG-3), the delivery information (BG-13), the invoicing period (BG-14), a line period (BG-26), an allowance (BG-20, BG-27), a charge (BG-21, BG-28), a payee (BG-10), a tax representative (BG-11), a supporting document (BG-24) or an item attribute (BG-32) holds no term;
+  - payment instructions (BG-16), a credit transfer (BG-17), a direct debit (BG-19), a preceding invoice (BG-3), the delivery information (BG-13), the invoicing period (BG-14), a line period (BG-26), an allowance (BG-20, BG-27), a charge (BG-21, BG-28), a payee (BG-10), a tax representative (BG-11), a supporting document (BG-24), an item attribute (BG-32), a logistics service charge (BG-X-42) or a line's delivery note (BG-X-83) holds no term;
   - the model holds more preceding invoices than CII D16B can, which is one;
   - the buyer holds a tax registration identifier or additional legal information, which only the seller has (BT-32, BT-33), or more than one identifier (BT-46);
   - a line's allowance or charge (BG-27, BG-28) holds a VAT category code or rate, which EN 16931 doesn't give it;
@@ -157,7 +157,7 @@ Otherwise it SHALL raise `haflinger.InvoiceWriteError`, and no other exception, 
 - D032 Before writing: a contact without any term, the seller's (BG-6) and the buyer's (BG-9): refused, naming the group
 - D033 Before writing: an identifier without value (BT-18, BT-29, BT-30, BT-34, BT-46, BT-47, BT-49, BT-60, BT-61, BT-71, BT-128, BT-157) and an item classification without one (BT-158): refused, naming the term
 - D034 Before writing: an electronic address without scheme (BT-34, BT-49): refused, naming it
-- D035 Before writing: a group without any term: payment instructions, a credit transfer, a direct debit, a preceding invoice, delivery information, an invoicing period, a line period, an allowance and a charge, of the document and of a line, a payee, a tax representative, a supporting document and an item attribute: each refused, naming the group
+- D035 Before writing: a group without any term: payment instructions, a credit transfer, a direct debit, a preceding invoice, delivery information, an invoicing period, a line period, an allowance and a charge, of the document and of a line, a payee, a tax representative, a supporting document, an item attribute, a logistics service charge and a line's delivery note: each refused, naming the group
 - D036 Before writing: a card without its account number: refused
 - D037 Before writing: a credit transfer with a provider alone under the means code `42`: refused
 - D038 Before writing: two preceding invoices: refused
@@ -233,7 +233,7 @@ The terms no choice names, here and in the requirements by subject, are covered 
 
 - D057 VAT totals: a VAT total in the accounting currency (BT-111), in a currency of its own and in the invoice's: written as two `ram:TaxTotalAmount`, each with its `currencyID`, and both read back
 - D058 VAT point date: a VAT point date (BT-7), for EN 16931 and XRechnung: written as `ram:TaxPointDate` in the VAT breakdown, after its category code, and reads back
-- D059 VAT point date: a VAT point date with two VAT breakdowns: written in the first alone
+- D059 VAT point date: a VAT point date (BT-7) and a VAT point date code (BT-8), each with two VAT breakdowns: written in the first alone
 - D060 VAT point date: each VAT point date code of EN 16931, `3`, `35` and `432`: written as CII's `5`, `29` and `72` in the VAT breakdown, and reads back
 - D061 VAT point date: another code, `ZZ`: written as it is, refused after writing with `BR-CL-06`, and the document reads back
 - D062 VAT point date: the model of a CII file with EN 16931's code `35`: written with CII's `29`, and reads back
@@ -332,7 +332,7 @@ The terms no choice names, here and in the requirements by subject, are covered 
     - each item attribute (BG-32) as a `ram:ApplicableProductCharacteristic` with its name (BT-160) as `ram:Description` and its value (BT-161) as `ram:Value`,
     - each classification identifier (BT-158) as a `ram:DesignatedProductClassification` holding a `ram:ClassCode` with its scheme (BT-158-1) as `listID` and the scheme's version (BT-158-2) as `listVersionID`,
     - then the country of origin (BT-159) as `ram:OriginTradeCountry/ram:ID`.
-  - A classification without a scheme is written without one, and CEN's rules report it (`BR-65`); an item attribute without its name or value is written without it, and CEN's rules report it (`BR-54`); for EN 16931, Factur-X's XML Schema, which requires an attribute's name and value, refuses that one before the rules run.
+  - A classification without a scheme is written without one, and CEN's rules report it (`BR-65`); an item attribute without its name or value is written without it, and the rules report it (CEN's `BR-54`, for EXTENDED FeRD's `BR-FXEXT-BR-54-1` and `BR-FXEXT-BR-54-2`); for EN 16931, Factur-X's XML Schema, which requires an attribute's name and value, refuses that one before the rules run.
   - The gross price (BT-148) as `ram:GrossPriceProductTradePrice/ram:ChargeAmount`, with the price discount (BT-147) as its `ram:AppliedTradeAllowanceCharge` with the charge indicator `false` and `ram:ActualAmount`;
   - the base quantity (BT-149), with its unit (BT-150) as `unitCode`, as `ram:BasisQuantity` of the net price and, where the gross price is written, of the gross price too, so that both prices are for the same quantity.
   - A price discount without a gross price, which UBL can hold, can't be written: CII holds the discount only within the gross price, and writing computes no value the model doesn't hold ([REQ-001-URS-NF001](req-001-core.md#req-001-urs-nf001-values-exactly-as-they-are)).
@@ -412,7 +412,7 @@ The terms no choice names, here and in the requirements by subject, are covered 
 - D098 a listed rule that no longer fires on any file: the test fails
 - D099 an XRechnung without payment instructions: refused after writing with KoSIT's `BR-DE-1`
 - D100 for EN 16931, FeRD's Factur-X rules of the EN 16931 profile run beside CEN's; for XRechnung they don't
-- D101 in the round trip of REQ-004-PRS-F006, every invoice handed out: passes FeRD's EN 16931 rules without `fatal` or `error`
+- D101 in the round trip of REQ-004-PRS-F006, every invoice handed out as EN 16931: passes FeRD's Factur-X rules of the EN 16931 profile without `fatal` or `error`
 - D102 KoSIT case 01.01a written as EXTENDED: passes FeRD's EXTENDED XML Schema and rules and reads back to its model
 - D103 a model holding every Factur-X EXTENDED term of the model, written as EXTENDED: passes FeRD's EXTENDED XML Schema and rules and reads back to its model
 - D104 an EXTENDED invoice whose BT-112 doesn't match its amount due: refused with `BR-FXEXT-CO-16`, a rule of FeRD's EXTENDED profile
@@ -484,7 +484,7 @@ The terms no choice names, here and in the requirements by subject, are covered 
 - D138 Refusals: an XML above the size limit: refused
 - D139 Refusals: an invoice that breaks Factur-X's XML Schema, and one whose encoding declaration the schema check can't take (`latin_1`): refused with `HAFL-XSD` among the findings
 - D140 Refusals: an invoice whose BT-112 is off by one cent: refused with `BR-CO-15` among the findings
-- D141 Refusals: an invoice that fails FeRD's rules of the profile: refused, with their finding
+- D141 Refusals: an invoice that fails only FeRD's rules of the profile: refused, with their finding
 - D142 Refusals: rules that don't end within `timeout`: refused, naming the limit
 - D143 Refusals: results whose XMP declares another PDF/A part or conformance, a part twice or no conformance: refused, naming what differs
 - D144 Refusals: results whose XMP gives another profile, file name, version or document type, a version twice or none, or Factur-X's properties in another namespace: refused, naming what differs
@@ -516,7 +516,7 @@ The terms no choice names, here and in the requirements by subject, are covered 
 
 ## Assumptions
 
-- With the terms of [ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)'s first step in the model, `write_cii` hands out 82 of the 86 KoSIT models as EN 16931 and as XRechnung, and 81 as EXTENDED, whose rules also refuse the minimal test file without a VAT total (BT-110, `BR-FXEXT-CO-15`). Two of the others use XRechnung's extension (third party payments, `BR-CO-16`; schemes for digital health apps, `BR-CL-10`), whose terms are outside the model; the two files of the CVD case classify a vehicle by the scheme `CVD` (BT-158-1), which only XRechnung's CVD allows beside UNTDID 7143 (`BR-CL-13`), and CVD is no target profile (REQ-004-PRS-F002). The rules refuse all four with findings naming the rule each fails.
+- With the terms of [ADR-007](../arc42/adr/ADR-007-model-scope-and-editions.md)'s first step in the model, `write_cii` hands out 82 of the 86 KoSIT models as EN 16931 and as XRechnung, and 81 as EXTENDED, whose rules also refuse the minimal test file without a VAT total (BT-110, `BR-FXEXT-CO-15`). Two of the others use XRechnung's extension (third party payments, `BR-CO-16`; schemes for digital health apps, `BR-CL-10`), whose terms are outside the model; the two files of the CVD case classify a vehicle by the scheme `CVD` (BT-158-1), which only XRechnung's CVD allows beside UNTDID 7143 (`BR-CL-13`), and CVD is no target profile (REQ-004-PRS-F002). The rules refuse all four with findings naming the rule each fails: those named here as EN 16931 and XRechnung, FeRD's own as EXTENDED.
 - Factur-X's XML Schemas are vendored under [ADR-008](../arc42/adr/ADR-008-vendoring-official-files.md) ([ITEM-002](../backlog/item-002-official-test-material.md)).
 - `factur-x` produces PDF/A-3 when its input is PDF/A, as its changelog states (tested there with veraPDF); it doesn't convert other PDFs to PDF/A.
 

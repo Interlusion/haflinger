@@ -654,7 +654,6 @@ def test_the_rules_judge_the_document_as_received() -> None:
 # REQ-002-PRS-F003: BT-24 exactly as written
 
 
-# REQ-003-D155
 # REQ-002-D038
 def test_bt_24_with_whitespace_names_no_profile() -> None:
     """KoSIT's scenarios match BT-24's exact text; padded, it matches none."""

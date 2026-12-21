@@ -2,7 +2,7 @@
 
 | Meta | Value |
 | :- | :- |
-| **Status** | DONE on 2026-12-08: reading ([REQ-003-PRS-F002](../../specs/req-003-incoming-invoices.md#req-003-prs-f002-reading-choices)) and writing with EXTENDED as a target profile ([REQ-004-PRS-F002](../../specs/req-004-outgoing-invoices.md#req-004-prs-f002-supported-target-profiles), [REQ-004-PRS-F003](../../specs/req-004-outgoing-invoices.md#req-004-prs-f003-writing-choices)) |
+| **Status** | DONE on 2026-12-08: reading ([REQ-003-PRS-F015](../../specs/req-003-incoming-invoices.md#req-003-prs-f015-factur-x-extended-terms)) and writing with EXTENDED as a target profile ([REQ-004-PRS-F002](../../specs/req-004-outgoing-invoices.md#req-004-prs-f002-supported-target-profiles), [REQ-004-PRS-F013](../../specs/req-004-outgoing-invoices.md#req-004-prs-f013-factur-x-extended-terms)) |
 | **Type** | feature |
 | **Origin** | Maintainer, 2026-12-07, after comparing what ALYF's European e-Invoice app (`alyf-de/eu_einvoice`) writes as EXTENDED |
 | **Created** | 2026-12-07 |
@@ -30,7 +30,7 @@ Read and write the few terms of Factur-X EXTENDED that an ERP system such as ERP
 
 ## Decision
 
-Taken on 2026-12-07, to align with ALYF's app, whose users Haflinger Saddle means to serve: the subset above, read and written, by FeRD's IDs, which FeRD's EXTENDED rules cite for some and independent libraries give alike for the others (FeRD's own table of IDs is in its package, not vendored). First reading, in every profile, as the app writes several payment terms in each: the payment schedule with partial amounts and discount terms, which Haflinger Saddle needs to fill a purchase invoice's payment schedule, the order dates, fax numbers, a line's delivery note and logistics service charges ([REQ-003-PRS-F002](../../specs/req-003-incoming-invoices.md#req-003-prs-f002-reading-choices)); writing refuses them until EXTENDED is a target profile. Then writing, with EXTENDED as a target profile of `write_cii` and `haflinger.pdf.embed`.
+Taken on 2026-12-07, to align with ALYF's app, whose users Haflinger Saddle means to serve: the subset above, read and written, by FeRD's IDs, which FeRD's EXTENDED rules cite for some and independent libraries give alike for the others (FeRD's own table of IDs is in its package, not vendored). First reading, in every profile, as the app writes several payment terms in each: the payment schedule with partial amounts and discount terms, which Haflinger Saddle needs to fill a purchase invoice's payment schedule, the order dates, fax numbers, a line's delivery note and logistics service charges ([REQ-003-PRS-F015](../../specs/req-003-incoming-invoices.md#req-003-prs-f015-factur-x-extended-terms)); writing refuses them until EXTENDED is a target profile. Then writing, with EXTENDED as a target profile of `write_cii` and `haflinger.pdf.embed`.
 
 ## Open Questions
 

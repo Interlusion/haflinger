@@ -82,12 +82,12 @@ def test_each_fields_type_can_be_inspected(cls: str) -> None:
 
 
 # REQ-001-D002
-def test_missing_terms_are_none_and_missing_groups_empty() -> None:
-    invoice = Invoice()
-    assert invoice.number is None
-    assert invoice.seller is None
-    assert invoice.notes == ()
-    assert invoice.lines == ()
+@pytest.mark.parametrize("cls", sorted(spec_fields()))
+def test_missing_terms_are_none_and_missing_groups_empty(cls: str) -> None:
+    group = getattr(_model, cls)
+    built = group()
+    for name, hint in typing.get_type_hints(group).items():
+        assert getattr(built, name) == (() if typing.get_origin(hint) is tuple else None), name
 
 
 # REQ-001-D004

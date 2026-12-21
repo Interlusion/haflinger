@@ -255,9 +255,9 @@ def test_the_terms_of_many_findings_in_linear_time() -> None:
         )
         for n in range(1, count + 1)
     ]
-    started = time.perf_counter()
+    started = time.thread_time()  # not the time other processes take
     named = with_terms(opened, findings)
-    assert time.perf_counter() - started < 6
+    assert time.thread_time() - started < 6
     assert {finding.terms for finding in named} == {("BT-129", "BT-130")}
 
 

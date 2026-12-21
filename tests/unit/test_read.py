@@ -1180,6 +1180,19 @@ def test_an_extended_logistics_service_charge_is_read() -> None:
     assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-DROPPED", ("BT-X-273-00",))]
 
 
+# REQ-003-D155
+def test_a_padded_bt_24_of_extended_is_read_as_extended() -> None:
+    """REQ-003-PRS-F015: the profile is the one of the BT-24 read; validation, which takes BT-24
+    as written, reports it."""
+    extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
+    data = with_logistics_charge(with_sub_lines(extended))
+    padded = edit(data, EXTENDED_ID, b" " + EXTENDED_ID + b" ")
+    assert read_invoice(padded) == read_invoice(data)
+    assert len(read_invoice(padded).invoice.logistics_charges) == 1
+    assert "HAFL-PROFILE" in {finding.rule for finding in validate(padded)}
+    assert "HAFL-PROFILE" not in {finding.rule for finding in validate(data)}
+
+
 # REQ-003-D152
 def test_sub_lines_and_logistics_charges_of_another_profile_are_read_as_before() -> None:
     """REQ-003-PRS-F015: CEN's rules count every line and no logistics service charge."""
@@ -3050,6 +3063,25 @@ def test_a_lines_note_price_and_item_details() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D168
+def test_a_rounding_amount_of_zero_is_zero() -> None:
+    cii = edit(
+        CII,
+        b"<ram:GrandTotalAmount>",
+        b"<ram:RoundingAmount>0</ram:RoundingAmount><ram:GrandTotalAmount>",
+    )
+    ubl = edit(
+        UBL,
+        b"<cbc:PayableAmount ",
+        b'<cbc:PayableRoundingAmount currencyID="EUR">0</cbc:PayableRoundingAmount>'
+        b"<cbc:PayableAmount ",
+    )
+    for data in (cii, ubl):
+        totals = read_invoice(data).invoice.totals
+        assert totals is not None
+        assert totals.rounding_amount == Decimal(0)
+
+
 # REQ-003-D123, REQ-003-D129
 def test_a_credit_notes_item_details() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
@@ -3065,6 +3097,7 @@ def test_a_credit_notes_item_details() -> None:
     result = read_invoice(note)
     line = result.invoice.lines[0]
     assert (line.item_description, line.seller_item_id) == ("Exonération du versement du PP", "V55")
+    assert line.net_price == Decimal("100.11")
     assert (line.item_classifications, line.item_country_of_origin) == ((HS,), "FR")
     assert result.findings == ()
 
@@ -5284,6 +5317,27 @@ def test_order_dates_fax_numbers_and_a_line_delivery_note_are_read(
     )
     assert invoice.lines[1].delivery_note is None
     assert result.findings == ()
+
+
+# REQ-003-D222
+@pytest.mark.parametrize("party", [b"Buyer", b"Seller"])
+def test_an_order_date_comes_from_the_order_document_read(party: bytes) -> None:
+    name = b"ram:" + party + b"OrderReferencedDocument>"
+    dated = (
+        b"<" + name + b'<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">20260101'
+        b"</qdt:DateTimeString></ram:FormattedIssueDateTime></" + name
+    )
+    referenced = b"<" + name + b"<ram:IssuerAssignedID>O-1</ram:IssuerAssignedID></" + name
+
+    def order(documents: bytes) -> tuple[str | None, date | None]:
+        end = b"</ram:BuyerTradeParty>"
+        invoice = read_invoice(edit(CII, end, end + documents)).invoice
+        if party == b"Buyer":
+            return invoice.purchase_order_reference, invoice.purchase_order_date
+        return invoice.sales_order_reference, invoice.sales_order_date
+
+    assert order(dated + referenced) == ("O-1", None)
+    assert order(dated) == (None, date(2026, 1, 1))
 
 
 # REQ-003-D162
