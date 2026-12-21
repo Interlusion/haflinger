@@ -5,7 +5,7 @@
 | **Status** | Baselined |
 | **Version** | 0.40 |
 | **Date** | 2026-12-21 |
-| **Next case key** | D226 |
+| **Next case key** | D227 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -202,13 +202,13 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D033 VAT totals: a CII `TaxTotalAmount` without `currencyID`
 - D034 VAT totals: a VAT total in a third currency, after the invoice currency's and before it, its finding naming the currencies
 - D035 VAT totals: an empty CII `TaxTotalAmount` before one holding a value
-- D036 VAT point date: a VAT point date (BT-7) in both syntaxes and in a UBL credit note, a CII one in the second VAT breakdown, a second one dropped, and one not written as `YYYYMMDD` with `format="102"` (missing, one `HAFL-VALUE`)
+- D036 VAT point date: a VAT point date (BT-7) in both syntaxes and in a UBL credit note, a CII one in the second VAT breakdown, a second one dropped, one not written as `YYYYMMDD` and one of another `format` than `102` (each missing, one `HAFL-VALUE`)
 - D037 VAT point date: each CII VAT point date code read as EN 16931's, EN 16931's own in CII and another one read as they are, and KoSIT's technical case 01.02 to the same code in both syntaxes
 - D038 VAT point date: a CII code repeated in a second VAT breakdown read without a finding, and a differing one dropped
 - D039 VAT point date: a UBL `cac:InvoicePeriod` holding only BT-8 read as BT-8, not as the invoicing period, and a second BT-8 dropped
 - D040 VAT totals: a UBL `cac:TaxTotal` without subtotals before the one of the VAT breakdown, which gives BT-110
 - D041 VAT totals: BT-110 and BT-111 of a UBL invoice without document totals (BG-22), and its VAT breakdown where the VAT accounting currency's total comes first and the invoice currency's holds no value
-- D042 Allowances and charges: allowances and charges in both syntaxes, with every term, and indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`) before them, and a UBL line's `cac:AllowanceCharge` not read as the invoice's
+- D042 Allowances and charges: allowances and charges in both syntaxes, with every term, and indicators `1`, `0` and one that is neither, `TRUE` included (left out, one `HAFL-DROPPED`) before them, and a UBL line's `cac:AllowanceCharge` not read as the invoice's
 - D043 VAT totals: a UBL `cac:TaxTotal` in the VAT accounting currency before the one in the invoice currency
 - D044 VAT totals: the subtotals of a UBL `cac:TaxTotal` other than the VAT breakdown's: left out with a `HAFL-DROPPED` finding
 - D045 VAT totals: BT-6 equal to BT-5, in both syntaxes: the first total in that currency read as BT-110, the second as BT-111, without a finding
@@ -456,7 +456,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D121 Line references: a line's additional document of another type code and one without a type code dropped, in both syntaxes, each finding naming BT-128, not an element, and a second one of the type code `130` dropped
 - D122 Line references: a description and location in BT-128's document ignored without a finding, in both syntaxes
 - D123 Line allowances and charges; Line details: a line with every term of BT-127 and BG-26 to BG-31 the model holds in both syntaxes, and a UBL credit note's item, price and line period
-- D124 Line allowances and charges; Line details: a line's allowances and charges with every term in both syntaxes, and a UBL credit note's line allowance, in document order, with indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`), a VAT category in one not read, and the allowance of a UBL line's price read as the price discount, not as a line allowance
+- D124 Line allowances and charges; Line details: a line's allowances and charges with every term in both syntaxes, and a UBL credit note's line allowance and charge, in document order, with indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`), a VAT category in one not read, and the allowance of a UBL line's price read as the price discount, not as a line allowance
 - D125 Line details: KoSIT case 01.01a's item classification in both syntaxes
 - D126 Line details: two item classifications, one with a scheme version and one without, and a country of origin, in both syntaxes
 - D127 Line details: a classification without a scheme read without one, and one holding only its scheme not read, in both syntaxes
@@ -548,6 +548,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 **Definition of Done**:
 
 - D163 FeRD's MINIMUM and BASIC WL samples read with no lines and without a finding, and their validation with the rules of their profile gives no `fatal` or `error` finding (from the maintainer's copy of FeRD's package, skipped where it isn't present, [ITEM-002](../backlog/item-002-official-test-material.md))
+- D226 a constructed MINIMUM and a constructed BASIC WL invoice, valid with the rules of their profile: read with every term they hold and no lines, without a finding
 - D164 a constructed EN 16931 invoice without lines reads, and its validation reports `BR-16`
 - D165 an invoice without its seller, buyer and document totals: each missing, no finding
 

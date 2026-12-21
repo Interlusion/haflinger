@@ -638,7 +638,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - D184 Worker process: `validate`, `check_german_vat`, `write_cii` and `embed` in a fresh interpreter: `saxonche` isn't in `sys.modules` after them
 - D185 Worker process: importing Haflinger and reading an invoice in a fresh interpreter: neither `saxonche` loaded nor a worker started
 - D186 Exchange: no `pickle` crosses the boundary (inspection)
-- D202 Import path: a caller that finds Haflinger on an import path of its own: its worker runs that Haflinger
+- D202 Import path: a caller that finds Haflinger and `saxonche` on an import path of its own: its worker runs those
 - D203 Bytecode cache: a caller that writes no bytecode: its worker writes none
 - D204 Bytecode cache: a caller with a cache prefix: its worker's bytecode is below it
 - D210 Open files: validation with more than 1,024 files open: works

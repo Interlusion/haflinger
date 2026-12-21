@@ -606,10 +606,21 @@ def _copy_of_haflinger(tmp_path: Path) -> Path:
 
 
 # REQ-002-D202
-def test_the_worker_uses_the_callers_haflinger(tmp_path: Path) -> None:
-    """A copy of Haflinger found on the caller's own import path, as with PYTHONPATH: the worker
-    runs that copy, not the one installed in the environment."""
+def test_the_worker_uses_the_callers_haflinger_and_saxonche(tmp_path: Path) -> None:
+    """A copy of Haflinger, and a `saxonche`, found on the caller's own import path, as with
+    PYTHONPATH: the worker runs those, not the ones installed in the environment."""
     copy = _copy_of_haflinger(tmp_path)
+    (copy.parent / "saxonche.py").write_text(
+        f"""
+import sys
+print("saxonche from", __file__, file=sys.stderr)
+sys.path.remove({str(copy.parent)!r})
+del sys.modules["saxonche"]
+import saxonche  # the installed one, which does the work
+sys.path.insert(0, {str(copy.parent)!r})
+""",
+        encoding="utf-8",
+    )
     worker = copy / "_worker.py"
     text = worker.read_text(encoding="utf-8")
     marker = "def main() -> None:\n"
@@ -630,6 +641,7 @@ haflinger.validate(open({str(CII)!r}, "rb").read())
         [sys.executable, "-c", script], check=True, capture_output=True, text=True, timeout=60
     )
     assert f"worker from {copy / '_worker.py'}" in result.stderr
+    assert f"saxonche from {copy.parent / 'saxonche.py'}" in result.stderr
 
 
 def _validate_in(copy: Path, *flags: str) -> None:

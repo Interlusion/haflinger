@@ -1,6 +1,7 @@
 """ZUGFeRD PDFs: extracting, reading and embedding (REQ-003-PRS-F006, REQ-003-PRS-F007,
 REQ-003-PRS-NF001, REQ-003-PRS-NF003, REQ-004-PRS-F007)."""
 
+import builtins
 import contextlib
 import ctypes
 import io
@@ -855,7 +856,9 @@ def test_an_external_entity_inside_a_pdf_is_refused() -> None:
 
 # REQ-003-D199, REQ-003-D223
 # REQ-001-D081
-def test_a_file_specification_pointing_outside_isnt_opened(tmp_path: Path) -> None:
+def test_a_file_specification_pointing_outside_isnt_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A file specification naming a file outside the PDF, without an embedded stream."""
     outside = tmp_path / "factur-x.xml"
     outside.write_bytes(XML)
@@ -864,8 +867,23 @@ def test_a_file_specification_pointing_outside_isnt_opened(tmp_path: Path) -> No
         b"<< /Names [(factur-x.xml) 3 0 R] >>",
         b"<< /Type /Filespec /F (" + str(outside).encode() + b") /UF (factur-x.xml) >>",
     )
+    opened: list[str] = []
+
+    def spy(real: Callable[..., Any]) -> Callable[..., Any]:
+        def call(path: Any, *args: Any, **kwargs: Any) -> Any:
+            opened.append(str(path))
+            return real(path, *args, **kwargs)
+
+        return call
+
+    for module, name in ((builtins, "open"), (io, "open"), (os, "open")):
+        monkeypatch.setattr(module, name, spy(getattr(module, name)))
+    outside.read_bytes()
+    assert opened.pop() == str(outside)  # the spies see what is opened
+    opened.clear()
     with pytest.raises(InvoiceReadError, match="no embedded file stream") as refused:
         extract_xml(data)
+    assert str(outside) not in opened
     assert_no_proof_of_no_invoice(refused.value)
 
 
