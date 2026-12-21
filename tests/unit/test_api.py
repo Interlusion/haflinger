@@ -1,6 +1,7 @@
 """The public interface: two public modules and what their `__all__` lists (REQ-001-PRS-F006,
 ADR-012), and none of Frappe loaded by using it (REQ-001-PRS-NF002)."""
 
+import inspect
 import json
 import os
 import pkgutil
@@ -68,6 +69,7 @@ PUBLIC = MODEL | {
 ENTRY_POINTS = ("read_invoice", "validate", "check_german_vat", "write_cii", "extract_xml", "embed")
 
 
+# REQ-001-D033
 def test_every_module_but_the_package_and_pdf_is_private() -> None:
     public = [
         module.name
@@ -77,20 +79,24 @@ def test_every_module_but_the_package_and_pdf_is_private() -> None:
     assert public == ["haflinger.pdf"]
 
 
+# REQ-001-D034
 def test_the_package_exports_exactly_its_api() -> None:
     assert sorted(haflinger.__all__) == sorted(PUBLIC)
 
 
+# REQ-001-D034
 def test_pdf_exports_extract_xml_and_embed() -> None:
     assert sorted(pdf.__all__) == ["embed", "extract_xml"]
 
 
+# REQ-001-D035
 def test_every_exported_name_resolves() -> None:
     for module in (haflinger, pdf):
         for name in module.__all__:
             assert hasattr(module, name), f"{module.__name__}.{name}"
 
 
+# REQ-001-D037
 def test_the_package_docstring_names_the_entry_points() -> None:
     assert haflinger.__doc__ is not None
     for name in ENTRY_POINTS:
@@ -121,6 +127,7 @@ print(json.dumps({
 """
 
 
+# REQ-001-D090
 def test_no_frappe_is_loaded(tmp_path: Path) -> None:
     """Where Frappe and ERPNext are importable, as in a bench: stand-ins on the import path that
     leave a mark when imported, also by the rules' worker process, which inherits the path. The
@@ -152,3 +159,17 @@ def test_no_frappe_is_loaded(tmp_path: Path) -> None:
         "loaded": [],
     }
     assert not list(marks.iterdir())
+
+
+# REQ-001-D093
+def test_the_entry_points_share_the_default_size_limit() -> None:
+    """100 MiB (REQ-001-PRS-NF003)."""
+    for entry_point in (
+        haflinger.read_invoice,
+        haflinger.validate,
+        haflinger.check_german_vat,
+        pdf.extract_xml,
+    ):
+        limit = inspect.signature(entry_point).parameters["max_size"]
+        assert limit.kind is inspect.Parameter.KEYWORD_ONLY
+        assert limit.default == 104_857_600

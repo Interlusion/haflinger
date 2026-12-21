@@ -99,6 +99,7 @@ def test_refuses_an_invalid_invoice_after_writing() -> None:
 
 # REQ-004-D014, REQ-004-D015, REQ-004-D018, REQ-004-D019, REQ-004-D020, REQ-004-D022, REQ-004-D023,
 # REQ-004-D026, REQ-004-D027, REQ-004-D029, REQ-004-D041, REQ-004-D042, REQ-004-D043
+# REQ-001-D022
 @pytest.mark.parametrize(
     ("invoice", "reason"),
     [
@@ -308,6 +309,7 @@ def test_refuses_before_writing(invoice: Any, reason: str) -> None:
 
 
 # REQ-004-D041, REQ-004-D044
+# REQ-001-D023
 @pytest.mark.parametrize(
     ("line_id", "named"),
     [("L-2", "invoice line 2 (BT-126 'L-2')"), (None, "invoice line 2 (without BT-126)")],
@@ -382,6 +384,7 @@ def test_writes_xrechnung_with_its_rules() -> None:
 
 
 # REQ-004-D054
+# REQ-001-D017
 def test_numbers_keep_their_digits() -> None:
     line = replace(LINE, quantity=Decimal("1.000"), vat_rate=Decimal("7.00"))
     invoice = replace(INVOICE, lines=(line, *INVOICE.lines[1:]))
@@ -1405,6 +1408,7 @@ CONTENT = bytes(range(256)) * 4
 
 
 # REQ-004-D070
+# REQ-001-D088
 @pytest.mark.parametrize("specification_id", [EN16931, XRECHNUNG])
 def test_writes_an_attached_document_as_base64_without_line_breaks(specification_id: str) -> None:
     """After the description, as the XML Schema orders it, with its media type and file name; it
@@ -1922,6 +1926,7 @@ def test_identifiers_in_another_order_are_written_as_the_schema_wants() -> None:
 
 
 # REQ-004-D054
+# REQ-001-D017
 def test_amounts_keep_their_digits() -> None:
     invoice = replace(INVOICE, totals=replace(TOTALS, total_with_vat=Decimal("336.900")))
     document = written(invoice)

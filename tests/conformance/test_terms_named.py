@@ -206,6 +206,7 @@ def _values(
         yield elements[position], elements[position].text or "", gives, mentioned
 
 
+# REQ-001-D029
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_a_value_holding_an_element_names_its_term(path: Path) -> None:
     """Each value that is read gets a `HAFL-VALUE` finding naming a term of the fields its text
@@ -228,6 +229,7 @@ def test_a_value_holding_an_element_names_its_term(path: Path) -> None:
     assert unnamed == []
 
 
+# REQ-001-D030
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_a_value_not_of_its_type_names_its_term(path: Path) -> None:
     """Each value that is read, written as `x`, which is no number or date, and getting a
@@ -288,6 +290,7 @@ FIRST_ELEMENTS = _first_elements()
 
 
 # REQ-003-D018, REQ-003-D062
+# REQ-001-D031
 @pytest.mark.parametrize("path", sorted(FIRST_ELEMENTS), ids=lambda path: path.name)
 def test_a_further_value_left_out_names_its_term(path: Path) -> None:
     """Each element that gives a value, followed by a copy of it whose texts read otherwise,
@@ -380,6 +383,7 @@ class _Wrong:
 
 
 # REQ-004-D017, REQ-004-D044
+# REQ-001-D032
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_a_value_of_the_wrong_type_is_refused_naming_its_term(path: Path) -> None:
     """Each field, and each entry of a tuple, given a value of no type the model takes, is

@@ -45,6 +45,7 @@ def assert_round_trip(invoice: Invoice) -> None:
     assert invoice_to_data(back) == data
 
 
+# REQ-001-D015, REQ-001-D058
 @pytest.mark.parametrize("path", sorted(KOSIT_SUITE.rglob("*.xml")), ids=lambda path: path.name)
 def test_every_kosit_test_file_comes_back_the_same(path: Path) -> None:
     assert_round_trip(read_invoice(path.read_bytes()).invoice)
@@ -74,11 +75,13 @@ def sample(hint: object) -> object:
 FULL = typing.cast(Invoice, sample(Invoice))
 
 
+# REQ-001-D059
 def test_a_model_with_every_field_present_comes_back_the_same() -> None:
     assert FULL.syntax == "ubl"
     assert_round_trip(FULL)
 
 
+# REQ-001-D060
 def test_numbers_are_written_alike_whatever_the_decimal_context() -> None:
     data = invoice_to_data(FULL)
     with decimal.localcontext() as context:
@@ -87,6 +90,7 @@ def test_numbers_are_written_alike_whatever_the_decimal_context() -> None:
         assert invoice_from_data(data) == FULL
 
 
+# REQ-001-D056, REQ-001-D057
 def test_the_data_has_the_model_s_shape() -> None:
     invoice = Invoice(
         number="R-1",
@@ -115,6 +119,7 @@ def test_the_data_has_the_model_s_shape() -> None:
     assert "edition" not in invoice_to_data(Invoice(specification_id="urn:cen.eu:en16931:2017"))
 
 
+# REQ-001-D061
 def test_contents_can_be_left_out() -> None:
     data = invoice_to_data(FULL, contents="omit")
     back = invoice_from_data(through_json(data))
@@ -127,6 +132,7 @@ def test_contents_can_be_left_out() -> None:
     assert back == dataclasses.replace(FULL, supporting_documents=documents)
 
 
+# REQ-001-D062, REQ-001-D063
 def test_a_group_without_a_present_term_comes_back_as_none() -> None:
     invoice = Invoice(
         seller=Party(contact=Contact()),
@@ -159,6 +165,7 @@ class SubParty(Party):
     crm_id: str | None = None
 
 
+# REQ-001-D064, REQ-001-D065
 @pytest.mark.parametrize(
     ("invoice", "path"),
     [
@@ -185,6 +192,7 @@ class SubInvoice(Invoice):
     pass
 
 
+# REQ-001-D066, REQ-001-D067
 def test_writing_refuses_what_isn_t_an_invoice_or_an_unknown_contents() -> None:
     for invoice in (Party(), SubInvoice()):
         with pytest.raises(InvoiceWriteError, match=r"^the invoice: .*, not Invoice$"):
@@ -200,6 +208,8 @@ def with_line_amount(value: object) -> dict[str, object]:
     return {"lines": [LINES[0], {"id": "2", "net_amount": value}]}
 
 
+# REQ-001-D069, REQ-001-D070, REQ-001-D071, REQ-001-D072, REQ-001-D073, REQ-001-D074, REQ-001-D075,
+# REQ-001-D076, REQ-001-D077
 @pytest.mark.parametrize(
     ("data", "path"),
     [
@@ -256,6 +266,7 @@ def test_reading_refuses_another_form_naming_the_path(data: object, path: str) -
         invoice_from_data(data)
 
 
+# REQ-001-D068
 @pytest.mark.parametrize("data", [None, [], "{}", {1: "x"}])
 def test_reading_refuses_what_isn_t_an_object_of_terms(data: object) -> None:
     with pytest.raises(InvoiceReadError):
@@ -282,6 +293,7 @@ def test_a_field_of_a_type_without_a_data_form_is_named() -> None:
             _data._fields(group)  # pyright: ignore[reportPrivateUsage]
 
 
+# REQ-001-D072
 def test_an_exponent_beyond_decimal_is_refused_without_its_trap() -> None:
     with decimal.localcontext() as context:
         context.traps[decimal.InvalidOperation] = False
