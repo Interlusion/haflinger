@@ -1,5 +1,5 @@
 """The official rules in a worker process, within a time limit (REQ-002-PRS-NF004,
-REQ-002-PRS-NF005, ADR-010)."""
+REQ-002-PRS-NF005, REQ-002-PRS-NF006, REQ-002-PRS-NF007, ADR-010)."""
 
 import _thread
 import contextlib
@@ -216,7 +216,7 @@ def test_a_german_vat_check_waiting_behind_a_slow_call_gives_up_alone() -> None:
         assert "UBL-SR-44" in {finding.rule for finding in slow.result()}
 
 
-# REQ-002-PRS-NF005: the worker process
+# REQ-002-PRS-NF005, REQ-002-PRS-NF006, REQ-002-PRS-NF007: the worker process
 
 
 # REQ-002-D184
@@ -361,7 +361,7 @@ def test_a_year_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     assert is_valid(validate(CII.read_bytes()))
 
 
-# REQ-002-PRS-NF005: an idle worker ends
+# REQ-002-PRS-NF006: an idle worker ends
 
 
 def _gone_within(pid: int, seconds: float) -> bool:
@@ -766,7 +766,7 @@ def test_a_helper_not_kept_ends_with_its_worker_once_idle(
 ) -> None:
     """Two threads that start a helper at once each get their own, with a worker of its own; the
     one not kept, made here as the other thread makes it, ends, and its worker with it, once it
-    has had no request for a second (REQ-002-PRS-NF005). The kept one stays current throughout,
+    has had no request for a second (REQ-002-PRS-NF006). The kept one stays current throughout,
     so that it doesn't end itself while the spare one compiles."""
     expected = validate(CII.read_bytes())
     current = _saxon._current_helper()  # pyright: ignore[reportPrivateUsage]

@@ -48,7 +48,7 @@ _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=Fals
 _DECLARATION = re.compile(r"<\?xml[^>]*\?>")
 # Each thread compiles the schemas it uses, once: a schema's error log belongs to its last
 # validation, whichever thread ran it, and a lock around it could be left held by an exception
-# that a signal handler raises, such as RQ's job timeout (REQ-002-PRS-NF005).
+# that a signal handler raises, such as RQ's job timeout (REQ-002-PRS-NF007).
 _COMPILED = threading.local()
 _MAX_TEXT = 500  # characters of a finding's text that a long one keeps
 # The bytes of a prefixed name that libxml2's paths keep: `xmlGetNodePath` writes it into a buffer
