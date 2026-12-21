@@ -4,7 +4,7 @@ The calling process never imports `saxonche`: a worker, a new interpreter starte
 and kept while it has calls, compiles and runs the stylesheets, and only text passes between them
 (REQ-002-PRS-NF005). Each call has a time limit, after which the worker is killed
 (REQ-002-PRS-NF004). A worker that has had no request for the idle time ends, so that a
-long-lived host doesn't hold it while idle; the next call starts a new one (REQ-002-PRS-NF005).
+long-lived host doesn't hold it while idle; the next call starts a new one (REQ-002-PRS-NF006).
 
 Only a helper thread of Haflinger's own talks to the worker. A call hands it a request on a
 queue and waits for the reply on another, both implemented in C. Python runs signal handlers
@@ -46,7 +46,7 @@ _LOGGER = logging.getLogger("haflinger")
 _BOOT = "import sys; sys.path[:] = sys.argv[2:]; from haflinger._worker import main; main()"
 _CHUNK = 1 << 20
 # How often a helper without a request checks whether it is still the current one, and whether
-# its worker's idle time has passed, which it so ends within this much more (REQ-002-PRS-NF005).
+# its worker's idle time has passed, which it so ends within this much more (REQ-002-PRS-NF006).
 _IDLE = 1.0
 _SLICE = 0.1  # how often a helper in an exchange, or a call waiting, checks on the other
 
@@ -96,7 +96,7 @@ def time_limit(value: object = None) -> float:
 def idle_time() -> float:
     """How long the worker may have no request before it ends, in seconds, 0 for as long as the
     calling process lives: the variable `HAFLINGER_WORKER_IDLE`, read on each call, or 300 s
-    (REQ-002-PRS-NF005)."""
+    (REQ-002-PRS-NF006)."""
     text = os.environ.get(IDLE_VARIABLE)
     if text is None:
         return DEFAULT_IDLE
@@ -393,7 +393,7 @@ class _Helper:
             self.alive = False
 
     def _end_if_idle(self) -> None:
-        """End the worker once it has had no request for the idle time (REQ-002-PRS-NF005). It is
+        """End the worker once it has had no request for the idle time (REQ-002-PRS-NF006). It is
         killed, as it holds nothing to finish and a gentle end could keep a call that comes
         meanwhile waiting for seconds; one already waiting keeps it."""
         worker = self.worker

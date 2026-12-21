@@ -2,7 +2,7 @@
 
 | Meta | Value |
 | :- | :- |
-| **Status** | DONE on 2026-12-08: the worker ends once it has had no request for `HAFLINGER_WORKER_IDLE` seconds, by default 300 ([REQ-002-PRS-NF005](../../specs/req-002-conformance.md#req-002-prs-nf005-rules-in-a-worker-process)) |
+| **Status** | DONE on 2026-12-08: the worker ends once it has had no request for `HAFLINGER_WORKER_IDLE` seconds, by default 300 ([REQ-002-PRS-NF006](../../specs/req-002-conformance.md#req-002-prs-nf006-one-worker-for-each-calling-process)) |
 | **Type** | feature |
 | **Origin** | Requested by Haflinger Saddle, 2026-12-08 |
 | **Created** | 2026-12-08 |
@@ -10,7 +10,7 @@
 
 ## Summary
 
-The worker process that runs the official rules ends once it has had no request for an idle time, 5 minutes unless the environment variable `HAFLINGER_WORKER_IDLE` sets another, or 0 for none; the next call starts a new one ([REQ-002-PRS-NF005](../../specs/req-002-conformance.md#req-002-prs-nf005-rules-in-a-worker-process), [ADR-010](../../arc42/adr/ADR-010-saxon-in-a-worker-process.md)).
+The worker process that runs the official rules ends once it has had no request for an idle time, 5 minutes unless the environment variable `HAFLINGER_WORKER_IDLE` sets another, or 0 for none; the next call starts a new one ([REQ-002-PRS-NF006](../../specs/req-002-conformance.md#req-002-prs-nf006-one-worker-for-each-calling-process), [ADR-010](../../arc42/adr/ADR-010-saxon-in-a-worker-process.md)).
 
 ## Context / Motivation
 
