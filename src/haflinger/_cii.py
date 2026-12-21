@@ -1637,7 +1637,9 @@ def _refuse_extended(terms: dict[str, object]) -> None:
     target profile EXTENDED has (REQ-004-PRS-F013)."""
     for name, value in terms.items():
         if value is not None and value != ():  # a list, an empty one too, is a value here
-            raise InvoiceWriteError(f"{name}, is Factur-X EXTENDED's, which no target profile has")
+            raise InvoiceWriteError(
+                f"{name}, is Factur-X EXTENDED's, which only the target profile EXTENDED has"
+            )
 
 
 def _write_line(item: Element, line: InvoiceLine, *, extended: bool) -> None:

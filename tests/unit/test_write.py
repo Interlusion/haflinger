@@ -1861,7 +1861,9 @@ def test_refuses_a_factur_x_extended_term_before_writing(
 ) -> None:
     with pytest.raises(InvoiceWriteError, match=re.escape(term)) as refusal:
         write_cii(replace(invoice, specification_id=profile))
+    assert "which only the target profile EXTENDED has" in str(refusal.value)
     assert refusal.value.findings == ()
+    assert refusal.value.document is None
 
 
 # REQ-004-PRS-F013, REQ-004-PRS-F005: EXTENDED writes them, checked with FeRD's EXTENDED rules
