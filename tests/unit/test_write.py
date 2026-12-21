@@ -885,7 +885,7 @@ def test_refuses_parties_that_cant_be_written(invoice: Any, reason: str) -> None
     assert refusal.value.document is None
 
 
-# REQ-004-PRS-F003: parties
+# REQ-004-PRS-F009: parties
 
 
 def test_writes_the_parties_terms_and_reads_them_back() -> None:
@@ -1127,7 +1127,7 @@ def test_the_official_artefacts_refuse_a_group_without_a_term_it_needs(
     allowance without its VAT category code (BT-95) by BR-32, a deliver to address without its
     country code (BT-80) by BR-57, a supporting document without its reference (BT-122), also
     one holding only an attachment, by BR-52; for EN 16931, Factur-X's XML Schema requires BT-81
-    and BT-80, and BT-95 beside a rate (REQ-004-PRS-F001, REQ-004-PRS-F003)."""
+    and BT-80, and BT-95 beside a rate (REQ-004-PRS-F001, REQ-004-PRS-F008)."""
     with pytest.raises(InvoiceWriteError, match=rule) as refusal:
         write_cii(invoice)
     assert rule in {finding.rule for finding in refusal.value.findings}
@@ -1204,7 +1204,7 @@ def test_writes_allowances_and_charges_and_reads_them_back(specification_id: str
     assert read_invoice(document).invoice == invoice
 
 
-# REQ-004-PRS-F003: the payee, the tax representative and the parties' remaining terms
+# REQ-004-PRS-F009: the payee, the tax representative and the parties' remaining terms
 
 PAYEE_AND_REPRESENTATIVE = replace(
     INVOICE,
@@ -1263,7 +1263,7 @@ def test_writes_the_payee_and_tax_representative_and_reads_them_back(
     assert read_invoice(document).invoice == invoice
 
 
-# REQ-004-PRS-F003: the document references
+# REQ-004-PRS-F010: the document references
 
 REFERENCES = replace(
     INVOICE,
@@ -1487,7 +1487,7 @@ def test_the_advice_references_follow_the_delivery_information() -> None:
     assert read_invoice(document).invoice == invoice
 
 
-# REQ-004-PRS-F003: the VAT point date and its code
+# REQ-004-PRS-F008: the VAT point date and its code
 
 TAX_POINT_AFTER = b"<ram:CategoryCode>S</ram:CategoryCode>"
 TAX_POINT_BEFORE = (
@@ -1560,7 +1560,7 @@ def test_a_vat_point_date_with_its_code_fails_br_co_03() -> None:
     assert read_invoice(refusal.value.document).invoice == invoice
 
 
-# REQ-004-PRS-F003: a line's price and item details
+# REQ-004-PRS-F012: a line's price and item details
 
 LINE_DETAILS = replace(
     LINE,
@@ -1837,7 +1837,7 @@ def test_written_invoices_pass_ferds_rules() -> None:
     assert [f for f in findings if f.flag in ("fatal", "error")] == []
 
 
-# REQ-004-PRS-F003: neither EN 16931 nor XRechnung has a Factur-X EXTENDED term
+# REQ-004-PRS-F013: neither EN 16931 nor XRechnung has a Factur-X EXTENDED term
 
 
 @pytest.mark.parametrize(
@@ -1864,7 +1864,7 @@ def test_refuses_a_factur_x_extended_term_before_writing(
     assert refusal.value.findings == ()
 
 
-# REQ-004-PRS-F003, REQ-004-PRS-F005: EXTENDED writes them, checked with FeRD's EXTENDED rules
+# REQ-004-PRS-F013, REQ-004-PRS-F005: EXTENDED writes them, checked with FeRD's EXTENDED rules
 
 assert SELLER.contact is not None
 EXTENDED_TERMS = replace(
@@ -1941,7 +1941,7 @@ def test_writes_every_factur_x_extended_term_and_reads_it_back() -> None:
 
 
 def test_a_schedule_is_written_without_bt_9_and_bt_20_of_its_own() -> None:
-    """REQ-004-PRS-F003: BT-9 and BT-20 missing are the schedule's on reading back."""
+    """REQ-004-PRS-F013: BT-9 and BT-20 missing are the schedule's on reading back."""
     invoice = replace(EXTENDED_TERMS, due_date=None, payment_terms=None)
     assert read_invoice(write_cii(invoice)).invoice == EXTENDED_TERMS
 

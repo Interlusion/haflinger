@@ -950,7 +950,7 @@ _MAX_DIGITS = 1000
 # The characters XML 1.0 allows.
 _NOT_XML = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 # The form of an IBAN, which a credit transfer's account is written as ram:IBANID with
-# (REQ-004-PRS-F003).
+# (REQ-004-PRS-F011).
 _IBAN = re.compile("[A-Z]{2}[0-9]{2}[A-Za-z0-9]{1,30}")
 # A `#…#` run within one line, as BR-DE-18 finds them.
 _HASH_RUN = re.compile("#.+#")
@@ -958,7 +958,7 @@ _HASH_RUN = re.compile("#.+#")
 
 def write(invoice: Invoice) -> bytes:
     """The model as CII D16B, UTF-8 with an XML declaration; Factur-X EXTENDED's terms only
-    for an invoice of that profile (REQ-004-PRS-F003)."""
+    for an invoice of that profile (REQ-004-PRS-F013)."""
     extended = invoice.specification_id in FACTUR_X_EXTENDED
     contacts = [getattr(party, "contact", None) for party in (invoice.seller, invoice.buyer)]
     if not extended:
@@ -1111,7 +1111,7 @@ def write(invoice: Invoice) -> bytes:
 
 
 def _put_payment_terms(terms: Element, value: object) -> None:
-    """BT-20, with a line feed after XRechnung's discount terms (REQ-004-PRS-F003)."""
+    """BT-20, with a line feed after XRechnung's discount terms (REQ-004-PRS-F011)."""
     payment_terms = _checked_text(value, "BT-20")
     if payment_terms is not None and _ends_with_discount_terms(payment_terms):
         payment_terms += "\n"
@@ -1122,7 +1122,7 @@ def _write_payment_schedule(
     settlement: Element, invoice: Invoice, schedule: list[PaymentTerm], mandate: object
 ) -> None:
     """Factur-X EXTENDED's payment schedule, one payment term each, in place of BT-9 and BT-20,
-    which are missing or the schedule's (REQ-004-PRS-F003); the direct debit mandate (BT-89) in
+    which are missing or the schedule's (REQ-004-PRS-F013); the direct debit mandate (BT-89) in
     the first. A schedule reading wouldn't give back is refused."""
     if len(schedule) == 1 and schedule[0].partial_amount is None and schedule[0].discount is None:
         raise InvoiceWriteError(
@@ -1175,7 +1175,7 @@ def _write_payment_schedule(
 
 def _write_logistics_charges(settlement: Element, charges: object) -> None:
     """Factur-X EXTENDED's logistics service charges (BG-X-42), after the document's charges,
-    each with its VAT (REQ-004-PRS-F003)."""
+    each with its VAT (REQ-004-PRS-F013)."""
     for charge in _group(charges, LogisticsCharge, "BG-X-42", "a logistics service charge"):
         element = SubElement(settlement, "ram:SpecifiedLogisticsServiceCharge")
         _put_text(element, "ram:Description", charge.description, "BT-X-271")
@@ -1188,7 +1188,7 @@ def _write_logistics_charges(settlement: Element, charges: object) -> None:
 
 def _write_references(agreement: Element, invoice: Invoice) -> None:
     """BT-14, BT-13, BT-12, BT-17, BT-18, BG-24 and BT-11 after the buyer, in the XML Schema's
-    order (REQ-004-PRS-F003)."""
+    order (REQ-004-PRS-F010)."""
     for path, value, term, (day, day_term) in (
         (
             "ram:SellerOrderReferencedDocument",
@@ -1338,7 +1338,7 @@ def _write_party(parent: Element, tag: str, party: object, terms: PartyTerms) ->
 
 
 def _write_tax_representative(agreement: Element, representative: object) -> None:
-    """BG-11 with its postal address (BG-12), after the buyer (REQ-004-PRS-F003)."""
+    """BG-11 with its postal address (BG-12), after the buyer (REQ-004-PRS-F009)."""
     representative = _checked_group(
         representative, TaxRepresentative, "BG-11", "a tax representative"
     )
@@ -1357,7 +1357,7 @@ def _write_tax_representative(agreement: Element, representative: object) -> Non
 
 
 def _write_payee(settlement: Element, payee: object) -> None:
-    """BG-10, after the invoice currency code (REQ-004-PRS-F003)."""
+    """BG-10, after the invoice currency code (REQ-004-PRS-F009)."""
     payee = _checked_group(payee, Payee, "BG-10", "a payee")
     if payee is None:
         return
@@ -1415,7 +1415,7 @@ def _write_identifiers(
     element: Element, identifiers: list[Identifier], group: str, term: str
 ) -> None:
     """Each identifier with a scheme as ram:GlobalID, one without as ram:ID; the XML Schema wants
-    every ram:ID before the first ram:GlobalID (REQ-004-PRS-F003)."""
+    every ram:ID before the first ram:GlobalID (REQ-004-PRS-F009)."""
     for each in sorted(identifiers, key=lambda each: each.scheme is not None):
         value, scheme = _identifier_parts(each, group, "an identifier", term)
         _put_text(
@@ -1439,7 +1439,7 @@ def _write_address(
 
 
 def _write_delivery(element: Element, delivery: object) -> None:
-    """BG-13 in ram:ApplicableHeaderTradeDelivery (REQ-004-PRS-F003)."""
+    """BG-13 in ram:ApplicableHeaderTradeDelivery (REQ-004-PRS-F010)."""
     delivery = _checked_group(delivery, Delivery, "BG-13", "delivery information")
     if delivery is None:
         return
@@ -1468,7 +1468,7 @@ def _write_allowance_charges(
     settlement: Element, values: object, terms: AllowanceChargeTerms
 ) -> None:
     """BG-20 or BG-21, or a line's BG-27 or BG-28 without VAT category, each as a
-    ram:SpecifiedTradeAllowanceCharge (REQ-004-PRS-F003)."""
+    ram:SpecifiedTradeAllowanceCharge (REQ-004-PRS-F008)."""
     for each in _group(values, AllowanceCharge, terms.group, terms.kind):
         vat = each.vat_category_code is not None or each.vat_rate is not None
         if vat and terms.vat is None:
@@ -1525,7 +1525,7 @@ def _write_contact(party: Element, contact: object, terms: PartyTerms) -> None:
 
 def _ends_with_discount_terms(payment_terms: str) -> bool:
     """Whether a line starts with `#`, as XRechnung's discount terms do, and the text ends with a
-    `#…#` run, after which BR-DE-18 then wants a line feed (REQ-004-PRS-F003)."""
+    `#…#` run, after which BR-DE-18 then wants a line feed (REQ-004-PRS-F011)."""
     lines = payment_terms.split("\n")
     if not any(line.lstrip(XML_WHITESPACE).startswith("#") for line in lines):
         return False
@@ -1561,7 +1561,7 @@ def _checked_instructions(payment: object) -> PaymentInstructions | None:
 
 def _write_payment_means(settlement: Element, payment: PaymentInstructions) -> None:
     """One payment means for each credit transfer, or one without any; the card and the
-    debited account in the first (REQ-004-PRS-F003)."""
+    debited account in the first (REQ-004-PRS-F011)."""
     transfers: tuple[CreditTransfer | None, ...] = payment.credit_transfers or (None,)
     for index, transfer in enumerate(transfers):
         means = SubElement(settlement, "ram:SpecifiedTradeSettlementPaymentMeans")
@@ -1633,8 +1633,8 @@ def _write_totals(settlement: Element, invoice: Invoice) -> None:
 
 
 def _refuse_extended(terms: dict[str, object]) -> None:
-    """Refuse the first of `terms` that holds a value: a Factur-X EXTENDED term, which no target
-    profile has (REQ-004-PRS-F003)."""
+    """Refuse the first of `terms` that holds a value: a Factur-X EXTENDED term, which only the
+    target profile EXTENDED has (REQ-004-PRS-F013)."""
     for name, value in terms.items():
         if value is not None and value != ():  # a list, an empty one too, is a value here
             raise InvoiceWriteError(f"{name}, is Factur-X EXTENDED's, which no target profile has")
@@ -1729,7 +1729,7 @@ def _write_product(product: Element, line: InvoiceLine) -> None:
 
 def _write_price(agreement: Element, line: InvoiceLine) -> None:
     """BG-29: the gross price with its discount, then the net price, the base quantity in both,
-    so that both prices are for the same quantity (REQ-004-PRS-F003)."""
+    so that both prices are for the same quantity (REQ-004-PRS-F012)."""
     if line.price_discount is not None and line.gross_price is None:
         raise InvoiceWriteError("BT-147 needs the item gross price (BT-148), which is missing")
     if line.base_quantity_unit_code is not None and line.base_quantity is None:
