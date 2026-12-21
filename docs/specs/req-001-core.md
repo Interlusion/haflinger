@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.39 |
+| **Version** | 0.40 |
 | **Date** | 2026-12-21 |
 | **Author** | loxy (drafted with Claude) |
 
@@ -285,7 +285,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 - **Equality**: Two models SHALL compare equal when all their business terms are equal; numbers compare by value (`10.50` equals `10.5`).
 - **Syntax**: `Invoice.syntax` SHALL record the syntax an invoice was read from (`"cii"` or `"ubl"`), or `None` for a model built otherwise, and SHALL NOT take part in the comparison.
-- **Attachment**: An attachment (BT-125) compares by its bytes; its `repr` SHALL give its size, media type and file name, not its content, so that a model in a log or a failing test stays readable ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)).
+- **Attachment**: An attachment (BT-125) SHALL compare by its bytes; its `repr` SHALL give its size, media type and file name, not its content, so that a model in a log or a failing test stays readable ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)).
 
 **Related URS**: REQ-001-URS-F001
 
@@ -332,7 +332,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 - **Refusal**: A refusal's reason SHALL name:
   - the business term or group (`BT-n`, `BG-n`) it concerns, where there is one, or for a refusal of the model as data the path of fields instead (REQ-001-PRS-F009)
   - for a term or group within an invoice line (BG-25) also the line: its position among the lines and its identifier (BT-126), where it has one
-- **Finding**: A finding SHALL carry the ID of its rule, empty where the rule set gives none, and a location that selects its element with no prefixes declared, or `line n` where the XML Schema check names no element or one Haflinger can't tell from its siblings ([REQ-002-PRS-F002](req-002-conformance.md#req-002-prs-f002-findings)).
+- **Finding**: Reading's findings on a value of a business term (REQ-003-PRS-F002) SHALL name that term or its group in their text; a UBL `cac:TaxTotal` of another tax than VAT is no term's. A finding SHALL carry the ID of its rule, empty where the rule set gives none, and a location that selects its element with no prefixes declared, or `line n` where the XML Schema check names no element or one Haflinger can't tell from its siblings ([REQ-002-PRS-F002](req-002-conformance.md#req-002-prs-f002-findings)).
 
 **Related URS**: REQ-001-URS-NF002
 
@@ -454,7 +454,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
       - a group that isn't an object, or is an empty one
       - a repeated group that isn't a list of objects, or is an empty one
       - `null` for any term
-  - Each refusal SHALL name the path of the value by field names and list positions from 0, such as `seller.contact.email` or `lines[1].net_amount`.
+- **Path**: Each refusal of a value, by either function, SHALL name the path of the value by field names and list positions from 0, such as `seller.contact.email` or `lines[1].net_amount`.
 - **Round trip**: An invoice written and read back SHALL equal the invoice, `syntax` included, except that a group without a present term comes back as `None`, and with `contents="omit"` an attachment's content as `None`.
 
 **Related URS**: REQ-001-URS-F006 | **Rationale**: Field names, not business term IDs: a field such as `Party.name` holds BT-27 for the seller and BT-44 for the buyer, and REQ-001-PRS-F001's table maps each path to its term, so refusals name the path. Numbers as text: most JSON readers make JSON numbers floats, which lose digits (REQ-001-PRS-F004); `str()` gives the same `Decimal` back, digits and exponent. Leaving the content out suits a caller that keeps the files apart; Base64 is the form the XML carries it in ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)). The conversion follows the fields' type annotations, so that a term added to the model, of a type its fields have now, is in the data without a change; a field renamed changes the data as it changes the model. One form for each value keeps the reader strict: data from a process that read outside input is outside input itself.
@@ -478,7 +478,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 - **Declarations**: XML that contains a document type declaration or an entity declaration SHALL be refused before any reader, stylesheet or rule processes it; XML embedded in a PDF SHALL be parsed by nothing else before this check.
 - **References**: Nothing referenced in outside input, in XML or in a PDF (external file specifications, URLs, actions), SHALL be fetched, opened or run.
 - **Files**: Reading and validation SHALL create no file and write nothing from an input to the file system; Python's bytecode cache of the library's own modules, which the interpreter writes on import as the caller has set it (REQ-002-PRS-NF005), is no such file.
-- **Embedding**: `haflinger.pdf.embed`, whose input is the caller's own PDF, hands it to `factur-x` through a private temporary directory that is removed afterwards, leaving no file behind, and without `factur-x`'s check against a Saxon server, so that embedding opens no network connection.
+- **Embedding**: `haflinger.pdf.embed`, whose input is the caller's own PDF, SHALL hand it to `factur-x` through a private temporary directory that is removed afterwards, leaving no file behind, and without `factur-x`'s check against a Saxon server, so that embedding opens no network connection.
 - **Values**: The library SHALL use no value from an input as a path, URL or command; values such as file names are handed back as data.
 - **Attachments**: An attached document's content (BT-125) SHALL be neither opened, rendered nor checked against its media type ([ADR-011](../arc42/adr/ADR-011-attached-documents.md)).
 
