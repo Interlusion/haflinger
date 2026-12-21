@@ -116,6 +116,7 @@ def test_validates_cii_and_ubl(path: Path) -> None:
 
 # REQ-002-D003, REQ-002-D004, REQ-002-D006, REQ-002-D007, REQ-002-D008, REQ-002-D071, REQ-002-D073,
 # REQ-002-D074, REQ-002-D075, REQ-002-D076
+# REQ-001-D078
 @pytest.mark.parametrize(
     ("data", "reason"),
     [
@@ -161,8 +162,9 @@ def test_refusals(data: bytes, reason: str) -> None:
 
 
 # REQ-002-D009
+# REQ-001-D091
 def test_refuses_more_than_max_size() -> None:
-    with pytest.raises(InputTooLargeError, match="larger than max_size"):
+    with pytest.raises(InputTooLargeError, match=r"larger than max_size .*1,000 bytes"):
         validate(CII.read_bytes(), max_size=1000)
 
 
@@ -962,16 +964,20 @@ def test_a_factur_x_invoice_gets_its_profiles_schema() -> None:
 # REQ-001-PRS-NF001: validation writes nothing to the file system
 
 
-def test_validation_writes_no_file(
+# REQ-001-D083
+def test_reading_and_validation_ask_for_no_temporary_file(
     monkeypatch: pytest.MonkeyPatch, factur_x: Callable[..., bytes]
 ) -> None:
-    """Nothing asks for a temporary file or directory while validating."""
+    """Nothing asks for a temporary file or directory while reading or validating."""
+    pdf = next((ROOT / "tests/data/zugferd-corpus/ZUGFeRDv2/correct").rglob("*.pdf")).read_bytes()
 
     def refuse(*args: object, **kwargs: object) -> None:
         raise AssertionError("validation asked for a temporary file")
 
     for name in ("mkstemp", "mkdtemp", "NamedTemporaryFile", "TemporaryDirectory"):
         monkeypatch.setattr(f"tempfile.{name}", refuse)
+    for data in (CII.read_bytes(), UBL.read_bytes(), pdf):
+        read_invoice(data)
     validate(CII.read_bytes())
     validate(factur_x(f"{EN16931}#conformant#urn:factur-x.eu:1p0:extended"))
 
@@ -1110,6 +1116,7 @@ def test_refuses_input_that_is_not_bytes(data: object) -> None:
 
 
 # REQ-002-D007
+# REQ-001-D078
 @pytest.mark.parametrize(
     ("doctype", "seller"),
     [
@@ -1138,6 +1145,7 @@ def test_refuses_a_byte_order_mark_that_contradicts_the_declaration() -> None:
 
 
 # REQ-002-D009
+# REQ-001-D092
 def test_validates_input_as_large_as_max_size() -> None:
     """REQ-001-PRS-NF003: just below the limit, for validate."""
     data = CII.read_bytes()

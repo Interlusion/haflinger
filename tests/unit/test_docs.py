@@ -52,15 +52,16 @@ def test_the_specs_index_lists_every_spec_with_its_status() -> None:
 CASE_KEY = r"D\d{3,}"
 
 
-def keyed_specs() -> dict[str, tuple[int, list[str]]]:
-    """Each spec whose Definition of Done cases have keys, by its ID (`REQ-003`): the number of
-    its next case key, and its cases, each a bullet's first line."""
+def specs_cases() -> dict[str, tuple[int, list[str]]]:
+    """Each spec by its ID (`REQ-003`): the number of its next case key, and its cases, each a
+    bullet's first line."""
     found: dict[str, tuple[int, list[str]]] = {}
     for spec in sorted(SPECS.glob("req-*.md")):
+        if spec.name.endswith(".history.md"):
+            continue
         text = spec.read_text(encoding="utf-8")
         following = re.search(r"^\| \*\*Next case key\*\* \| D(\d{3,}) \|$", text, re.M)
-        if following is None:
-            continue
+        assert following, f"{spec.name}: no Next case key"
         done = re.findall(r"^\*\*Definition of Done\*\*:(.*?)(?=^#|\Z)", text, re.M | re.S)
         cases = [line for part in done for line in part.splitlines() if line[:1].strip()]
         found[spec.name[:7].upper()] = (int(following[1]), cases)
@@ -83,9 +84,8 @@ def cited_cases(*folders: str) -> set[str]:
     }
 
 
-def test_each_case_of_a_keyed_spec_has_a_key_of_its_own_and_names_no_test() -> None:
-    specs = keyed_specs()
-    assert {"REQ-002", "REQ-003", "REQ-004"} <= specs.keys()
+def test_each_case_has_a_key_of_its_own_and_names_no_test() -> None:
+    specs = specs_cases()
     for spec, (following, cases) in specs.items():
         keys = [case_key(case) for case in cases]
         assert [case for case, key in zip(cases, keys, strict=True) if not key] == [], spec
@@ -98,7 +98,7 @@ def test_tests_cite_every_case_and_only_cases_there_are() -> None:
     """A case marked "(inspection)" or "(benchmark)" needs no test."""
     cases = {
         f"{spec}-{case_key(case)}": case
-        for spec, (_, cases) in keyed_specs().items()
+        for spec, (_, cases) in specs_cases().items()
         for case in cases
     }
     cited = cited_cases("tests", "src")

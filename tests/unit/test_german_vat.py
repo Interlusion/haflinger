@@ -152,12 +152,14 @@ def test_refuses_what_validate_refuses(data: object) -> None:
 
 
 # REQ-002-D105
+# REQ-001-D091
 def test_refuses_more_than_max_size() -> None:
-    with pytest.raises(InputTooLargeError, match="larger than max_size"):
+    with pytest.raises(InputTooLargeError, match=r"larger than max_size .*1,000 bytes"):
         check_german_vat(CII.read_bytes(), max_size=1000)
 
 
 # REQ-002-D105
+# REQ-001-D092
 def test_checks_input_as_large_as_max_size() -> None:
     """REQ-001-PRS-NF003: just below the limit, for check_german_vat."""
     data = CII.read_bytes()

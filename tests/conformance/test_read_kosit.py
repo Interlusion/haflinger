@@ -226,6 +226,7 @@ def test_the_suite_is_there() -> None:
 
 
 # REQ-003-D001
+# REQ-001-D004
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_every_file_reads_with_its_syntax_and_without_findings(path: Path) -> None:
     result = read_invoice(path.read_bytes())
@@ -355,6 +356,7 @@ EXPECTED_01_01A = Invoice(
 
 
 # REQ-003-D004, REQ-003-D017, REQ-003-D067, REQ-003-D125
+# REQ-001-D003, REQ-001-D004
 @pytest.mark.parametrize("syntax", ["cii", "ubl"])
 def test_01_01a_reads_to_the_exact_model(syntax: str) -> None:
     cii, ubl = CASES["standard/01.01a-INVOICE"]

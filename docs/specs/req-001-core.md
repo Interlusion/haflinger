@@ -5,6 +5,7 @@
 | **Status** | Baselined |
 | **Version** | 0.40 |
 | **Date** | 2026-12-21 |
+| **Next case key** | D097 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -276,8 +277,9 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- The model's business-term fields match this table; `syntax` (REQ-001-PRS-F002) and `edition` (REQ-001-PRS-F003) are the only others (inspection).
-- The KoSIT business case 01.01a reads to one exact expected model in both syntaxes (test, REQ-003).
+- D001 the model's fields: those this table names, `syntax` (REQ-001-PRS-F002) and `edition` (REQ-001-PRS-F003), no others
+- D002 a model built with nothing: a missing term `None`, a missing repeated group an empty tuple
+- D003 KoSIT case 01.01a, in CII and in UBL: read to one exact expected model
 
 #### REQ-001-PRS-F002: Equality and origin
 
@@ -291,11 +293,11 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Equality; Syntax: a test compares the CII and UBL models of one invoice as equal while their `syntax` differs
-- Syntax: a model built in code has `syntax` `None`
-- Equality: two models that differ only in `10.50` and `10.5` compare equal
-- Attachment: two attachments compare by their bytes
-- Attachment: an attachment's `repr` holds its size, media type and file name but not its content, and of content other than bytes its type
+- D004 Equality; Syntax: KoSIT case 01.01a, read from CII and from UBL: equal models, whose `syntax` is `"cii"` and `"ubl"`
+- D005 Syntax: a model built in code: `syntax` is `None`
+- D006 Equality: two models that differ only in `10.50` and `10.5`: equal
+- D007 Attachment: two attachments with the same bytes, media type and file name: equal; with other bytes: not equal
+- D008 Attachment: the `repr` of an attachment, and of the supporting document that holds it: its size, media type and file name, not its content; of content that isn't bytes, its type
 
 #### REQ-001-PRS-F003: Edition
 
@@ -305,10 +307,12 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- every file of the KoSIT test suite, and every identifier of REQ-002-PRS-F003 including the alternative spellings, gives `"2017"`
-- `urn:cen.eu:en16931:2026` gives `"2026"`
-- the Peppol BIS identifier gives `"2017"`
-- a model without BT-24 or with `urn:example:other` gives `None`
+- D009 every identifier of REQ-002-PRS-F003, the alternative spellings included: `"2017"`
+- D010 every file of the KoSIT test suite: `"2017"`
+- D011 `urn:cen.eu:en16931:2026`: `"2026"`
+- D012 the Peppol BIS identifier: `"2017"`
+- D013 no BT-24, `urn:example:other`, and `urn:cen.eu:en16931:` followed by no year, five digits or digits other than ASCII's: `None`
+- D014 setting `edition` on its own: an `AttributeError`
 
 #### REQ-001-PRS-F004: Exact values
 
@@ -321,9 +325,12 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Values: an amount written with more decimal places than its currency has reads with the same digits (compared as strings, not by equality) and is written back with them (tests, REQ-003 and REQ-004)
-- Numbers in the XML: `1_000`, `1E+2`, `١٢` and `1 000` aren't taken as numbers (tests, REQ-003)
-- Values; Numbers in the XML: `+0336.90` reads as `336.90` (tests, REQ-003)
+- D015 Values: every number and date read from every file of the KoSIT test suite: a finite `Decimal`, a `datetime.date`
+- D016 Values: an amount written with more decimal places than its currency has, in CII and in UBL: read with the same digits, compared as strings
+- D017 Values: an amount with more decimal places than its currency has, a quantity of `1.000` and a VAT rate of `7.00`: written and read back with the same digits
+- D018 Numbers in the XML: `1_000`, `1E+2`, `١٢`, `1 000`, `1,5`, `NaN`, `Infinity` and `--1`: not taken as numbers
+- D019 Numbers in the XML: `+336.9`, `336.`, `.9` and `-0.00`: taken as numbers
+- D020 Values; Numbers in the XML: `+0336.90`: read as `336.90`
 
 #### REQ-001-PRS-F005: Refusals and findings name their subject
 
@@ -338,21 +345,18 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Finding: a test reads an invoice with a malformed BT-9 and finds `BT-9` in the finding's text (REQ-003)
-- Refusal: a test writes a model with a float in BT-112 and finds `BT-112` in the refusal's reason (REQ-004)
-- Refusal: a test writes a model whose second line has BT-130 without BT-129 and finds `BT-130`, the line's position and its BT-126 in the refusal's reason, or the position alone for a line without BT-126 (REQ-004)
-- Finding: tests read invoices with findings the KoSIT suite's files give no case of and find the term in each (REQ-003):
-  - a description (BT-123) in the additional document of BT-11, BT-17 or BT-18, naming that term too
-  - a UBL additional document's type code holding an element, naming BG-24 and BT-18, and in a credit note also BT-11
-  - a credit note's second BT-11
-  - a UBL payee's second BT-61
-  - a UBL payment means text (BT-82) given otherwise in another payment means
-  - a UBL VAT entry's second cac:TaxCategory, naming BT-118 to BT-121
-  - a CII BT-8 holding an element
-- Finding: for every file of the KoSIT suite's standard cases, every value that is read, as other text in its element reads otherwise, gets a `HAFL-VALUE` finding once it holds an element after its text, naming a term REQ-001-PRS-F001's table gives the fields its text gives or that the findings on the other text name, the codes that select VAT and give no term aside, and the `HAFL-VALUE` finding it gets written as `x`, which is no number or date, names such a term too
-- Finding: every element that gives a value, in the first file of the KoSIT suite's standard cases holding one at its path, followed by a copy of it whose values other than codes read otherwise, changes the model or gets a `HAFL-DROPPED` finding naming a term of the fields it gives, a group holding them, or a group the model holds as another's fields, as the seller's postal address (BG-5)
-- Refusal: for every file of the KoSIT suite's standard cases, every field and every entry of a tuple of the model read from it, given a value of no type the model takes, gets a refusal naming its term, or the term holding it for an identifier's value or scheme, and for a line's term starting with the line
-- Finding: the findings tests of REQ-002 check the rule IDs
+- D021 Finding: a malformed BT-9: the finding's text names `BT-9`
+- D022 Refusal: a model with a float in BT-112: the reason names `BT-112`
+- D023 Refusal: a model whose second line has BT-130 without BT-129: the reason names `BT-130`, the line's position and its BT-126, or for a line without BT-126 the position alone
+- D024 Finding: a description (BT-123) in the additional document of BT-11, BT-17 or BT-18: the finding names BT-123 and that term
+- D025 Finding: a UBL additional document's type code holding an element: the finding names BG-24 and BT-18, and in a credit note also BT-11
+- D026 Finding: a credit note's second BT-11, a UBL payee's second BT-61 and a UBL payment means text (BT-82) given otherwise in another payment means: the finding on each names its term
+- D027 Finding: a UBL VAT entry's second `cac:TaxCategory`: the finding names BT-118 to BT-121
+- D028 Finding: a CII BT-8 holding an element: the finding names BT-8
+- D029 Finding: for every file of the KoSIT suite's standard cases, every value that is read, as other text in its element reads otherwise, holding an element after its text: a `HAFL-VALUE` finding naming a term REQ-001-PRS-F001's table gives the fields its text gives or that the findings on the other text name; not the codes that select VAT, which give no term
+- D030 Finding: each of these values written as `x`, which is no number or date: the `HAFL-VALUE` finding it gets, where it gets one, names such a term too
+- D031 Finding: every element that gives a value, in the first file of the KoSIT suite's standard cases holding one at its path, followed by a copy of it whose values other than codes read otherwise: the model changes, or a `HAFL-DROPPED` finding names a term of the fields it gives, a group holding them, or a group the model holds as another's fields, as the seller's postal address (BG-5)
+- D032 Refusal: for every file of the KoSIT suite's standard cases, every field and every entry of a tuple of the model read from it, given a value of no type the model takes: a refusal naming its term, or the term holding it for an identifier's value or scheme, and for a line's term starting with the line
 
 #### REQ-001-PRS-F006: The public interface
 
@@ -375,10 +379,11 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Modules: the package's modules other than `haflinger` and `haflinger.pdf` start with an underscore
-- Names: the two `__all__` list exactly these names
-- Names: each of these names resolves
-- Docstring: the docstring of `haflinger` names the six entry points
+- D033 Modules: the package's modules other than `haflinger` and `haflinger.pdf`: their names start with an underscore
+- D034 Names: the `__all__` of `haflinger` and of `haflinger.pdf`: exactly these names
+- D035 Names: each of these names: resolves in its module
+- D036 Names: `NoInvoiceError`, `InputTooLargeError` and `TimeLimitError`: subclasses of `InvoiceReadError`
+- D037 Docstring: the docstring of `haflinger`: names the six entry points
 
 #### REQ-001-PRS-F007: Credit notes
 
@@ -388,11 +393,10 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- each of the codes above gives `True`
-- `380`, `384`, `389`, `" 381"` and `None` give `False`
-- the codes equal the list of `cbc:CreditNoteTypeCode` in `BR-CL-01` of the bundled CEN UBL stylesheet
-- the type code of CEN's example UBL credit note, read, gives `True`
-- the type code of the KoSIT suite's case 01.01a, read, gives `False`
+- D038 each of the codes above: `True`
+- D039 `380`, `384`, `389`, `" 381"`, an empty text and `None`: `False`
+- D040 the codes above: equal to the list of `cbc:CreditNoteTypeCode` in `BR-CL-01` of the bundled CEN UBL stylesheet
+- D041 the type code of CEN's example UBL credit note, read: `True`; that of KoSIT case 01.01a, read: `False`
 
 #### REQ-001-PRS-F008: Skonto
 
@@ -415,18 +419,20 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Lines: `skonto_terms` writes KoSIT's case 01.10a's three lines from their values
-- Lines: `skonto_terms` writes a line with a base amount
-- Lines: `skonto_terms` writes `2` as `2.00` and `-5.5` as a base amount as `-5.50`
-- Lines: `skonto_terms` writes `None` for no `Skonto`
-- Refusal: `skonto_terms` refuses a percentage of `2.125`, a negative, negative zero or infinite percentage, a float, days of `-1`, of 1,000,000,000 and of `True`, and a value that isn't a `Skonto`, naming BT-20
-- Reading: `read_skonto` reads KoSIT's case 01.10a, in both syntaxes, as the three `Skonto`s with the values of its three lines
-- Reading: `read_skonto` reads a line with a base amount
-- Reading: `read_skonto` reads a line with surrounding spaces
-- Reading: `read_skonto` leaves out lines of other text, a lower-case `#skonto#`, a percentage with one decimal place and a `TAGE` of ten digits
-- Reading: `read_skonto` gives `()` for `None`
-- Discount; Lines; Reading: `skonto_terms`'s lines, read again, give the same values
-- Lines: an XRechnung invoice written with `skonto_terms`'s lines passes `BR-DE-18`
+- D042 Lines: the values of KoSIT case 01.10a's three discounts: its three lines, in the order given, joined by a line feed
+- D043 Lines: a percentage of `2` and a base amount of `-5.5`: `PROZENT=2.00#` and after it `BASISBETRAG=-5.50#`
+- D044 Lines: no `Skonto`: `None`
+- D045 Refusal: a percentage of `2.125` and a base amount of `1.005`, which would be rounded: `InvoiceWriteError` naming BT-20
+- D046 Refusal: a negative, negative zero or infinite percentage and one as a `float`: `InvoiceWriteError` naming BT-20
+- D047 Refusal: days of `-1`, of 1,000,000,000 and of `True`: `InvoiceWriteError` naming BT-20
+- D048 Refusal: a value that isn't a `Skonto`: `InvoiceWriteError` naming BT-20
+- D049 Refusal: a base amount of `NaN` and one as a `float`: `InvoiceWriteError` naming BT-20
+- D050 Reading: KoSIT case 01.10a, in CII and in UBL: the three `Skonto`s with the values of its three lines, in order
+- D051 Reading: a line with a base amount, spaces around it: read, with its base amount
+- D052 Reading: lines of other text, a lower-case `#skonto#`, a percentage with one decimal place and a `TAGE` of ten digits: left out
+- D053 Reading: `None`: `()`
+- D054 Discount; Lines; Reading: the lines of discounts with and without a base amount, read again: the same values
+- D055 Lines: an XRechnung invoice written with these lines: passes `BR-DE-18`
 
 #### REQ-001-PRS-F009: The model as data
 
@@ -461,13 +467,28 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Writing; Reading; Round trip: the model of every file of the KoSIT test suite, in both syntaxes, written, passed through `json.dumps` and `json.loads` and read back, equals the model, `syntax` included, and its numbers as strings are the same
-- Writing; Reading; Round trip: a model with every field of every group present, written, passed through `json.dumps` and `json.loads` and read back, equals the model, `syntax` included, and its numbers as strings are the same, also written and read where the thread's `decimal` context writes a lower-case `e`
-- Writing; Round trip: an attachment's content with `contents="omit"` comes back `None`
-- Writing; Round trip: a group without a present term comes back `None`
-- Writing; Round trip: an invoice line without a present term stays a line
-- Writing: `invoice_to_data` refuses a `float`, a `NaN`, a `datetime`, a `list` for a tuple, a subclass of a group, of `Decimal` or of `str` and an unknown `contents`, naming the path
-- Reading: `invoice_from_data` refuses each form above, a JSON number, `1e2`, `01`, `-0.5E-7`, `1_000`, ` 1`, `NaN`, an exponent beyond what `Decimal` holds, also where the thread's `decimal` context doesn't trap it, `{}` for a group, `[]` for a repeated group, `2026-02-30`, `20260101`, a date with a time, `null`, an unknown key, invalid Base64, `QR==` for `QQ==`, non-ASCII content and a `syntax` of `"xml"`, and names the path, such as `lines[1].net_amount`
+- D056 Writing: an invoice with text, a date, numbers, a contact, a line and an attached document: an object of its present terms alone by the model's field names, `119.00` and `1E+2` as written, the date as `YYYY-MM-DD`, the content as Base64, `syntax` as it is
+- D057 Writing: an invoice whose BT-24 names an edition: no `edition` in the data
+- D058 Writing; Reading; Round trip: the model of every file of the KoSIT test suite, in both syntaxes, written, passed through `json.dumps` and `json.loads` and read back: equal, `syntax` included, its numbers the same as strings
+- D059 Writing; Reading; Round trip: a model with every field of every group present, written, passed through `json.dumps` and `json.loads` and read back: equal, `syntax` included, its numbers the same as strings
+- D060 Writing; Reading; Round trip: this model, written and read where the thread's `decimal` context writes a lower-case `e`: the same data, and equal when read back
+- D061 Writing; Round trip: `contents="omit"`: an attached document's content comes back `None`, every other term the same
+- D062 Writing; Round trip: a group without a present term: left out, comes back `None`
+- D063 Writing; Round trip: an invoice line without a present term: `{}`, comes back a line
+- D064 Writing; Path: a `float` for a `Decimal`, a `datetime` for a date, a `list` for a tuple, an `int` for text, a contact for a party, a `syntax` of `"xml"`, and a subclass of a group, of `Decimal` or of `str`: refused with `InvoiceWriteError`, naming the path, as `lines[0].id`
+- D065 Writing; Path: a `NaN` and an infinite `Decimal`: refused with `InvoiceWriteError`, naming the path
+- D066 Writing: a `Party` or a subclass of `Invoice` in the place of the invoice: refused with `InvoiceWriteError`
+- D067 Writing: `contents="size"`: refused with `InvoiceWriteError`
+- D068 Reading: `None`, a list, a text and an object with a key that isn't text: refused with `InvoiceReadError`
+- D069 Reading; Path: an unknown key, `seller.nmae`, and `edition`: refused with `InvoiceReadError`, naming the path
+- D070 Reading; Path: a number or a list for a text: refused with `InvoiceReadError`, naming the path, as `seller.contact.email`
+- D071 Reading; Path: a JSON number, `1e2`, `01`, `-0.5E-7`, `1.0E+00`, `1_000`, ` 1`, `+1`, `.5` or `1.` as the second line's net amount: refused with `InvoiceReadError`, naming `lines[1].net_amount`
+- D072 Reading; Path: `NaN`, `Infinity` and an exponent beyond what `Decimal` holds, also where the thread's `decimal` context doesn't trap it: refused with `InvoiceReadError`, naming the path
+- D073 Reading; Path: `2026-02-30`, `20260101`, `2026-W49-7` and a date with a time: refused with `InvoiceReadError`, naming the path
+- D074 Reading; Path: content that isn't Base64, is without its padding or broken by whitespace, `QR==` for `QQ==`, and non-ASCII content: refused with `InvoiceReadError`, naming the path
+- D075 Reading; Path: a `syntax` of `"xml"`: refused with `InvoiceReadError`, naming `syntax`
+- D076 Reading; Path: a group that isn't an object or is `{}`, and a repeated group that isn't a list, holds a text or is `[]`: refused with `InvoiceReadError`, naming the path
+- D077 Reading; Path: `null` for a term, a group and a repeated group: refused with `InvoiceReadError`, naming the path
 
 ## PRS — Non-Functional
 
@@ -486,15 +507,18 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- Declarations: tests with an internal DTD, an entity expansion and an external entity each get a refusal, from reading and from validation
-- Declarations: a PDF whose embedded XML declares an external entity gets a refusal from reading
-- References: a PDF whose file specification points to a file outside it reads without that file being opened
-- References: Saxon opens only local files, so that a stylesheet can't fetch a URL
-- Embedding: `haflinger.pdf.embed` leaves no file in the working directory or the temporary one and opens no network connection
-- References: no reference in an input is fetched (inspection)
-- Files: reading and validation create no file and write nothing from an input (inspection)
-- Values: no input value reaches a path, URL or command (inspection)
-- Attachments: no attached document is opened (inspection)
+- D078 Declarations: an internal DTD, an internal entity, one that expands to others included, and an external entity: refused by `read_invoice` and by `validate`
+- D079 Declarations: a PDF whose embedded XML declares an external entity: refused by `read_invoice`
+- D080 Declarations: nothing reads an input's XML, embedded in a PDF or not, before this check (inspection)
+- D081 References: a PDF whose file specification names a file outside it and embeds none: refused, that file not opened
+- D082 References: no reference in an input is fetched, opened or run (inspection)
+- D083 Files: reading a CII file, a UBL file and a ZUGFeRD PDF, and validating KoSIT case 01.01a and a Factur-X EXTENDED invoice: the calling process asks for no temporary file or directory
+- D084 Files: reading and validation create no file and write nothing from an input (inspection)
+- D085 Embedding: `haflinger.pdf.embed`: leaves no file in the working directory or the temporary one
+- D086 Embedding: `haflinger.pdf.embed`: opens no network connection
+- D087 Values: no input value reaches a path, URL or command (inspection)
+- D088 Attachments: an attached document whose bytes are no PDF, its media type `application/pdf`: written, and read back with the same bytes
+- D089 Attachments: no attached document is opened or rendered (inspection)
 
 #### REQ-001-PRS-NF002: No Frappe
 
@@ -504,7 +528,7 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- a test makes stand-ins for `frappe` and `erpnext` importable, as they are in a bench, then imports every module of the library and uses it in a fresh interpreter, reading CII, UBL and a ZUGFeRD PDF, validating, writing and embedding, and asserts that the stand-ins are the ones that interpreter finds and that neither was imported, in it or in the rules' worker process, whose findings show it ran
+- D090 stand-ins for `frappe` and `erpnext` importable, as they are in a bench, and a fresh interpreter that imports every module of the library, reads CII, UBL and a ZUGFeRD PDF, validates, writes and embeds: neither stand-in imported, in it or in the rules' worker process, whose findings show it ran
 
 #### REQ-001-PRS-NF003: Size limit
 
@@ -514,9 +538,12 @@ General vocabulary (CIUS, Leitweg-ID, Peppol …): the [E-Invoicing 101 glossary
 
 **Definition of Done**:
 
-- for each entry point, a test with a `max_size` below the input's size gets an `InputTooLargeError` naming the limit
-- for each entry point, a test reads an input just below the limit
-- a PDF whose embedded file inflates beyond `max_size` is refused with an `InputTooLargeError` without inflating it completely, from `extract_xml` and from `read_invoice` (tests, REQ-003)
+- D091 an input larger than `max_size`, for each entry point: `InputTooLargeError`, the reason naming the limit
+- D092 an input as large as `max_size`, for each entry point: taken
+- D093 each entry point without a `max_size`: 100 MiB, 104,857,600 bytes
+- D094 104,857,601 spaces, which are no XML, to `read_invoice` without a `max_size`: refused for their size, naming 104,857,600 bytes, not as XML that is not well-formed
+- D095 a PDF whose embedded file inflates beyond `max_size`: `InputTooLargeError` from `extract_xml`, without inflating it completely
+- D096 a PDF whose embedded file inflates beyond `max_size`: `InputTooLargeError` from `read_invoice`
 
 ## Acceptance Criteria
 

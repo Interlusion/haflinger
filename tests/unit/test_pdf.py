@@ -169,9 +169,11 @@ def test_extract_refusals(data: bytes, reason: str) -> None:
 
 
 # REQ-003-D192
+# REQ-001-D091
 def test_extract_refuses_more_than_max_size() -> None:
     data = VALID[0].read_bytes()
-    with pytest.raises(InputTooLargeError, match="larger than max_size"):
+    limit = rf"larger than max_size .*{len(data) - 1:,} bytes"
+    with pytest.raises(InputTooLargeError, match=limit):
         extract_xml(data, max_size=len(data) - 1)
     with pytest.raises(InputTooLargeError, match="larger than max_size"):
         read_invoice(data, max_size=len(data) - 1)
@@ -230,6 +232,7 @@ else:
 
 
 # REQ-003-D214
+# REQ-001-D095
 def test_an_embedded_file_counts_against_max_size_as_it_is_inflated() -> None:
     """A PDF of a few kB whose embedded file inflates to 64 MiB is refused with max_size 1 MiB,
     without inflating more than that."""
@@ -813,6 +816,7 @@ def test_a_tree_with_thousands_of_entries_is_refused() -> None:
 
 
 # REQ-003-D177
+# REQ-001-D096
 def test_read_invoice_hands_max_size_to_the_pdf() -> None:
     """REQ-001-PRS-NF003: a PDF read with a lower max_size limits its embedded file to it."""
     bomb = zlib.compressobj(9)
@@ -831,6 +835,7 @@ def test_fatturapa_inside_a_pdf_is_named() -> None:
         read_invoice(attached("factur-x.xml", fattura))
 
 
+# REQ-001-D079
 def test_an_external_entity_inside_a_pdf_is_refused() -> None:
     """REQ-001-PRS-NF001: the embedded XML is checked before anything parses it."""
     xml = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/hostname">]><x>&e;</x>'
@@ -839,6 +844,7 @@ def test_an_external_entity_inside_a_pdf_is_refused() -> None:
 
 
 # REQ-003-D192, REQ-003-D199
+# REQ-001-D081
 def test_a_file_specification_pointing_outside_isnt_opened(tmp_path: Path) -> None:
     """A file specification naming a file outside the PDF, without an embedded stream."""
     outside = tmp_path / "factur-x.xml"
@@ -1364,6 +1370,7 @@ def test_embed_takes_an_attachment_over_ten_megabytes() -> None:
     assert extract_xml(embed(PDFA, xml), max_size=len(xml)) == xml
 
 
+# REQ-001-D092
 def test_extract_reads_input_as_large_as_max_size() -> None:
     """REQ-001-PRS-NF003: just below the limit, for extract_xml."""
     pdf = with_embedded_stream(b"factur-x.xml", zlib.compress(XML), b"/Filter /FlateDecode ")
@@ -1483,6 +1490,7 @@ def test_embed_takes_each_pdfa_part(part: bytes) -> None:
     assert extract_xml(embed(pdf, XML)) == XML
 
 
+# REQ-001-D085
 def test_embed_leaves_no_file_behind(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """REQ-001-PRS-NF001: factur-x works in a private temporary directory, not the working one,
     which is removed afterwards."""
@@ -1496,6 +1504,7 @@ def test_embed_leaves_no_file_behind(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert list(temporary.iterdir()) == []
 
 
+# REQ-001-D086
 def test_embed_opens_no_network_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-001-PRS-NF001: factur-x's check against a Saxon server would only log its failure."""
     addresses: list[object] = []
@@ -1595,6 +1604,7 @@ def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
 
 # REQ-003-D192, REQ-003-D198
 # REQ-002-D017, REQ-002-D176
+# REQ-001-D036
 def test_the_refusals_a_caller_tells_apart_are_read_refusals() -> None:
     """REQ-003-PRS-F007, REQ-001-PRS-NF003: a caller catching InvoiceReadError still catches
     them."""

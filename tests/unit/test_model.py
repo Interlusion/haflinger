@@ -64,11 +64,14 @@ def specification_ids() -> list[str]:
     return ids
 
 
+# REQ-001-D001
 def test_fields_match_req_001() -> None:
     expected = spec_fields()
     expected["Invoice"] |= {"syntax"}
     actual = {cls: {f.name for f in dataclasses.fields(getattr(_model, cls))} for cls in expected}
     assert actual == expected
+    properties = {n for n, value in vars(Invoice).items() if isinstance(value, property)}
+    assert properties == {"edition"}
 
 
 @pytest.mark.parametrize("cls", sorted(spec_fields()))
@@ -78,6 +81,7 @@ def test_each_fields_type_can_be_inspected(cls: str) -> None:
     assert set(hints) >= {f.name for f in dataclasses.fields(getattr(_model, cls))}
 
 
+# REQ-001-D002
 def test_missing_terms_are_none_and_missing_groups_empty() -> None:
     invoice = Invoice()
     assert invoice.number is None
@@ -86,6 +90,7 @@ def test_missing_terms_are_none_and_missing_groups_empty() -> None:
     assert invoice.lines == ()
 
 
+# REQ-001-D004
 def test_invoices_compare_equal_whatever_their_syntax() -> None:
     cii = Invoice(number="1", seller=Party(name="Example GmbH"), syntax="cii")
     ubl = Invoice(number="1", seller=Party(name="Example GmbH"), syntax="ubl")
@@ -94,6 +99,7 @@ def test_invoices_compare_equal_whatever_their_syntax() -> None:
     assert cii.syntax != ubl.syntax
 
 
+# REQ-001-D007, REQ-001-D008
 def test_an_attachment_compares_by_its_bytes_and_shows_no_content() -> None:
     """Its `repr` gives its size, media type and file name, so that a model in a log or a failing
     test stays readable (ADR-011)."""
@@ -113,21 +119,25 @@ def test_an_attachment_compares_by_its_bytes_and_shows_no_content() -> None:
     assert repr(text) == "Attachment(content=<str>, mime_code=None, filename=None)"
 
 
+# REQ-001-D005
 def test_a_model_built_in_code_has_no_syntax() -> None:
     assert Invoice(number="1").syntax is None
 
 
+# REQ-001-D006
 def test_numbers_compare_by_value() -> None:
     a = Invoice(totals=Totals(amount_due=Decimal("10.50")))
     b = Invoice(totals=Totals(amount_due=Decimal("10.5")))
     assert a == b
 
 
+# REQ-001-D009
 @pytest.mark.parametrize("specification_id", specification_ids())
 def test_every_supported_profile_names_2017(specification_id: str) -> None:
     assert Invoice(specification_id=specification_id).edition == "2017"
 
 
+# REQ-001-D011, REQ-001-D012, REQ-001-D013
 @pytest.mark.parametrize(
     ("specification_id", "edition"),
     [
@@ -144,6 +154,7 @@ def test_edition_follows_from_bt_24(specification_id: str | None, edition: str |
     assert Invoice(specification_id=specification_id).edition == edition
 
 
+# REQ-001-D014
 def test_edition_is_not_set_on_its_own() -> None:
     invoice = Invoice()
     with pytest.raises(AttributeError):
@@ -151,6 +162,7 @@ def test_edition_is_not_set_on_its_own() -> None:
     assert "edition" not in {f.name for f in dataclasses.fields(Invoice)}
 
 
+# REQ-001-D010
 @pytest.mark.parametrize("path", sorted(KOSIT_SUITE.rglob("*.xml")), ids=lambda path: path.name)
 def test_every_kosit_test_file_names_2017(path: Path) -> None:
     root = ET.parse(path).getroot()  # noqa: S314 (a vendored official file, not outside input)
@@ -171,16 +183,19 @@ CEN_UBL_RULES = (
 )
 
 
+# REQ-001-D038
 @pytest.mark.parametrize("code", CREDIT_NOTE_CODES)
 def test_a_credit_notes_type_code_is_one(code: str) -> None:
     assert is_credit_note(code)
 
 
+# REQ-001-D039
 @pytest.mark.parametrize("code", ["380", "384", "389", " 381", "", None])
 def test_any_other_type_code_is_none(code: str | None) -> None:
     assert not is_credit_note(code)
 
 
+# REQ-001-D040
 def test_the_codes_are_the_bundled_rules() -> None:
     """BR-CL-01's list for a UBL credit note's type code is the one `is_credit_note` uses and
     this test's, in any order, so that an update of CEN's rules that changes it fails here."""
@@ -194,6 +209,7 @@ def test_the_codes_are_the_bundled_rules() -> None:
     assert frozenset(CREDIT_NOTE_CODES) == _model.CREDIT_NOTE_CODES
 
 
+# REQ-001-D041
 def test_a_credit_note_read_is_one_and_an_invoice_isnt() -> None:
     note = ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml"
     invoice = KOSIT_SUITE / "standard/01.01a-INVOICE_uncefact.xml"

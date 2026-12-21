@@ -93,6 +93,7 @@ def refusal(data: bytes, **kwargs: int) -> str:
 # REQ-003-PRS-F001: one entry point
 
 
+# REQ-001-D004
 def test_reads_cii_and_ubl_with_their_syntax() -> None:
     cii, ubl = read_invoice(CII), read_invoice(UBL)
     assert isinstance(cii, ReadResult)
@@ -384,6 +385,7 @@ DECLARATION = b'<?xml version="1.0" encoding="UTF-8"?>'
 
 
 # REQ-003-D174
+# REQ-001-D078
 @pytest.mark.parametrize(
     "doctype",
     [
@@ -405,6 +407,7 @@ def test_refuses_dtds_and_entities(doctype: bytes) -> None:
 
 
 # REQ-003-D174
+# REQ-001-D078
 def test_refuses_an_entity_expansion() -> None:
     bomb = (
         b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaaaaaaaa">'
@@ -505,6 +508,7 @@ def test_reads_an_invoice_that_names_no_edition_as_2017() -> None:
 
 
 # REQ-003-D178
+# REQ-001-D091
 def test_refuses_input_larger_than_max_size() -> None:
     reason = refusal(CII, max_size=len(CII) - 1)
     assert f"{len(CII) - 1:,}" in reason
@@ -512,10 +516,12 @@ def test_refuses_input_larger_than_max_size() -> None:
         read_invoice(CII, max_size=len(CII) - 1)
 
 
+# REQ-001-D092
 def test_reads_input_as_large_as_max_size() -> None:
     assert read_invoice(CII, max_size=len(CII)).invoice.number == "123456XX"
 
 
+# REQ-001-D094
 def test_default_max_size_is_100_mib() -> None:
     reason = refusal(b" " * (100 * 1024 * 1024 + 1))
     assert "104,857,600" in reason
@@ -552,6 +558,7 @@ def test_a_wrong_total_reads_as_written_without_findings() -> None:
 # REQ-001-PRS-F004: exact values
 
 
+# REQ-001-D016
 def test_an_amount_keeps_the_digits_as_written() -> None:
     data = edit(CII, GRAND_TOTAL, b"<ram:GrandTotalAmount>336.9000</ram:GrandTotalAmount>")
     totals = read_invoice(data).invoice.totals
@@ -559,6 +566,7 @@ def test_an_amount_keeps_the_digits_as_written() -> None:
     assert str(totals.total_with_vat) == "336.9000"
 
 
+# REQ-001-D019
 @pytest.mark.parametrize("value", ["+336.9", "336.", ".9", "-0.00"])
 def test_numbers_in_xs_decimal_form_are_taken(value: str) -> None:
     data = edit(CII, GRAND_TOTAL, f"<ram:GrandTotalAmount>{value}</ram:GrandTotalAmount>".encode())
@@ -568,6 +576,7 @@ def test_numbers_in_xs_decimal_form_are_taken(value: str) -> None:
     assert result.findings == ()
 
 
+# REQ-001-D018
 @pytest.mark.parametrize("value", ["1_000", "1E+2", "١٢", "1 000", "1,5", "NaN", "Infinity", "--1"])
 def test_numbers_not_in_xs_decimal_form_are_not_taken(value: str) -> None:
     data = edit(CII, GRAND_TOTAL, f"<ram:GrandTotalAmount>{value}</ram:GrandTotalAmount>".encode())
@@ -580,6 +589,7 @@ def test_numbers_not_in_xs_decimal_form_are_not_taken(value: str) -> None:
 # REQ-001-PRS-F005: findings name their business term
 
 
+# REQ-001-D021
 def test_a_malformed_due_date_names_bt_9() -> None:
     [finding] = read_invoice(due_dates("2018-11-20")).findings
     assert finding.rule == "HAFL-VALUE"
@@ -905,6 +915,7 @@ def test_vat_totals_in_two_currencies_keep_their_values(syntax: str) -> None:
     )
 
 
+# REQ-001-D016
 def test_ubl_keeps_the_digits_as_written() -> None:
     data = edit(
         UBL,
@@ -1511,6 +1522,7 @@ def test_whitespace_other_than_xml_whitespace_is_kept() -> None:
 
 
 # REQ-003-D008
+# REQ-001-D020
 def test_a_number_keeps_its_value_and_decimal_places_not_its_notation() -> None:
     """REQ-001-URS-NF001: the exception for the notation of numbers."""
     data = edit(CII, GRAND_TOTAL, b"<ram:GrandTotalAmount>+0336.90</ram:GrandTotalAmount>")
@@ -4960,6 +4972,7 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
 
 
 # REQ-003-D089, REQ-003-D105
+# REQ-001-D024
 @pytest.mark.parametrize(
     ("data", "base", "field", "value", "text"),
     [
@@ -5029,6 +5042,7 @@ def test_a_supporting_documents_term_in_another_reference_names_both(
 
 
 # REQ-003-D102
+# REQ-001-D026
 @pytest.mark.parametrize(
     "documents",
     [
@@ -5048,6 +5062,7 @@ def test_a_credit_notes_second_project_reference_names_bt_11(documents: tuple[by
     ]
 
 
+# REQ-001-D025
 @pytest.mark.parametrize(
     ("data", "base", "terms"),
     [
@@ -5080,6 +5095,7 @@ def test_an_additional_documents_type_code_names_what_it_selects(
     ]
 
 
+# REQ-001-D026
 def test_a_ubl_payees_second_legal_registration_identifier_names_bt_61() -> None:
     payee = edit(
         UBL_PAYEE,
@@ -5094,6 +5110,7 @@ def test_a_ubl_payees_second_legal_registration_identifier_names_bt_61() -> None
 
 
 # REQ-003-D112
+# REQ-001-D026
 def test_a_ubl_payment_means_text_given_otherwise_names_bt_82() -> None:
     code = b"<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>"
     data = edit(
@@ -5119,6 +5136,7 @@ def test_a_ubl_payment_means_text_given_otherwise_names_bt_82() -> None:
 
 
 # REQ-003-D020
+# REQ-001-D027
 def test_a_ubl_vat_entrys_second_tax_category_names_its_terms() -> None:
     data = edit(
         UBL,
@@ -5136,6 +5154,7 @@ def test_a_ubl_vat_entrys_second_tax_category_names_its_terms() -> None:
     ]
 
 
+# REQ-001-D028
 def test_a_cii_vat_point_date_code_holding_an_element_names_bt_8() -> None:
     # In the VAT breakdown, after the category code, where CII's XML Schema has it.
     category = b"</ram:CategoryCode>"
