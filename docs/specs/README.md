@@ -29,7 +29,9 @@ Validation splits along the map: choosing and running the rule set is REQ-002's;
 
 ## IDs
 
-Requirement, user story and persona IDs always carry the spec's ID: `REQ-003-PRS-F004`, `REQ-001-P1-2`, `REQ-001-P1`, never a bare `PRS-F004`. This holds in the specs, the other docs, code comments, tests and commit messages. EN 16931 business terms keep their own IDs (`BT-1`, `BG-23`).
+Requirement, user story and persona IDs always carry the spec's ID: `REQ-003-PRS-F004`, `REQ-001-P1-2`, `REQ-001-P1`, never a bare `PRS-F004`, and each is cited by name, never as a range, so that a search finds every mention. This holds in the specs, the other docs, code comments, tests and commit messages. EN 16931 business terms keep their own IDs (`BT-1`, `BG-23`).
+
+In a spec whose header has a `Next case key`, the cases of a Definition of Done have keys: `D001` in the spec itself, `REQ-003-D001` everywhere else in this repository, `HAFL-REQ-003-D001` outside it. A new case takes the `Next case key`, which then moves up one; a reworded case keeps its key, and a dropped case's key is never given again. The spec names no test: each test names the cases it proves, those for which it would fail if the case broke, in a comment above it (`# REQ-003-D001`), and a case no test can prove is marked "(inspection)" or "(benchmark)" at its end. A spec without a `Next case key` gets keys for all its cases in one change.
 
 The project code is **HAFL**. Outside this repository, IDs carry it: `HAFL-REQ-003-PRS-F004`, or `HAFL-REQ-003` for a whole spec. The code never changes, since other repositories cite it.
 

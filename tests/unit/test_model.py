@@ -1,6 +1,6 @@
 """The model of EN 16931 business terms.
 
-REQ-001-PRS-F001 to REQ-001-PRS-F003, and credit notes (REQ-001-PRS-F007).
+REQ-001-PRS-F001, REQ-001-PRS-F002, REQ-001-PRS-F003, and credit notes (REQ-001-PRS-F007).
 """
 
 import dataclasses

@@ -179,9 +179,10 @@ def check_german_vat(
 ) -> tuple[Finding, ...]:
     """Check a CII invoice or a UBL invoice or credit note for what §14(4) UStG asks of it
     beyond the rules of its profile, with KoSIT's German rules of XRechnung on any profile
-    (REQ-002-PRS-F012 to REQ-002-PRS-F015, ADR-014); Factur-X MINIMUM and BASIC WL, no
-    e-invoices under §14(1) UStG, get `HAFL-DE-PROFILE` instead. Refuses what `validate`
-    refuses, with the same limits and time limit; the XML Schema check comes first.
+    (REQ-002-PRS-F012, REQ-002-PRS-F013, REQ-002-PRS-F014, REQ-002-PRS-F015, ADR-014);
+    Factur-X MINIMUM and BASIC WL, no e-invoices under §14(1) UStG, get `HAFL-DE-PROFILE`
+    instead. Refuses what `validate` refuses, with the same limits and time limit; the XML Schema
+    check comes first.
 
     Call it where German invoicing law, §14 UStG, governs the invoice: that follows the place of
     supply, and on reverse charge the state where the supplier is established, which Haflinger
