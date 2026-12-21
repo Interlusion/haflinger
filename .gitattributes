@@ -1,3 +1,4 @@
-# Vendored official files stay byte for byte as their source ships them (ADR-008).
-src/haflinger/artefacts/** -text
-tests/data/** -text
+# Vendored official files stay byte for byte as their source ships them (ADR-008), and count as
+# third-party in GitHub's language statistics.
+src/haflinger/artefacts/** -text linguist-vendored
+tests/data/** -text linguist-vendored
