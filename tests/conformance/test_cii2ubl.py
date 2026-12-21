@@ -175,11 +175,13 @@ def test_the_invoices_are_there() -> None:
     assert len(INVOICES) == 86 + 10
 
 
+# REQ-003-D212
 def test_the_converter_gets_the_cii_invoices_that_pass_the_schema() -> None:
     assert {read_invoice(cii(name)).invoice.syntax for name in SOURCES} == {"cii"}
     assert {name for name in SOURCES if _xsd.check(cii(name), _xsd.CII)} == set(FAILS_THE_SCHEMA)
 
 
+# REQ-003-D209, REQ-003-D210
 @pytest.mark.parametrize("name", INVOICES)
 def test_the_ubl_copy_reads_as_the_cii_invoice(copies: dict[str, bytes], name: str) -> None:
     copy = read_invoice(copies[name])
@@ -189,6 +191,7 @@ def test_the_ubl_copy_reads_as_the_cii_invoice(copies: dict[str, bytes], name: s
     assert comparable(copy.invoice, name) == comparable(original, name)
 
 
+# REQ-003-D210, REQ-003-D211
 @pytest.mark.parametrize(
     ("name", "path"), [(name, path) for name, paths in KNOWN_DIFFERENCES.items() for path in paths]
 )
@@ -198,6 +201,7 @@ def test_known_differences_are_still_there(copies: dict[str, bytes], name: str, 
     assert term(original, path) != term(copy, path)
 
 
+# REQ-003-D210, REQ-003-D211
 def test_the_converter_still_drops_trailing_zeros(copies: dict[str, bytes]) -> None:
     """Once a new release keeps an amount's digits, the comparison can take them as written."""
     name, path, _ = TRAILING_ZEROS
@@ -206,6 +210,7 @@ def test_the_converter_still_drops_trailing_zeros(copies: dict[str, bytes]) -> N
     assert str(term(original, path)) != str(term(copy, path))
 
 
+# REQ-003-D213
 def test_the_copy_writes_dates_anew(copies: dict[str, bytes]) -> None:
     """Where it writes a value anew, the converter checks Haflinger's parsing too."""
     name = "written-01.01a-INVOICE_uncefact.xml"

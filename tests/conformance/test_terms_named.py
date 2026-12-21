@@ -287,6 +287,7 @@ def _first_elements() -> dict[Path, set[int]]:
 FIRST_ELEMENTS = _first_elements()
 
 
+# REQ-003-D018, REQ-003-D062
 @pytest.mark.parametrize("path", sorted(FIRST_ELEMENTS), ids=lambda path: path.name)
 def test_a_further_value_left_out_names_its_term(path: Path) -> None:
     """Each element that gives a value, followed by a copy of it whose texts read otherwise,

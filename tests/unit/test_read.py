@@ -101,6 +101,7 @@ def test_reads_cii_and_ubl_with_their_syntax() -> None:
     assert cii.findings == ubl.findings == ()
 
 
+# REQ-003-D002
 def test_reads_ubl_with_a_prefixed_root_and_with_a_default_namespace() -> None:
     assert b"<ubl:Invoice " in UBL
     default = UBL.replace(b"<ubl:Invoice ", b"<Invoice ").replace(b"</ubl:Invoice>", b"</Invoice>")
@@ -111,6 +112,7 @@ def test_reads_ubl_with_a_prefixed_root_and_with_a_default_namespace() -> None:
 # REQ-003-PRS-F002: reading choices
 
 
+# REQ-003-D006
 def test_ubl_note_with_a_subject_code() -> None:
     data = edit(UBL, b"<cbc:Note>#ADU#Es gelten", b"<cbc:Note>#AAI#Es gelten")
     note = read_invoice(data).invoice.notes[0]
@@ -120,11 +122,13 @@ def test_ubl_note_with_a_subject_code() -> None:
     )
 
 
+# REQ-003-D031
 def test_ubl_note_without_a_subject_code() -> None:
     data = edit(UBL, b"<cbc:Note>#ADU#Es gelten", b"<cbc:Note>Es gelten")
     assert read_invoice(data).invoice.notes[0].subject_code is None
 
 
+# REQ-003-D033
 def test_cii_vat_total_without_currency_is_bt_110() -> None:
     data = edit(CII, TAX_TOTAL, b"<ram:TaxTotalAmount>22.04</ram:TaxTotalAmount>")
     result = read_invoice(data)
@@ -133,6 +137,7 @@ def test_cii_vat_total_without_currency_is_bt_110() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D034
 def test_cii_vat_total_in_a_third_currency_is_dropped(
     selects: Callable[[bytes, str], Element],
 ) -> None:
@@ -149,6 +154,7 @@ def test_cii_vat_total_in_a_third_currency_is_dropped(
     assert selects(data, finding.location).get("currencyID") == "USD"
 
 
+# REQ-003-D034
 def test_ubl_vat_total_in_a_third_currency_is_dropped() -> None:
     usd = b'<cac:TaxTotal><cbc:TaxAmount currencyID="USD">25.00</cbc:TaxAmount></cac:TaxTotal>'
     result = read_invoice(edit(UBL, UBL_TAX_TOTAL_START, usd + UBL_TAX_TOTAL_START))
@@ -160,6 +166,7 @@ def test_ubl_vat_total_in_a_third_currency_is_dropped() -> None:
     assert "USD" in finding.text
 
 
+# REQ-003-D034
 def test_cii_vat_total_in_a_third_currency_before_the_invoice_currencys_is_dropped() -> None:
     usd = b'<ram:TaxTotalAmount currencyID="USD">25.00</ram:TaxTotalAmount>'
     result = read_invoice(edit(CII, TAX_TOTAL, usd + TAX_TOTAL))
@@ -171,6 +178,7 @@ def test_cii_vat_total_in_a_third_currency_before_the_invoice_currencys_is_dropp
     ]
 
 
+# REQ-003-D035
 def test_cii_empty_vat_total_before_one_holding_a_value() -> None:
     empty = b'<ram:TaxTotalAmount currencyID="EUR"></ram:TaxTotalAmount>'
     result = read_invoice(edit(CII, TAX_TOTAL, empty + TAX_TOTAL))
@@ -179,6 +187,7 @@ def test_cii_empty_vat_total_before_one_holding_a_value() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D049
 def test_cii_second_vat_total_in_one_currency_is_dropped() -> None:
     again = b'<ram:TaxTotalAmount currencyID="EUR">99.99</ram:TaxTotalAmount>'
     result = read_invoice(edit(CII, TAX_TOTAL, TAX_TOTAL + again))
@@ -189,6 +198,7 @@ def test_cii_second_vat_total_in_one_currency_is_dropped() -> None:
     assert "BT-110" in finding.text
 
 
+# REQ-003-D049
 def test_ubl_second_vat_total_in_one_currency_is_dropped() -> None:
     again = b'<cac:TaxTotal><cbc:TaxAmount currencyID="EUR">99.99</cbc:TaxAmount></cac:TaxTotal>'
     result = read_invoice(
@@ -201,6 +211,7 @@ def test_ubl_second_vat_total_in_one_currency_is_dropped() -> None:
     assert "BT-110" in finding.text
 
 
+# REQ-003-D147, REQ-003-D156
 def test_several_payment_terms_give_a_payment_schedule() -> None:
     """REQ-003-PRS-F015: BT-9 and BT-20 the first's; the schedule holds every term."""
     result = read_invoice(due_dates("20181120", "20181114"))
@@ -214,15 +225,18 @@ def test_several_payment_terms_give_a_payment_schedule() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D158
 def test_a_single_payment_term_gives_no_schedule() -> None:
     assert read_invoice(CII).invoice.payment_schedule == ()
 
 
+# REQ-003-D021
 def test_whitespace_around_a_value_is_removed() -> None:
     data = edit(CII, b"<ram:ID>123456XX</ram:ID>", b"<ram:ID>\r\n  123456XX\t </ram:ID>")
     assert read_invoice(data).invoice.number == "123456XX"
 
 
+# REQ-003-D007
 def test_an_element_holding_only_whitespace_is_missing() -> None:
     data = edit(CII, BUYER_REFERENCE, b"<ram:BuyerReference> \r\n\t </ram:BuyerReference>")
     result = read_invoice(data)
@@ -230,6 +244,7 @@ def test_an_element_holding_only_whitespace_is_missing() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D008
 def test_a_number_in_exponent_notation_is_missing_with_a_finding(
     selects: Callable[[bytes, str], Element],
 ) -> None:
@@ -244,6 +259,7 @@ def test_a_number_in_exponent_notation_is_missing_with_a_finding(
     assert selects(data, finding.location).text == "1E+2"
 
 
+# REQ-003-D008
 def test_a_cii_date_in_iso_form_is_missing_with_a_finding() -> None:
     data = edit(
         CII, ISSUE_DATE, b'<udt:DateTimeString format="102">2026-10-30</udt:DateTimeString>'
@@ -255,6 +271,7 @@ def test_a_cii_date_in_iso_form_is_missing_with_a_finding() -> None:
     assert "BT-2" in finding.text
 
 
+# REQ-003-D008
 @pytest.mark.parametrize(
     ("element", "text"),
     [
@@ -278,6 +295,7 @@ def test_a_cii_date_not_in_format_102_is_missing_with_a_finding(element: bytes, 
     assert [(finding.rule, finding.text) for finding in result.findings] == [("HAFL-VALUE", text)]
 
 
+# REQ-003-D008, REQ-003-D023
 @pytest.mark.parametrize("value", [b"20160404", b"2016-04-04Z", b"2016-4-4"])
 def test_a_ubl_date_not_in_iso_form_is_missing_with_a_finding(value: bytes) -> None:
     data = edit(
@@ -293,6 +311,7 @@ def test_a_ubl_date_not_in_iso_form_is_missing_with_a_finding(value: bytes) -> N
     assert [(finding.rule, finding.text) for finding in result.findings] == [("HAFL-VALUE", text)]
 
 
+# REQ-003-D005
 def test_findings_come_in_document_order() -> None:
     quantity = b'<ram:BilledQuantity unitCode="XPP">1</ram:BilledQuantity>'
     data = CII.replace(quantity, b'<ram:BilledQuantity unitCode="XPP">one</ram:BilledQuantity>', 1)
@@ -310,6 +329,7 @@ def test_findings_come_in_document_order() -> None:
 # REQ-003-PRS-F003: missing terms
 
 
+# REQ-003-D164
 def test_an_invoice_without_lines_reads_without_findings_and_fails_br_16() -> None:
     """Reading leaves the missing lines missing; the official rules report them."""
     start = CII.index(b"<ram:IncludedSupplyChainTradeLineItem>")
@@ -324,6 +344,7 @@ def test_an_invoice_without_lines_reads_without_findings_and_fails_br_16() -> No
     assert ("BR-16", "fatal") in {(finding.rule, finding.flag) for finding in validate(data)}
 
 
+# REQ-003-D165
 def test_an_invoice_without_parties_and_totals_reads_without_findings() -> None:
     start = CII.index(b"<ram:ApplicableHeaderTradeAgreement>")
     end = CII.index(b"</ram:ApplicableHeaderTradeAgreement>") + len(
@@ -346,10 +367,12 @@ def test_an_invoice_without_parties_and_totals_reads_without_findings() -> None:
 # REQ-003-PRS-F006: refusals
 
 
+# REQ-003-D173
 def test_refuses_xml_that_is_not_well_formed() -> None:
     assert "well-formed" in refusal(CII[:-20])
 
 
+# REQ-003-D173
 @pytest.mark.parametrize("prefix", [b"", b"\x00" * 100, b"junk\r\n" * 100])
 def test_detects_a_pdf_within_the_first_1024_bytes(prefix: bytes) -> None:
     """Read as a PDF, not as XML; this one is broken (the extra's absence: test_pdf)."""
@@ -359,6 +382,7 @@ def test_detects_a_pdf_within_the_first_1024_bytes(prefix: bytes) -> None:
 DECLARATION = b'<?xml version="1.0" encoding="UTF-8"?>'
 
 
+# REQ-003-D174
 @pytest.mark.parametrize(
     "doctype",
     [
@@ -379,6 +403,7 @@ def test_refuses_dtds_and_entities(doctype: bytes) -> None:
     assert "DTD" in reason or "entit" in reason
 
 
+# REQ-003-D174
 def test_refuses_an_entity_expansion() -> None:
     bomb = (
         b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaaaaaaaa">'
@@ -388,6 +413,7 @@ def test_refuses_an_entity_expansion() -> None:
     assert "DTD" in reason or "entit" in reason
 
 
+# REQ-003-D175
 @pytest.mark.parametrize(
     ("data", "name"),
     [
@@ -406,6 +432,7 @@ def test_refuses_formats_it_does_not_read_by_name(data: bytes, name: str) -> Non
     assert name in refusal(data)
 
 
+# REQ-003-D175
 @pytest.mark.parametrize(
     "data",
     [
@@ -418,11 +445,13 @@ def test_refuses_other_root_elements(data: bytes) -> None:
     assert "root element" in refusal(data)
 
 
+# REQ-003-D176
 @pytest.mark.parametrize("data", [CII, UBL], ids=["cii", "ubl"])
 def test_refuses_another_edition(data: bytes) -> None:
     assert "2026" in refusal(edit(data, XRECHNUNG_ID, OTHER_EDITION))
 
 
+# REQ-003-D176
 @pytest.mark.parametrize(
     ("data", "written"),
     [
@@ -468,6 +497,7 @@ def test_reads_an_invoice_that_names_no_edition_as_2017() -> None:
     assert result.invoice.edition is None
 
 
+# REQ-003-D178
 def test_refuses_input_larger_than_max_size() -> None:
     reason = refusal(CII, max_size=len(CII) - 1)
     assert f"{len(CII) - 1:,}" in reason
@@ -484,6 +514,7 @@ def test_default_max_size_is_100_mib() -> None:
     assert "104,857,600" in reason
 
 
+# REQ-003-D181
 @pytest.mark.parametrize(
     "data",
     [
@@ -502,6 +533,7 @@ def test_refuses_odd_input_with_invoice_read_error_only(data: bytes) -> None:
 # REQ-003-PRS-F008: reading doesn't validate
 
 
+# REQ-003-D208
 def test_a_wrong_total_reads_as_written_without_findings() -> None:
     data = edit(CII, GRAND_TOTAL, b"<ram:GrandTotalAmount>336.91</ram:GrandTotalAmount>")
     result = read_invoice(data)
@@ -556,6 +588,7 @@ SUMMATION = b"<ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
 UBL_SUPPLIER = b"<cac:AccountingSupplierParty>"
 
 
+# REQ-003-D045
 def test_cii_vat_totals_in_one_currency_when_bt_6_equals_bt_5() -> None:
     data = edit(CII_02, b"<ram:TaxCurrencyCode>GBP<", b"<ram:TaxCurrencyCode>EUR<")
     data = edit(
@@ -570,6 +603,7 @@ def test_cii_vat_totals_in_one_currency_when_bt_6_equals_bt_5() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D045
 def test_ubl_vat_totals_in_one_currency_when_bt_6_equals_bt_5() -> None:
     data = edit(UBL_02, b"<cbc:TaxCurrencyCode>GBP<", b"<cbc:TaxCurrencyCode>EUR<")
     data = edit(
@@ -585,6 +619,7 @@ def test_ubl_vat_totals_in_one_currency_when_bt_6_equals_bt_5() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D029
 def test_a_group_is_read_from_the_first_element_holding_a_value() -> None:
     cii = read_invoice(
         edit(CII, SELLER, b"<ram:SellerTradeParty> </ram:SellerTradeParty>" + SELLER)
@@ -597,6 +632,7 @@ def test_a_group_is_read_from_the_first_element_holding_a_value() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D029
 def test_a_second_group_holding_values_is_dropped_with_a_finding(
     xpath: Callable[[str], str],
 ) -> None:
@@ -619,6 +655,7 @@ def test_a_second_group_holding_values_is_dropped_with_a_finding(
     ]
 
 
+# REQ-003-D050
 def test_ubl_breakdown_without_a_vat_total() -> None:
     # The total's TaxAmount comes first; its subtotal repeats it.
     data = UBL.replace(UBL_TAX_AMOUNT, b'<cbc:TaxAmount currencyID="EUR"> </cbc:TaxAmount>', 1)
@@ -629,6 +666,7 @@ def test_ubl_breakdown_without_a_vat_total() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D044
 def test_ubl_breakdown_of_another_tax_total_is_dropped_with_a_finding(
     xpath: Callable[[str], str],
 ) -> None:
@@ -647,6 +685,7 @@ def test_ubl_breakdown_of_another_tax_total_is_dropped_with_a_finding(
     ]
 
 
+# REQ-003-D062
 def test_a_location_indexes_the_step_that_repeats(
     xpath: Callable[[str], str], selects: Callable[[bytes, str], Element]
 ) -> None:
@@ -666,6 +705,7 @@ def test_a_location_indexes_the_step_that_repeats(
     assert selects(data, finding.location).text == "DE 987654321"
 
 
+# REQ-003-D180
 def test_pdf_header_in_xml_text_is_not_a_pdf() -> None:
     data = edit(
         CII, b"<rsm:ExchangedDocumentContext>", b"<!-- %PDF-1.7 --><rsm:ExchangedDocumentContext>"
@@ -682,6 +722,7 @@ CII_LINE_TAX = (
 UBL_SELLER_ENTITY = b"<cac:PartyLegalEntity>\r\n                <cbc:RegistrationName>[Seller name]"
 
 
+# REQ-003-D062
 def test_a_lines_vat_information_comes_from_one_element() -> None:
     """REQ-003-PRS-F002: a second BG-30 doesn't lend its rate to the first."""
     exempt = (
@@ -695,6 +736,7 @@ def test_a_lines_vat_information_comes_from_one_element() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-DROPPED", "BG-30")]
 
 
+# REQ-003-D062
 def test_a_second_bg_30_is_left_out_alike_in_cii_and_ubl() -> None:
     """REQ-003-PRS-F002: both readers keep the first group the model holds once."""
     cii_exempt = (
@@ -713,6 +755,7 @@ def test_a_second_bg_30_is_left_out_alike_in_cii_and_ubl() -> None:
     assert [f.text for f in cii.findings] == ["BG-30 appears more than once; this one is left out"]
 
 
+# REQ-003-D062, REQ-003-D076
 def test_a_partys_legal_entity_comes_from_one_element() -> None:
     other = (
         b"<cac:PartyLegalEntity><cbc:RegistrationName>Other AG</cbc:RegistrationName>"
@@ -728,6 +771,7 @@ def test_a_partys_legal_entity_comes_from_one_element() -> None:
         "Example GmbH",
         None,
     )
+    assert result.invoice.seller.additional_legal_information is None
     assert {f.rule for f in result.findings} == {"HAFL-DROPPED"}
 
 
@@ -736,6 +780,7 @@ def without_document_totals(data: bytes) -> bytes:
     return data[:start] + data[end + len(b"</cac:LegalMonetaryTotal>") :]
 
 
+# REQ-003-D041
 def test_ubl_vat_totals_without_document_totals() -> None:
     result = read_invoice(without_document_totals(UBL))
     assert result.invoice.totals is not None
@@ -743,6 +788,7 @@ def test_ubl_vat_totals_without_document_totals() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D041
 def test_ubl_vat_totals_in_two_currencies_without_document_totals() -> None:
     data = edit(
         UBL_02,
@@ -759,6 +805,7 @@ def test_ubl_vat_totals_in_two_currencies_without_document_totals() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D041
 def test_ubl_breakdown_without_a_vat_total_after_the_tax_currencys() -> None:
     """The VAT accounting currency's total comes first, and the invoice currency's holds no
     value: the one holding subtotals still gives the VAT breakdown."""
@@ -784,6 +831,7 @@ def test_ubl_breakdown_without_a_vat_total_after_the_tax_currencys() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D019
 @pytest.mark.parametrize(
     ("data", "old", "new"),
     [
@@ -818,6 +866,7 @@ def test_any_year_after_the_prefix_is_an_edition(data: bytes) -> None:
     assert "2026" in reason
 
 
+# REQ-003-D033
 def test_a_vat_total_without_currency_is_bt_110_also_without_bt_5() -> None:
     data = edit(CII, b"<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>", b"")
     data = edit(data, TAX_TOTAL, b"<ram:TaxTotalAmount>22.04</ram:TaxTotalAmount>")
@@ -827,6 +876,7 @@ def test_a_vat_total_without_currency_is_bt_110_also_without_bt_5() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D032
 @pytest.mark.parametrize("syntax", ["cii", "ubl"])
 def test_vat_totals_in_two_currencies_keep_their_values(syntax: str) -> None:
     """The official files give both totals the same number; here they differ."""
@@ -858,6 +908,7 @@ def test_ubl_keeps_the_digits_as_written() -> None:
     assert str(totals.total_with_vat) == "336.900"
 
 
+# REQ-003-D029
 def test_ubl_repeated_groups_are_dropped_with_findings_in_document_order() -> None:
     totals = (
         b'<cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">1</cbc:PayableAmount>'
@@ -899,6 +950,7 @@ OTHER_TAX = (
 )
 
 
+# REQ-003-D009
 def test_a_tax_other_than_vat_gives_no_lines_vat_information() -> None:
     """REQ-003-PRS-F002: Factur-X EXTENDED allows other taxes beside VAT."""
     result = read_invoice(CII.replace(CII_LINE_TAX, OTHER_TAX + CII_LINE_TAX, 1))
@@ -907,6 +959,7 @@ def test_a_tax_other_than_vat_gives_no_lines_vat_information() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-DROPPED", "BG-30")]
 
 
+# REQ-003-D024
 def test_a_tax_other_than_vat_gives_no_vat_breakdown() -> None:
     settlement = CII.index(CII_HEADER_TAX) + len(CII_HEADER_TAX)
     tax = CII.index(b"<ram:ApplicableTradeTax>", settlement)
@@ -946,6 +999,7 @@ MIXED_TAX_AMOUNT = b'<cbc:TaxAmount currencyID="EUR">53.53</cbc:TaxAmount>'
 MAY_INCLUDE = "; BT-110, its cac:TaxTotal's cbc:TaxAmount, may include it"
 
 
+# REQ-003-D012
 @pytest.mark.parametrize(
     ("subtotals", "position"),
     [(UBL_SUBTOTAL + GST_SUBTOTAL, 2), (GST_SUBTOTAL + UBL_SUBTOTAL, 1)],
@@ -972,6 +1026,7 @@ def test_a_ubl_vat_breakdown_entry_of_another_tax_is_left_out(
     ]
 
 
+# REQ-003-D012
 @pytest.mark.parametrize(
     ("categories", "expected"),
     [(GST_LINE_TAX + UBL_LINE_TAX, ("S", Decimal(7))), (GST_LINE_TAX, (None, None))],
@@ -988,6 +1043,7 @@ def test_a_ubl_lines_vat_category_of_another_tax_is_left_out(
     ]
 
 
+# REQ-003-D013
 @pytest.mark.parametrize(
     ("old", "new", "position"),
     [
@@ -1015,6 +1071,7 @@ def test_a_ubl_tax_total_of_another_tax_gives_no_vat_total(
     ]
 
 
+# REQ-003-D013
 def test_a_ubl_tax_total_of_another_tax_alone_gives_none() -> None:
     result = read_invoice(edit(UBL, UBL_SUBTOTAL, GST_SUBTOTAL))
     assert result.invoice.totals is not None
@@ -1063,6 +1120,7 @@ def with_logistics_charge(data: bytes, *, tax: bytes = b"") -> bytes:
     return edit(data, SUMMATION, charge + SUMMATION)
 
 
+# REQ-003-D151, REQ-003-D153
 def test_an_extended_line_that_isn_t_detail_is_left_out() -> None:
     """REQ-003-PRS-F015: FeRD's EXTENDED rules count only lines without a subtype or of the
     subtype `DETAIL`, compared as written, in the totals."""
@@ -1078,6 +1136,7 @@ def test_an_extended_line_that_isn_t_detail_is_left_out() -> None:
         assert f"subtype {value!r}" in text
 
 
+# REQ-003-D151, REQ-003-D154
 def test_an_extended_logistics_service_charge_is_read() -> None:
     """REQ-003-PRS-F015: EXTENDED counts it in the totals and the VAT breakdown."""
     extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
@@ -1102,13 +1161,16 @@ def test_an_extended_logistics_service_charge_is_read() -> None:
     assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-DROPPED", ("BT-X-273-00",))]
 
 
+# REQ-003-D152
 def test_sub_lines_and_logistics_charges_of_another_profile_are_read_as_before() -> None:
     """REQ-003-PRS-F015: CEN's rules count every line and no logistics service charge."""
     result = read_invoice(with_logistics_charge(with_sub_lines(CII)))
     assert len(result.invoice.lines) == len(read_invoice(CII).invoice.lines) + 4
+    assert result.invoice.logistics_charges == ()
     assert result.findings == ()
 
 
+# REQ-003-D040
 def test_a_ubl_tax_total_holding_subtotals_gives_bt_110_before_one_holding_none(
     xpath: Callable[[str], str],
 ) -> None:
@@ -1130,6 +1192,7 @@ def test_a_ubl_tax_total_holding_subtotals_gives_bt_110_before_one_holding_none(
     ]
 
 
+# REQ-003-D014
 @pytest.mark.parametrize(
     ("data", "old", "new", "term"),
     [
@@ -1200,6 +1263,7 @@ def test_a_value_after_an_element_is_malformed(
     assert selects(data, finding.location).tag.endswith("}Name")
 
 
+# REQ-003-D051
 def test_ubl_reads_the_first_tax_amount_holding_a_value() -> None:
     empty = b'<cbc:TaxAmount currencyID="EUR"/>'
     result = read_invoice(UBL.replace(UBL_TAX_AMOUNT, empty + UBL_TAX_AMOUNT, 1))
@@ -1208,6 +1272,7 @@ def test_ubl_reads_the_first_tax_amount_holding_a_value() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D051
 def test_ubl_reads_the_tax_amount_its_tax_total_was_chosen_by(
     selects: Callable[[bytes, str], Element],
 ) -> None:
@@ -1223,6 +1288,7 @@ def test_ubl_reads_the_tax_amount_its_tax_total_was_chosen_by(
     assert selects(data, finding.location).text == "99.99"
 
 
+# REQ-003-D051
 def test_ubl_drops_a_second_tax_amount_of_one_tax_total(
     selects: Callable[[bytes, str], Element],
 ) -> None:
@@ -1269,6 +1335,7 @@ def test_ubl_vat_identifier_from_the_first_value(
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == findings
 
 
+# REQ-003-D016
 @pytest.mark.parametrize(
     ("data", "old", "new"),
     [
@@ -1287,6 +1354,7 @@ def test_an_empty_invoice_line_is_missing(data: bytes, old: bytes, new: bytes) -
     assert result.findings == ()
 
 
+# REQ-003-D022
 def test_an_empty_vat_breakdown_is_missing() -> None:
     settlement = CII.index(CII_HEADER_TAX) + len(CII_HEADER_TAX)
     tax = CII.index(b"<ram:ApplicableTradeTax>", settlement)
@@ -1295,6 +1363,7 @@ def test_an_empty_vat_breakdown_is_missing() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D062
 @pytest.mark.parametrize(
     ("data", "old", "new", "term"),
     [
@@ -1383,6 +1452,7 @@ def test_each_group_is_read_from_one_element(
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-DROPPED", term)]
 
 
+# REQ-003-D062
 def test_a_buyers_address_finding_names_bg_8() -> None:
     buyer = CII.index(b"<ram:BuyerTradeParty>")
     end = CII.index(b"</ram:PostalTradeAddress>", buyer) + len(b"</ram:PostalTradeAddress>")
@@ -1391,6 +1461,7 @@ def test_a_buyers_address_finding_names_bg_8() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-DROPPED", "BG-8")]
 
 
+# REQ-003-D043, REQ-003-D044
 def test_ubl_breakdown_comes_from_the_total_in_the_invoice_currency() -> None:
     """The total in the VAT accounting currency comes first and holds subtotals of its own."""
     data = edit(
@@ -1407,11 +1478,13 @@ def test_ubl_breakdown_comes_from_the_total_in_the_invoice_currency() -> None:
     )
     result = read_invoice(data.replace(UBL_TAX_TOTAL_START, gbp + UBL_TAX_TOTAL_START, 1))
     assert result.invoice.totals is not None
+    assert result.invoice.totals.vat_total == Decimal("22.04")
     assert result.invoice.totals.vat_total_in_tax_currency == Decimal("19.10")
     assert [vat.category_code for vat in result.invoice.vat_breakdown] == ["S"]
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-DROPPED", "BG-23")]
 
 
+# REQ-003-D015
 def test_a_ubl_note_over_several_lines_keeps_its_subject_code() -> None:
     data = edit(UBL, b"<cbc:Note>#ADU#Es gelten", b"<cbc:Note>#ADU#Zeile eins\nEs gelten")
     note = read_invoice(data).invoice.notes[0]
@@ -1420,6 +1493,7 @@ def test_a_ubl_note_over_several_lines_keeps_its_subject_code() -> None:
     assert note.text.startswith("Zeile eins\nEs gelten")
 
 
+# REQ-003-D007
 def test_whitespace_other_than_xml_whitespace_is_kept() -> None:
     data = edit(
         CII, b"<ram:ID>123456XX</ram:ID>", "<ram:ID>\N{NO-BREAK SPACE}123456XX</ram:ID>".encode()
@@ -1427,6 +1501,7 @@ def test_whitespace_other_than_xml_whitespace_is_kept() -> None:
     assert read_invoice(data).invoice.number == "\N{NO-BREAK SPACE}123456XX"
 
 
+# REQ-003-D008
 def test_a_number_keeps_its_value_and_decimal_places_not_its_notation() -> None:
     """REQ-001-URS-NF001: the exception for the notation of numbers."""
     data = edit(CII, GRAND_TOTAL, b"<ram:GrandTotalAmount>+0336.90</ram:GrandTotalAmount>")
@@ -1435,16 +1510,18 @@ def test_a_number_keeps_its_value_and_decimal_places_not_its_notation() -> None:
     assert str(totals.total_with_vat) == "336.90"
 
 
+# REQ-003-D172
 @pytest.mark.parametrize(
     "data",
     ["text", memoryview(CII), bytearray(CII), None],
     ids=["str", "memoryview", "bytearray", "none"],
 )
 def test_refuses_input_that_is_not_bytes(data: object) -> None:
-    with pytest.raises(InvoiceReadError, match="not bytes"):
+    with pytest.raises(InvoiceReadError, match=f"not bytes but {type(data).__name__}"):
         read_invoice(data)  # pyright: ignore[reportArgumentType]
 
 
+# REQ-003-D173
 def test_refuses_a_byte_order_mark_that_contradicts_the_declaration() -> None:
     declaration = b'<?xml version="1.0" encoding="UTF-8"?>'
     data = b"\xef\xbb\xbf" + edit(CII, declaration, b'<?xml version="1.0" encoding="ISO-8859-1"?>')
@@ -1463,6 +1540,35 @@ def test_reads_a_byte_order_mark_that_agrees_with_the_declaration(declaration: b
     assert read_invoice(data).invoice.number == "123456XX"
 
 
+# REQ-003-D183
+def test_refuses_an_encoding_python_doesnt_know() -> None:
+    data = edit(CII, DECLARATION, b'<?xml version="1.0" encoding="no-such-encoding"?>')
+    assert "no-such-encoding" in refusal(data)
+
+
+def encoded(name: str, codec: str) -> bytes:
+    """Case 01.01a in the encoding `codec`, declared as `name`."""
+    text = edit(CII, DECLARATION, f'<?xml version="1.0" encoding="{name}"?>'.encode()).decode()
+    return text.encode(codec)
+
+
+# REQ-003-D184
+@pytest.mark.parametrize("mark", ["", "\ufeff"], ids=["without-bom", "with-bom"])
+@pytest.mark.parametrize("codec", ["utf-16-le", "utf-16-be"])
+def test_reads_utf_16_by_its_first_bytes(codec: str, mark: str) -> None:
+    data = mark.encode(codec) + encoded("UTF-16", codec)
+    assert read_invoice(data) == read_invoice(CII)
+
+
+# REQ-003-D184
+@pytest.mark.parametrize(
+    ("name", "codec"), [("utf16", "utf-16"), ("UTF-32", "utf-32")], ids=["another-name", "utf-32"]
+)
+def test_refuses_utf_16_under_another_name_and_utf_32(name: str, codec: str) -> None:
+    refusal(encoded(name, codec))
+
+
+# REQ-003-D179
 @pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"], ids=["without-bom", "with-bom"])
 @pytest.mark.parametrize("name", [b"UTF8", b"utf_8"])
 def test_reads_utf_8_declared_by_another_name(name: bytes, bom: bytes) -> None:
@@ -1526,6 +1632,7 @@ def ubl_tax_point_code(*codes: bytes) -> bytes:
     return edit(UBL, UBL_SUPPLIER, periods + UBL_SUPPLIER)
 
 
+# REQ-003-D036
 def test_a_vat_point_date() -> None:
     cii = cii_tax_point(cii_tax_point_date(b"20160401"))
     ubl = edit(UBL, UBL_CURRENCY, b"<cbc:TaxPointDate>2016-04-01</cbc:TaxPointDate>" + UBL_CURRENCY)
@@ -1540,6 +1647,7 @@ def test_a_vat_point_date() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D036
 def test_a_cii_vat_point_date_in_the_second_vat_breakdown_and_a_second_one() -> None:
     """CII-SR-461 allows one, in any of the VAT breakdown's ram:ApplicableTradeTax."""
     result = read_invoice(cii_tax_point(b"", cii_tax_point_date(b"20160401")))
@@ -1552,12 +1660,14 @@ def test_a_cii_vat_point_date_in_the_second_vat_breakdown_and_a_second_one() -> 
     assert dropped(result) == ["BT-7"]
 
 
+# REQ-003-D036
 def test_a_cii_vat_point_date_not_written_as_yyyymmdd_is_missing() -> None:
     result = read_invoice(cii_tax_point(cii_tax_point_date(b"2016-04-01")))
     assert result.invoice.vat_point_date is None
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", "BT-7")]
 
 
+# REQ-003-D037
 @pytest.mark.parametrize(
     ("cii", "expected"),
     [(b"5", "3"), (b"29", "35"), (b"72", "432"), (b"35", "35"), (b"ZZ", "ZZ")],
@@ -1572,6 +1682,7 @@ def test_a_cii_vat_point_date_code_is_en_16931s(cii: bytes, expected: str) -> No
     assert result.findings == ()
 
 
+# REQ-003-D039
 @pytest.mark.parametrize("code", ["3", "35", "432"])
 def test_a_ubl_vat_point_date_code(code: str) -> None:
     """In a cac:InvoicePeriod holding no date, which isn't the invoicing period."""
@@ -1581,12 +1692,14 @@ def test_a_ubl_vat_point_date_code(code: str) -> None:
     assert result.findings == ()
 
 
+# REQ-003-D037
 def test_a_vat_point_date_code_in_both_files_of_kosits_technical_case_01_02() -> None:
     cii = read_invoice((TECHNICAL / "01.02_comprehensive_test_uncefact.xml").read_bytes())
     ubl = read_invoice((TECHNICAL / "01.02_comprehensive_test_ubl.xml").read_bytes())
     assert cii.invoice.vat_point_date_code == ubl.invoice.vat_point_date_code == "3"
 
 
+# REQ-003-D038
 def test_a_cii_vat_point_date_code_repeated_with_the_same_code_and_with_another() -> None:
     """CII-SR-462 allows the same code in each ram:ApplicableTradeTax; another is left out."""
     result = read_invoice(cii_tax_point(cii_due_date_code(b"29"), cii_due_date_code(b"29")))
@@ -1597,12 +1710,14 @@ def test_a_cii_vat_point_date_code_repeated_with_the_same_code_and_with_another(
     assert dropped(result) == ["BT-8"]
 
 
+# REQ-003-D039
 def test_a_second_ubl_vat_point_date_code_is_dropped() -> None:
     result = read_invoice(ubl_tax_point_code(b"35", b"3"))
     assert result.invoice.vat_point_date_code == "35"
     assert dropped(result) == ["BT-8"]
 
 
+# REQ-003-D046
 def test_both_are_read_beside_each_other() -> None:
     """BR-CO-03 reports an invoice with both; reading reads what it says."""
     result = read_invoice(cii_tax_point(cii_tax_point_date(b"20160401") + cii_due_date_code(b"5")))
@@ -1628,6 +1743,7 @@ def dropped(result: ReadResult) -> list[str]:
     return [f.text.split()[0] for f in result.findings if f.rule == "HAFL-DROPPED"]
 
 
+# REQ-003-D063
 def test_seller_identifiers_with_and_without_scheme() -> None:
     cii = edit(
         CII,
@@ -1658,6 +1774,7 @@ def test_seller_identifiers_with_and_without_scheme() -> None:
         assert dropped(result) == ([] if data is cii else ["BT-90"])
 
 
+# REQ-003-D074
 def test_seller_tax_registration_identifier() -> None:
     cii = edit(
         CII,
@@ -1712,6 +1829,7 @@ NOT_VA_OR_FC = "neither VA nor FC,"
 
 
 # `seller alone` with `VAT` is FeRD's ZUGFeRD 2.0 sample; the rules then report `BR-S-02`.
+# REQ-003-D060, REQ-003-D069
 @pytest.mark.parametrize(
     ("party", "schemes", "vat_id", "left_out"),
     [
@@ -1731,6 +1849,8 @@ NOT_VA_OR_FC = "neither VA nor FC,"
         ),
         ("buyer", (b"VAT",), None, [(1, "with schemeID 'VAT', not VA,")]),
         ("buyer", (b"VAT", b"VA"), "DE 92", [(1, "with schemeID 'VAT', not VA,")]),
+        ("buyer", (b"XY", b"VA"), "DE 92", [(1, "with schemeID 'XY', not VA,")]),
+        ("buyer", (None, b"VA"), "DE 92", [(1, "without schemeID")]),
         ("buyer", (b"XY",), None, [(1, "with schemeID 'XY', not VA,")]),
         ("buyer", (None, b"FC"), None, [(1, "without schemeID")]),
     ],
@@ -1758,6 +1878,7 @@ def test_a_cii_tax_registration_of_another_scheme_is_left_out_with_a_finding(
         assert selects(data, finding.location).text == f"DE 9{n}"
 
 
+# REQ-003-D060
 def test_a_left_out_tax_registration_is_quoted_with_its_elements_text_and_shortened() -> None:
     """Without a `HAFL-VALUE` finding for BT-31, which is read; a long value by its start and its
     end."""
@@ -1786,6 +1907,7 @@ def test_a_left_out_tax_registration_is_quoted_with_its_elements_text_and_shorte
     assert second.text.endswith("999'")
 
 
+# REQ-003-D010, REQ-003-D070
 @pytest.mark.parametrize(
     ("party", "kind", "read"),
     [
@@ -1816,6 +1938,7 @@ def test_a_ubl_party_tax_scheme_vat_in_any_case_gives_the_vat_identifier(
     assert result.findings == ()
 
 
+# REQ-003-D061, REQ-003-D069
 @pytest.mark.parametrize("party", ["seller", "buyer", "tax_representative"])
 @pytest.mark.parametrize(
     "tax_scheme",
@@ -1860,6 +1983,7 @@ def test_a_ubl_party_tax_scheme_without_a_scheme_id_is_left_out_with_a_finding(
     assert selects(data, result.findings[0].location).text == "DE 9"
 
 
+# REQ-003-D071
 def test_address_lines_and_subdivision() -> None:
     cii = edit(
         CII,
@@ -1906,6 +2030,7 @@ def test_address_lines_and_subdivision() -> None:
         assert dropped(result) == findings
 
 
+# REQ-003-D064
 def test_a_cii_contact_with_a_department_name() -> None:
     alone = read_invoice(edit(CII, CII_PERSON, b"<ram:DepartmentName>Sales</ram:DepartmentName>"))
     both = read_invoice(
@@ -1922,6 +2047,7 @@ def test_a_cii_contact_with_a_department_name() -> None:
     assert dropped(both) == ["BT-41"]
 
 
+# REQ-003-D062, REQ-003-D065
 def test_terms_held_once_are_read_from_the_first_and_the_rest_dropped() -> None:
     other_contact = (
         b"<ram:DefinedTradeContact><ram:PersonName>Other</ram:PersonName></ram:DefinedTradeContact>"
@@ -1992,6 +2118,7 @@ def test_terms_held_once_are_read_from_the_first_and_the_rest_dropped() -> None:
         assert dropped(result) == order
 
 
+# REQ-003-D065
 def test_identifiers_take_one_order_whatever_the_syntax() -> None:
     """Those without a scheme first, as CII's XML Schema puts ram:ID before ram:GlobalID."""
     ubl = edit(
@@ -2017,6 +2144,7 @@ def test_identifiers_take_one_order_whatever_the_syntax() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D065
 def test_a_cii_global_id_without_scheme_is_dropped() -> None:
     result = read_invoice(edit(CII, SELLER, SELLER + b"<ram:GlobalID>X1</ram:GlobalID>"))
     assert result.invoice.seller is not None
@@ -2024,6 +2152,7 @@ def test_a_cii_global_id_without_scheme_is_dropped() -> None:
     assert dropped(result) == ["BT-29"]
 
 
+# REQ-003-D066
 def test_a_contact_element_holding_none_of_the_contacts_terms_is_not_the_contact() -> None:
     # A CII fax number is a term, Factur-X EXTENDED's (BT-X-107); UBL's isn't read.
     other = b"<ram:DefinedTradeContact><ram:TypeCode>LB</ram:TypeCode></ram:DefinedTradeContact>"
@@ -2075,6 +2204,7 @@ def ubl_means(code: str, account: str) -> bytes:
     )
 
 
+# REQ-003-D108, REQ-003-D109
 def test_a_payment_means_repeated_for_another_account_is_one() -> None:
     """One with another means code is left out with what it holds, and one after it with the
     first code is read."""
@@ -2116,6 +2246,7 @@ def test_a_payment_means_repeated_for_another_account_is_one() -> None:
         assert dropped(result) == ["BG-16"]
 
 
+# REQ-003-D057, REQ-003-D110, REQ-003-D114
 def test_card_direct_debit_and_creditor_identifier() -> None:
     card_and_debtor = (
         b"<ram:ApplicableTradeSettlementFinancialCard><ram:ID>1234</ram:ID>"
@@ -2213,6 +2344,7 @@ def test_card_direct_debit_and_creditor_identifier() -> None:
         assert dropped(result) == ([] if data is cii else ["BT-90"])
 
 
+# REQ-003-D109
 def test_a_cii_account_given_also_as_proprietary_id_reads_the_iban() -> None:
     result = read_invoice(
         edit(
@@ -2229,6 +2361,7 @@ def test_a_cii_account_given_also_as_proprietary_id_reads_the_iban() -> None:
     assert dropped(result) == ["BT-84"]
 
 
+# REQ-003-D111, REQ-003-D116
 def test_an_invoice_without_payment_means() -> None:
     cii = (
         CII[: CII.index(b"<ram:SpecifiedTradeSettlementPaymentMeans>")]
@@ -2245,6 +2378,7 @@ def test_an_invoice_without_payment_means() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D112
 def test_a_repeated_payment_means_with_another_text_keeps_its_account() -> None:
     """Payment means differ by their code alone; another text or remittance information is
     dropped as that term."""
@@ -2280,6 +2414,7 @@ def test_a_repeated_payment_means_with_another_text_keeps_its_account() -> None:
         assert dropped(result) == findings
 
 
+# REQ-003-D110, REQ-003-D115
 def test_a_ubl_creditor_identifier_without_a_mandate_is_dropped() -> None:
     """Without a direct debit there is no BT-90; a scheme counts with whitespace removed."""
     for scheme in (b"SEPA", b" SEPA "):
@@ -2299,6 +2434,7 @@ def test_a_ubl_creditor_identifier_without_a_mandate_is_dropped() -> None:
         assert dropped(result) == ["BT-90"]
 
 
+# REQ-003-D113
 def test_a_cii_bic_without_an_account_is_dropped() -> None:
     data = edit(
         CII,
@@ -2323,6 +2459,7 @@ UBL_SUPPLIER_START = b"<cac:AccountingSupplierParty>"
 UBL_MEANS_START = b"<cac:PaymentMeans>"
 
 
+# REQ-003-D095, REQ-003-D101
 def test_preceding_invoices() -> None:
     """CII D16B holds one; UBL any number, here one without its date."""
     cii = edit(
@@ -2349,6 +2486,7 @@ def test_preceding_invoices() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D095
 def test_a_preceding_invoice_without_its_terms_is_left_out() -> None:
     """A reference holding only what the model doesn't read is no preceding invoice."""
     cii = edit(
@@ -2418,6 +2556,7 @@ DELIVERY = Delivery(
 )
 
 
+# REQ-003-D096
 def test_delivery_and_invoicing_period() -> None:
     for location, cii_location, ubl_location in (
         (
@@ -2436,6 +2575,7 @@ def test_delivery_and_invoicing_period() -> None:
             assert result.findings == ()
 
 
+# REQ-003-D098
 def test_a_second_ubl_delivery_is_dropped() -> None:
     _, ubl = delivered(b"", b"")
     ubl = edit(
@@ -2449,6 +2589,7 @@ def test_a_second_ubl_delivery_is_dropped() -> None:
     assert dropped(result) == ["BG-13"]
 
 
+# REQ-003-D097
 def test_a_ubl_delivery_and_period_without_the_models_terms_dont_count() -> None:
     """A first cac:Delivery or cac:InvoicePeriod holding none of its group's terms, such as a
     cac:InvoicePeriod holding only BT-8, leaves the group to the next one."""
@@ -2541,6 +2682,7 @@ def with_allowances_and_charges(cii: list[bytes], ubl: list[bytes]) -> tuple[byt
     )
 
 
+# REQ-003-D042
 def test_allowances_and_charges() -> None:
     """Each term in its syntax's order: in CII the percentage and the base amount before the
     amount, the reason code and the reason after it; in UBL the reason code, the reason and the
@@ -2609,6 +2751,7 @@ def test_allowances_and_charges() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D042
 def test_the_charge_indicator_takes_the_values_of_xs_boolean() -> None:
     """`1` is a charge, `0` an allowance; any other value makes neither, which is left out, and
     the ones before and after it are read."""
@@ -2631,6 +2774,7 @@ def test_the_charge_indicator_takes_the_values_of_xs_boolean() -> None:
         assert dropped(result) == ["BG-20/BG-21"]
 
 
+# REQ-003-D047
 def test_the_charge_indicator_is_read_as_any_term() -> None:
     """The first indicator holding a value counts, a further one is left out with a finding, and
     one holding elements is no value, so its allowance or charge is left out."""
@@ -2654,6 +2798,7 @@ def test_the_charge_indicator_is_read_as_any_term() -> None:
         assert [f.rule for f in result.findings if f.rule == "HAFL-VALUE"] == ["HAFL-VALUE"]
 
 
+# REQ-003-D025, REQ-003-D048
 def test_an_allowances_vat_category_is_the_first_of_vat() -> None:
     """A tax category of another tax is left out, as is a further one of VAT, each with a
     finding."""
@@ -2698,6 +2843,7 @@ def test_an_allowances_vat_category_is_the_first_of_vat() -> None:
         assert dropped(result) == ["BT-95", "BT-102"]
 
 
+# REQ-003-D010, REQ-003-D011
 def test_a_tax_vat_counts_in_any_case() -> None:
     """REQ-003-PRS-F002: CEN's rules compare the type code and the tax scheme in upper case, so
     `vat` is VAT; the tax scheme is the first one holding a value."""
@@ -2747,6 +2893,7 @@ def test_a_tax_vat_counts_in_any_case() -> None:
     assert dropped(result) == ["BT-102"]
 
 
+# REQ-003-D042, REQ-003-D124
 def test_a_ubl_lines_allowance_isnt_the_invoices() -> None:
     """It is the line's (BG-27), whose VAT category EN 16931 doesn't give it: not read."""
     ubl = edit(
@@ -2833,6 +2980,7 @@ def ubl_price(*parts: bytes) -> bytes:
     return UBL.replace(UBL_PRICE_AMOUNT, UBL_PRICE_AMOUNT + b"".join(parts), 1)
 
 
+# REQ-003-D123
 def test_a_lines_note_price_and_item_details() -> None:
     """Every term of BT-127 and BG-26 to BG-31 the model holds, BG-26 from 01.01a's first line;
     the gross price less the discount is the net price."""
@@ -2878,6 +3026,7 @@ def test_a_lines_note_price_and_item_details() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D123, REQ-003-D129
 def test_a_credit_notes_item_details() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     end = b"</cac:SellersItemIdentification>"
@@ -2928,6 +3077,7 @@ def ubl_classification(code: bytes) -> bytes:
     )
 
 
+# REQ-003-D123, REQ-003-D126
 def test_an_items_classifications_and_country_of_origin() -> None:
     """01.01a's classification, then one with a scheme version, in document order."""
     cii = cii_classification(
@@ -2955,6 +3105,7 @@ def test_an_items_classifications_and_country_of_origin() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D127
 @pytest.mark.parametrize(
     ("cii", "ubl", "expected"),
     [
@@ -2985,6 +3136,7 @@ def test_an_item_classification_with_a_part_missing(
         assert result.findings == ()
 
 
+# REQ-003-D128
 def test_an_items_second_country_of_origin_is_dropped() -> None:
     def cii_origin(code: bytes) -> bytes:
         return b"<ram:OriginTradeCountry><ram:ID>" + code + b"</ram:ID></ram:OriginTradeCountry>"
@@ -3006,6 +3158,7 @@ def test_an_items_second_country_of_origin_is_dropped() -> None:
         assert dropped(result) == ["BT-159"]
 
 
+# REQ-003-D128
 @pytest.mark.parametrize(
     ("cii", "ubl", "term"),
     [
@@ -3083,6 +3236,7 @@ def ubl_name_value(name: bytes, value: bytes) -> bytes:
     return ubl_attribute(b"<cbc:Name>" + name + b"</cbc:Name><cbc:Value>" + value + b"</cbc:Value>")
 
 
+# REQ-003-D130
 def test_an_items_attributes() -> None:
     cii, ubl = with_attributes(
         [cii_name_value(b"Farbe", b"Rot"), cii_name_value("Größe".encode(), b"XL")],
@@ -3095,6 +3249,7 @@ def test_an_items_attributes() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D130
 def test_a_credit_notes_item_attribute() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     note = edit(note, b"</cac:Item>", ubl_name_value(b"Farbe", b"Rot") + b"</cac:Item>")
@@ -3106,6 +3261,7 @@ def test_a_credit_notes_item_attribute() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D131
 @pytest.mark.parametrize(
     ("cii", "ubl", "expected"),
     [
@@ -3140,6 +3296,7 @@ def test_an_item_attribute_with_a_part_missing(
         assert bool(rules & {"BR-54", "HAFL-XSD"}) == bool(expected)
 
 
+# REQ-003-D132
 @pytest.mark.parametrize(
     ("parts", "expected", "term"),
     [
@@ -3168,6 +3325,7 @@ def test_an_extended_item_attributes_other_forms_are_dropped(
     assert dropped(result) == [term]
 
 
+# REQ-003-D133
 def test_an_item_attributes_second_value_is_dropped() -> None:
     cii, ubl = with_attributes(
         [
@@ -3201,6 +3359,7 @@ UBL_LINE_DATES = {
 UBL_LINE_PERIOD = b"<cac:InvoicePeriod>"
 
 
+# REQ-003-D134
 @pytest.mark.parametrize("left_out", ["start", "end"])
 def test_a_line_period_with_only_a_start_or_an_end(left_out: str) -> None:
     cii, count = CII_LINE_DATES[left_out].subn(b"", CII)
@@ -3213,6 +3372,7 @@ def test_a_line_period_with_only_a_start_or_an_end(left_out: str) -> None:
         assert result.findings == ()
 
 
+# REQ-003-D135
 def test_a_ubl_lines_period_without_the_models_terms_doesnt_count() -> None:
     """A line's first cac:InvoicePeriod holding only a term the model doesn't read leaves the
     period to the next one; a further one holding a date is dropped."""
@@ -3256,6 +3416,7 @@ def with_line_allowances_and_charges(cii: list[bytes], ubl: list[bytes]) -> tupl
     )
 
 
+# REQ-003-D123, REQ-003-D124
 def test_a_lines_allowances_and_charges() -> None:
     """Every term, in document order, none of them the invoice's."""
     cii, ubl = with_line_allowances_and_charges(
@@ -3317,6 +3478,7 @@ def test_a_lines_allowances_and_charges() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D124
 def test_a_lines_charge_indicator_takes_the_values_of_xs_boolean() -> None:
     cii, ubl = with_line_allowances_and_charges(
         [
@@ -3338,6 +3500,7 @@ def test_a_lines_charge_indicator_takes_the_values_of_xs_boolean() -> None:
         assert dropped(result) == ["BG-27/BG-28"]
 
 
+# REQ-003-D124
 def test_a_cii_lines_allowances_vat_category_isnt_read() -> None:
     """EN 16931 gives it none: the line's VAT category (BG-30) is the line's."""
     cii, _ = with_line_allowances_and_charges([cii_allowance_charge(b"false", b"1.00")], [])
@@ -3346,6 +3509,7 @@ def test_a_cii_lines_allowances_vat_category_isnt_read() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D123, REQ-003-D124
 def test_a_credit_notes_line_allowance() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     note = edit(
@@ -3361,6 +3525,7 @@ def test_a_credit_notes_line_allowance() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D124
 def test_a_ubl_lines_price_allowance_and_line_allowance_are_each_what_they_are() -> None:
     """The price's cac:AllowanceCharge gives the price discount (BT-147), the line's its
     allowance (BG-27)."""
@@ -3409,6 +3574,7 @@ def ubl_line_document(type_code: bytes | None, identifier: bytes) -> bytes:
     )
 
 
+# REQ-003-D119
 def test_a_lines_references() -> None:
     """BT-128 with its scheme, BT-132 from 01.01a and BT-133, none of them the invoice's."""
     cii = cii_line_settlement(
@@ -3435,6 +3601,7 @@ def test_a_lines_references() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D119
 def test_a_credit_notes_line_references() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     amount = (
@@ -3463,6 +3630,7 @@ def test_a_credit_notes_line_references() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D120
 def test_a_cii_line_objects_scheme() -> None:
     """As BT-18's: ram:ReferenceTypeCode, or else the schemeID; a differing schemeID beside it,
     and a scheme without its identifier, are left out."""
@@ -3493,6 +3661,7 @@ def test_a_cii_line_objects_scheme() -> None:
         assert [f.rule for f in result.findings if f.rule != "HAFL-DROPPED"] == []
 
 
+# REQ-003-D121
 @pytest.mark.parametrize(
     ("cii", "ubl"),
     [
@@ -3530,6 +3699,7 @@ def test_a_lines_additional_document_not_of_bt_128_is_dropped(cii: bytes, ubl: b
         ]
 
 
+# REQ-003-D122, REQ-003-D142
 def test_a_lines_object_documents_other_elements_are_ignored() -> None:
     """A description, location or attachment in BT-128's document is no term of the model, and no
     supporting document (BG-24) either, which EN 16931 has only for the invoice: ignored, as an
@@ -3559,6 +3729,7 @@ def test_a_lines_object_documents_other_elements_are_ignored() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D121
 def test_a_lines_second_object_identifier_is_dropped() -> None:
     cii = cii_line_settlement(cii_document(b"130", b"O-1"), cii_document(b"130", b"O-2"))
     ubl = ubl_line_documents(
@@ -3571,6 +3742,7 @@ def test_a_lines_second_object_identifier_is_dropped() -> None:
         assert dropped(result) == ["BT-128"]
 
 
+# REQ-003-D123
 def test_a_credit_notes_line_period() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     end = b"</cbc:CreditedQuantity>"
@@ -3600,6 +3772,7 @@ def basis(attributes: bytes, value: bytes) -> bytes:
 C62 = b' unitCode="C62"'
 
 
+# REQ-003-D019, REQ-003-D136
 @pytest.mark.parametrize(
     ("data", "quantity", "dropped_terms"),
     [
@@ -3645,6 +3818,7 @@ def test_a_lines_base_quantity(
     assert [f.rule for f in result.findings if f.rule != "HAFL-DROPPED"] == []
 
 
+# REQ-003-D136
 def test_a_base_quantity_is_a_number_as_any_other() -> None:
     """A gross price's `1E0` isn't an xs:decimal: missing, with a finding, and the net price's
     is read."""
@@ -3654,6 +3828,7 @@ def test_a_base_quantity_is_a_number_as_any_other() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", "BT-149")]
 
 
+# REQ-003-D137
 def test_only_an_allowance_on_the_price_gives_the_discount() -> None:
     """A charge, which EN 16931 doesn't have on a price, one whose indicator is neither, and a
     second allowance are left out; a CII one without its indicator is an allowance."""
@@ -3678,6 +3853,7 @@ def test_only_an_allowance_on_the_price_gives_the_discount() -> None:
         assert [term.rstrip(",") for term in dropped(result)] == ["BT-147"] * drops
 
 
+# REQ-003-D138
 def test_a_price_allowance_without_an_amount_gives_nothing() -> None:
     """It holds no term of BG-29, so the allowance after it gives the discount."""
     cii = cii_gross_price(
@@ -3697,6 +3873,7 @@ def test_a_price_allowance_without_an_amount_gives_nothing() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D139
 def test_a_cii_gross_price_without_a_discount() -> None:
     result = read_invoice(cii_gross_price(b"<ram:ChargeAmount>288.79</ram:ChargeAmount>"))
     line = result.invoice.lines[0]
@@ -3704,6 +3881,7 @@ def test_a_cii_gross_price_without_a_discount() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D140
 def test_a_ubl_price_discount_without_a_gross_price() -> None:
     """The allowance's `cbc:Amount` alone gives the discount (BT-147)."""
     result = read_invoice(
@@ -3717,6 +3895,7 @@ def test_a_ubl_price_discount_without_a_gross_price() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D141
 def test_a_standard_item_identifier_without_a_scheme() -> None:
     """Read without one, which BR-64 reports."""
     result = read_invoice(
@@ -3837,6 +4016,7 @@ def with_references(invoice: Invoice) -> Invoice:
     )
 
 
+# REQ-003-D078, REQ-003-D080, REQ-003-D094, REQ-003-D099
 @pytest.mark.parametrize(
     ("base", "data"), [(CII, CII_REFERENCES), (UBL, UBL_REFERENCES)], ids=["cii", "ubl"]
 )
@@ -3848,6 +4028,7 @@ def test_the_document_references(base: bytes, data: bytes) -> None:
     assert result.findings == ()
 
 
+# REQ-003-D078
 def test_a_credit_notes_project_reference() -> None:
     """A UBL credit note has no cac:ProjectReference: the project is an additional document of
     type code 50."""
@@ -3861,6 +4042,7 @@ def test_a_credit_notes_project_reference() -> None:
     assert (invoice.project_reference, invoice.tender_or_lot_reference) == ("P-11", None)
 
 
+# REQ-003-D090, REQ-003-D102
 def test_a_second_contract_reference_and_invoiced_object_are_dropped() -> None:
     cii = edit(
         CII,
@@ -3892,6 +4074,7 @@ def test_a_second_contract_reference_and_invoiced_object_are_dropped() -> None:
         assert [f.text.rsplit(": ", 1)[-1] for f in result.findings] == ["'C-2'", "'O-2'"]
 
 
+# REQ-003-D094
 def test_a_cii_lines_object_identifier_isnt_the_invoices() -> None:
     """A line's additional document of type code 130 is BT-128."""
     summation = b"</ram:SpecifiedTradeSettlementLineMonetarySummation>"
@@ -3902,6 +4085,7 @@ def test_a_cii_lines_object_identifier_isnt_the_invoices() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D092
 def test_a_tender_reference_holding_elements_is_reported_once() -> None:
     data = edit(
         CII,
@@ -3914,6 +4098,7 @@ def test_a_tender_reference_holding_elements_is_reported_once() -> None:
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", "BT-17")]
 
 
+# REQ-003-D091
 def test_a_cii_invoiced_objects_scheme() -> None:
     """ram:ReferenceTypeCode, or else the schemeID; a differing schemeID beside it, and a scheme
     without its identifier, are left out."""
@@ -3947,6 +4132,7 @@ def test_a_cii_invoiced_objects_scheme() -> None:
         assert [f.rule for f in result.findings if f.rule != "HAFL-DROPPED"] == []
 
 
+# REQ-003-D093
 def test_a_supporting_documents_findings_name_bg_24() -> None:
     """Its type code decides between BG-24, BT-17 and BT-18; a second one names all three."""
     data = edit(
@@ -3992,6 +4178,7 @@ SUPPORTING_DOCUMENTS = (
 )
 
 
+# REQ-003-D079, REQ-003-D081, REQ-003-D100
 @pytest.mark.parametrize(
     ("base", "data"),
     [
@@ -4010,6 +4197,7 @@ def test_the_supporting_documents(base: bytes, data: bytes) -> None:
     assert result.findings == ()
 
 
+# REQ-003-D079, REQ-003-D081
 def test_a_credit_notes_supporting_document_beside_its_project_reference() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     data = edit(
@@ -4029,6 +4217,7 @@ def test_a_credit_notes_supporting_document_beside_its_project_reference() -> No
     )
 
 
+# REQ-003-D080
 @pytest.mark.parametrize(
     "name", [b"<ram:Name>Stundenzettel</ram:Name>", b""], ids=["with-name", "reference-only"]
 )
@@ -4053,6 +4242,7 @@ def test_a_cii_additional_document_of_another_type_code_is_dropped(
     assert dropped(result) == ["BG-24"]
 
 
+# REQ-003-D080
 def test_a_cii_additional_document_of_another_type_code_after_a_supporting_one_is_dropped() -> None:
     documents = cii_document(b"916", b"A-1") + cii_document(b"751", b"A-2")
     result = read_invoice(edit(CII, CII_BUYER_END, CII_BUYER_END + documents))
@@ -4101,6 +4291,7 @@ def ubl_attached(attached: bytes, reference: bytes = b"<cbc:ID>A-1</cbc:ID>") ->
 ATTACHED = pytest.mark.parametrize("attached", [cii_attached, ubl_attached], ids=["cii", "ubl"])
 
 
+# REQ-003-D081
 @ATTACHED
 def test_an_attached_documents_base64_may_break_lines(attached: Callable[..., bytes]) -> None:
     """`xs:base64Binary` allows whitespace between its characters: the bytes are the same."""
@@ -4113,6 +4304,7 @@ def test_an_attached_documents_base64_may_break_lines(attached: Callable[..., by
     assert result.findings == ()
 
 
+# REQ-003-D082
 @ATTACHED
 def test_a_supporting_document_holding_only_an_attachment_is_read(
     attached: Callable[..., bytes],
@@ -4126,6 +4318,7 @@ def test_a_supporting_document_holding_only_an_attachment_is_read(
     assert {finding.rule for finding in validate(data)} & {"BR-52", "HAFL-XSD"}
 
 
+# REQ-003-D083
 @ATTACHED
 def test_an_attachment_without_media_type_and_file_name_is_read_without_them(
     attached: Callable[..., bytes],
@@ -4137,6 +4330,7 @@ def test_an_attachment_without_media_type_and_file_name_is_read_without_them(
     assert result.findings == ()
 
 
+# REQ-003-D083
 @ATTACHED
 def test_an_attachment_holding_no_text_isnt_read(attached: Callable[..., bytes]) -> None:
     """Its media type and file name alone are no attached document."""
@@ -4145,6 +4339,7 @@ def test_an_attachment_holding_no_text_isnt_read(attached: Callable[..., bytes])
     assert result.findings == ()
 
 
+# REQ-003-D084
 @ATTACHED
 @pytest.mark.parametrize(
     "text",
@@ -4166,6 +4361,7 @@ def test_an_attached_document_not_written_as_base64_is_missing(
     assert schema == (text in {b"JVBERi0xLjc", b"JVBERi0xLjcKQR=="})
 
 
+# REQ-003-D085
 @ATTACHED
 def test_findings_on_a_large_attachment_show_neither_its_content_nor_a_long_file_name(
     attached: Callable[..., bytes],
@@ -4181,6 +4377,7 @@ def test_findings_on_a_large_attachment_show_neither_its_content_nor_a_long_file
     assert all(len(finding.text) < 1_000 for finding in findings), findings
 
 
+# REQ-003-D086
 def test_a_second_attached_document_in_a_cii_supporting_document_is_dropped() -> None:
     """CII D16B allows several, EN 16931 one; the finding names the file, not its content."""
     result = read_invoice(
@@ -4192,8 +4389,10 @@ def test_a_second_attached_document_in_a_cii_supporting_document_is_dropped() ->
     assert dropped(result) == ["BT-125"]
     assert "b-1.png" in result.findings[0].text
     assert "iVBORw0KGgo" not in result.findings[0].text
+    assert "(12 characters of Base64)" in result.findings[0].text
 
 
+# REQ-003-D088, REQ-003-D104
 @pytest.mark.parametrize("type_code", [b"751", b""], ids=["other-type-code", "empty-type-code"])
 def test_a_cii_document_of_another_type_code_holding_only_an_attachment_is_dropped(
     type_code: bytes,
@@ -4203,6 +4402,7 @@ def test_a_cii_document_of_another_type_code_holding_only_an_attachment_is_dropp
     assert dropped(result) == ["BG-24"]
 
 
+# REQ-003-D087, REQ-003-D089
 @pytest.mark.parametrize(
     ("data", "tender", "invoiced", "drops"),
     [
@@ -4383,6 +4583,7 @@ TAX_REPRESENTATIVE = TaxRepresentative(
 )
 
 
+# REQ-003-D056
 @pytest.mark.parametrize(
     ("base", "data"),
     [
@@ -4435,6 +4636,7 @@ def test_the_payee_tax_representative_and_legal_terms(base: bytes, data: bytes) 
     assert result.findings == ()
 
 
+# REQ-003-D056
 @pytest.mark.parametrize(
     ("data", "name", "legal_information"),
     [
@@ -4460,6 +4662,7 @@ def test_the_buyer_has_no_additional_legal_information(
     assert result.findings == ()
 
 
+# REQ-003-D057
 def test_a_ubl_payees_sepa_identifier_is_the_creditor_identifier_only() -> None:
     """Without a mandate it is no direct debit's, and dropped as BT-90, not read as BT-60."""
     payee = (
@@ -4482,6 +4685,7 @@ UBL_SECOND_TAX_REPRESENTATIVE = UBL_TAX_REPRESENTATIVE.replace(
 )
 
 
+# REQ-003-D058
 @pytest.mark.parametrize(
     ("data", "payee", "tax_representative", "group"),
     [
@@ -4529,6 +4733,7 @@ def test_a_second_payee_or_tax_representative_is_dropped(
     assert dropped(result) == [group]
 
 
+# REQ-003-D057
 def test_a_dropped_ubl_payees_sepa_identifier_is_no_creditor_identifier() -> None:
     """Only the payee read gives BT-90: the second one is left out whole, not dropped as BT-90
     as well."""
@@ -4556,6 +4761,7 @@ UBL_TAX_REPRESENTATIVE_VAT_ID = (
 )
 
 
+# REQ-003-D073
 @pytest.mark.parametrize(
     ("data", "drop"),
     [
@@ -4624,6 +4830,7 @@ def test_a_tax_representatives_second_address_or_vat_identifier_is_dropped(
     assert dropped(result) == [drop]
 
 
+# REQ-003-D073
 @pytest.mark.parametrize(
     "data",
     [
@@ -4658,6 +4865,7 @@ def test_a_payees_second_legal_organization_is_dropped(data: bytes) -> None:
     assert dropped(result) == ["BT-61"]
 
 
+# REQ-003-D059
 @pytest.mark.parametrize(
     ("scheme", "how"),
     [(b"", "without schemeID"), (b' schemeID="FC"', "with schemeID 'FC', not VA,")],
@@ -4683,6 +4891,7 @@ def test_a_cii_tax_representatives_vat_identifier_is_one_with_scheme_va(
     ]
 
 
+# REQ-003-D072
 @pytest.mark.parametrize("tax_scheme", ["VA", "GST"])
 def test_a_ubl_tax_representatives_tax_scheme_of_another_tax_is_left_out_with_a_finding(
     tax_scheme: str, selects: Callable[[bytes, str], Element]
@@ -4705,6 +4914,7 @@ def test_a_ubl_tax_representatives_tax_scheme_of_another_tax_is_left_out_with_a_
     assert selects(data, result.findings[0].location).text == "DE123456789"
 
 
+# REQ-003-D059
 def test_a_ubl_tax_representatives_tax_scheme_vat_in_any_case_gives_its_vat_identifier() -> None:
     """As CEN's rules compare it (REQ-003-PRS-F011)."""
     representative = UBL_TAX_REPRESENTATIVE.replace(
@@ -4733,6 +4943,7 @@ def added(data: bytes, base: bytes) -> list[tuple[str, str]]:
     return [(f.rule, f.text) for f in read_invoice(data).findings if f not in before]
 
 
+# REQ-003-D089, REQ-003-D105
 @pytest.mark.parametrize(
     ("data", "base", "field", "value", "text"),
     [
@@ -4801,6 +5012,7 @@ def test_a_supporting_documents_term_in_another_reference_names_both(
     assert added(data, base) == [("HAFL-DROPPED", text)]
 
 
+# REQ-003-D102
 @pytest.mark.parametrize(
     "documents",
     [
@@ -4865,6 +5077,7 @@ def test_a_ubl_payees_second_legal_registration_identifier_names_bt_61() -> None
     ]
 
 
+# REQ-003-D112
 def test_a_ubl_payment_means_text_given_otherwise_names_bt_82() -> None:
     code = b"<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>"
     data = edit(
@@ -4889,6 +5102,7 @@ def test_a_ubl_payment_means_text_given_otherwise_names_bt_82() -> None:
     ]
 
 
+# REQ-003-D020
 def test_a_ubl_vat_entrys_second_tax_category_names_its_terms() -> None:
     data = edit(
         UBL,
@@ -4950,6 +5164,7 @@ DISCOUNT = PaymentDiscount(
 )
 
 
+# REQ-003-D148, REQ-003-D156
 @pytest.mark.parametrize("specification_id", [XRECHNUNG_ID, EXTENDED_ID])
 def test_a_payment_term_with_a_partial_amount_and_a_discount_is_a_schedule(
     specification_id: bytes,
@@ -4969,6 +5184,7 @@ def test_a_payment_term_with_a_partial_amount_and_a_discount_is_a_schedule(
     assert result.findings == ()
 
 
+# REQ-003-D148
 def test_a_second_partial_amount_is_left_out() -> None:
     second = b"<ram:PartialPaymentAmount>100.00</ram:PartialPaymentAmount>"
     term = TERM_WITH_DISCOUNT.replace(second, second + second.replace(b"100", b"200"))
@@ -5009,6 +5225,7 @@ def with_order_dates_fax_and_delivery_note(data: bytes) -> bytes:
     return data.replace(quantity, quantity + note, 1)
 
 
+# REQ-003-D149
 @pytest.mark.parametrize("specification_id", [XRECHNUNG_ID, EXTENDED_ID])
 def test_order_dates_fax_numbers_and_a_line_delivery_note_are_read(
     specification_id: bytes,
@@ -5033,6 +5250,26 @@ def test_order_dates_fax_numbers_and_a_line_delivery_note_are_read(
     assert result.findings == ()
 
 
+# REQ-003-D162
+def test_malformed_extended_dates_are_missing_with_a_finding() -> None:
+    data = with_order_dates_fax_and_delivery_note(CII)
+    for day in (b"20260101", b"20260102", b"20260103"):
+        data = edit(data, day, b"x")
+    data = edit(data, ORIGINAL_TERMS, TERM_WITH_DISCOUNT.replace(b"20260110", b"x"))
+    result = read_invoice(data)
+    invoice = result.invoice
+    assert (invoice.purchase_order_date, invoice.sales_order_date) == (None, None)
+    assert invoice.lines[0].delivery_note == DeliveryNote(reference="DN-1", line_id="2")
+    assert invoice.payment_schedule[0].discount == replace(DISCOUNT, basis_date=None)
+    assert sorted((f.rule, f.text.split()[0]) for f in result.findings) == [
+        ("HAFL-VALUE", "BT-X-146"),
+        ("HAFL-VALUE", "BT-X-147"),
+        ("HAFL-VALUE", "BT-X-282"),
+        ("HAFL-VALUE", "BT-X-94"),
+    ]
+
+
+# REQ-003-D150
 def test_a_term_holding_only_a_direct_debit_mandate_gives_no_schedule() -> None:
     mandate = (
         b"<ram:SpecifiedTradePaymentTerms><ram:DirectDebitMandateID>M1</ram:DirectDebitMandateID>"
@@ -5044,6 +5281,7 @@ def test_a_term_holding_only_a_direct_debit_mandate_gives_no_schedule() -> None:
     assert result.findings == ()
 
 
+# REQ-003-D150
 def test_a_first_terms_malformed_due_date_is_bt_9_missing() -> None:
     """REQ-003-PRS-F015: BT-9 is the first due date holding a value, a malformed one too."""
     first = TERM_WITH_DISCOUNT.replace(b">20260115<", b">2026-01-15<")

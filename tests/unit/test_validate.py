@@ -156,6 +156,7 @@ def test_refuses_more_than_max_size() -> None:
 # REQ-002-PRS-F002
 
 
+# REQ-003-D208
 @pytest.mark.parametrize("path", [CII, UBL], ids=["cii", "ubl"])
 def test_a_total_one_cent_off_fails_br_co_15_and_br_co_16(path: Path) -> None:
     findings = validate(edited(path, WRONG_TOTAL[path]))
@@ -615,6 +616,7 @@ def test_the_rules_judge_the_document_as_received() -> None:
 # REQ-002-PRS-F003: BT-24 exactly as written
 
 
+# REQ-003-D155
 def test_bt_24_with_whitespace_names_no_profile() -> None:
     """KoSIT's scenarios match BT-24's exact text; padded, it matches none."""
     data = edited(UBL, (f">{XRECHNUNG}<", f"> {XRECHNUNG} <"), NO_BUYER_REFERENCE[UBL])

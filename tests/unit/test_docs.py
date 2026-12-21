@@ -47,3 +47,65 @@ def test_the_specs_index_lists_every_spec_with_its_status() -> None:
     assert sorted(listed) == sorted(specs)
     for name, status in listed.items():
         assert status == meta(SPECS / name)["Status"], name
+
+
+CASE_KEY = r"D\d{3,}"
+
+
+def keyed_specs() -> dict[str, tuple[int, list[str]]]:
+    """Each spec whose Definition of Done cases have keys, by its ID (`REQ-003`): the number of
+    its next case key, and its cases, each a bullet's first line."""
+    found: dict[str, tuple[int, list[str]]] = {}
+    for spec in sorted(SPECS.glob("req-*.md")):
+        text = spec.read_text(encoding="utf-8")
+        following = re.search(r"^\| \*\*Next case key\*\* \| D(\d{3,}) \|$", text, re.M)
+        if following is None:
+            continue
+        done = re.findall(r"^\*\*Definition of Done\*\*:(.*?)(?=^#|\Z)", text, re.M | re.S)
+        cases = [line for part in done for line in part.splitlines() if line[:1].strip()]
+        found[spec.name[:7].upper()] = (int(following[1]), cases)
+    return found
+
+
+def case_key(case: str) -> str:
+    """The key a case starts with, or "" where it has none."""
+    match = re.match(rf"- ({CASE_KEY}) ", case)
+    return match[1] if match else ""
+
+
+def cited_cases(*folders: str) -> set[str]:
+    """The case keys, `REQ-003-D042`, the Python files of these folders cite."""
+    return {
+        key
+        for folder in folders
+        for path in (ROOT / folder).rglob("*.py")
+        for key in re.findall(rf"\bREQ-\d{{3}}-{CASE_KEY}\b", path.read_text(encoding="utf-8"))
+    }
+
+
+def test_each_case_of_a_keyed_spec_has_a_key_of_its_own_and_names_no_test() -> None:
+    specs = keyed_specs()
+    assert "REQ-003" in specs
+    for spec, (following, cases) in specs.items():
+        keys = [case_key(case) for case in cases]
+        assert [case for case, key in zip(cases, keys, strict=True) if not key] == [], spec
+        assert len(set(keys)) == len(keys), f"{spec}: a key given twice"
+        assert max(int(key[1:]) for key in keys) < following, f"{spec}: Next case key"
+        assert [case for case in cases if re.search(r"`test_\w+`", case)] == [], spec
+
+
+def test_tests_cite_every_case_and_only_cases_there_are() -> None:
+    """A case marked "(inspection)" or "(benchmark)" needs no test."""
+    cases = {
+        f"{spec}-{case_key(case)}": case
+        for spec, (_, cases) in keyed_specs().items()
+        for case in cases
+    }
+    cited = cited_cases("tests", "src")
+    assert sorted(cited - cases.keys()) == []
+    by_tests = cited_cases("tests")
+    assert [
+        case
+        for key, case in cases.items()
+        if key not in by_tests and not case.endswith(("(inspection)", "(benchmark)"))
+    ] == []
