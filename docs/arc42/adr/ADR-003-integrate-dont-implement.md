@@ -16,6 +16,8 @@ German law requires a business to accept every EN 16931 invoice, in CII, UBL or 
 
 ## Decision
 
+Haflinger uses what the standards bodies maintain unchanged and implements only what no one else maintains; it reads CII, UBL and ZUGFeRD PDFs, and writes CII only.
+
 ### Integrate what the standards bodies maintain
 
 Haflinger uses official artefacts and maintained libraries unchanged, and implements nothing they cover:

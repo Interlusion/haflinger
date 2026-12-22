@@ -20,6 +20,8 @@ Haflinger's parts differ in exactly those ways:
 
 ## Decision
 
+The requirements are split by direction: REQ-001 Core is the base spec, with REQ-002 Conformance, REQ-003 Incoming invoices and REQ-004 Outgoing invoices beside it.
+
 - **REQ-001 Core** is the base spec. It holds the intended use and the shared personas, user stories and terms; the model of the EN 16931 business terms; and the rules every spec follows: exact values and their only exceptions, safety with outside input and its size limit, refusals and findings that name business terms and rules.
 - **REQ-002 Conformance** holds the official artefacts and test files Haflinger relies on, the editions, profiles and versions it supports, and how the rule set for an invoice is chosen.
 - **REQ-003 Incoming invoices** holds receiving: reading CII, UBL and ZUGFeRD PDFs into the model, what is refused and what is reported, legacy formats and limits.

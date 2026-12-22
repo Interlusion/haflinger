@@ -18,6 +18,8 @@ What the spikes ran into:
 
 ## Decision
 
+Official artefacts and test files are vendored in the repository, byte for byte, pinned to a release, with their provenance.
+
 - **Vendored in the repository**: runtime artefacts under `src/haflinger/artefacts/<source>/`, test files under `tests/data/<source>/`. Only the files used, not whole repositories; a folder a release ships as one piece (a schema with its modules, SchXslt's pipeline) stays whole, and its README marks what isn't used.
 - **Unchanged, byte for byte.** `.gitattributes` marks both directories `-text`. A file is never edited to make something work; a needed fix waits for the upstream release, or is carried as a separate, documented patch with a test.
 - **Provenance per source**: a README naming the source repository, the release tag, the commit, the archive's SHA-256 when it came from a release asset, and the licence; the source's licence file next to it.

@@ -29,6 +29,8 @@ Frappe's trademark policy doesn't allow "ERPNext" or "Frappe" in the name of a t
 
 ## Decision
 
+The library is Apache-2.0, every vendored file keeps its own licence, and the name says nothing of ERPNext or Frappe.
+
 - **The library is Apache-2.0**: permissive, with a patent grant, usable by the app and by other software.
 - **The ERPNext app is GPL-3.0**, in its own repository, because it imports ERPNext. Code from GPL projects such as ALYF's goes only into the app, with attribution.
 - **Vendored files keep their own licence**, stated in their provenance README with the licence file next to them ([ADR-008](ADR-008-vendoring-official-files.md)), and listed among the package's licence files. Copyleft material (EUPL-1.2) is shipped only as unchanged files, with where its source code is: CEN's rules are XSLT that KoSIT compiled from CEN's Schematron, the form EUPL-1.2 calls source code, and `THIRD-PARTY-NOTICES` names its repository and tag, as the licence's article 5 asks.
