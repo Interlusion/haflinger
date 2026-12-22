@@ -4,6 +4,8 @@ What changed in each release of Haflinger, for its callers. The format follows [
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-22
+
 ### Fixed
 
 - A PDF that gives the invoice's file name, its embedded file, the filter or a decode parameter as `null`, or as a reference to an object that isn't there, reads as if that value weren't given, as the PDF format has it; so does a file name or embedded file that isn't of its type. Such a file name was refused with `NoInvoiceError`, though the PDF held the invoice.
@@ -137,4 +139,5 @@ The first release, an alpha; the README lists its known limits.
 [0.6.0]: https://github.com/Interlusion/haflinger/compare/v0.5.0...v0.6.0
 [0.7.0]: https://github.com/Interlusion/haflinger/compare/v0.6.0...v0.7.0
 [0.7.1]: https://github.com/Interlusion/haflinger/compare/v0.7.0...v0.7.1
-[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.7.1...HEAD
+[0.7.2]: https://github.com/Interlusion/haflinger/compare/v0.7.1...v0.7.2
+[unreleased]: https://github.com/Interlusion/haflinger/compare/v0.7.2...HEAD
