@@ -2,7 +2,7 @@
 
 | Meta | Value |
 | :- | :- |
-| **Status** | DONE on 2026-12-07: a line that isn't `DETAIL` and a logistics service charge are left out with a `HAFL-DROPPED` finding ([REQ-003-PRS-F002](../../specs/req-003-incoming-invoices.md#req-003-prs-f002-reading-choices)) |
+| **Status** | DONE on 2026-12-07: a line that isn't `DETAIL` and a logistics service charge are left out with a `HAFL-DROPPED` finding ([REQ-003-PRS-F015](../../specs/req-003-incoming-invoices.md#req-003-prs-f015-factur-x-extended-terms)) |
 | **Type** | bug |
 | **Origin** | Found in the review of [ITEM-017](item-017-extended-subset.md), 2026-12-07 |
 | **Created** | 2026-12-07 |

@@ -841,6 +841,18 @@ def test_refuses_what_cant_be_written_sensibly(invoice: Any, reason: str) -> Non
             "BG-32 holds an item attribute without any term",
         ),
         (
+            replace(INVOICE, specification_id=EXTENDED, logistics_charges=(LogisticsCharge(),)),
+            "BG-X-42 holds a logistics service charge without any term",
+        ),
+        (
+            replace(
+                INVOICE,
+                specification_id=EXTENDED,
+                lines=(replace(LINE, delivery_note=DeliveryNote()), *INVOICE.lines[1:]),
+            ),
+            "BG-X-83 holds a delivery note without any term",
+        ),
+        (
             replace(INVOICE, invoiced_object_id=Identifier(scheme="ABZ")),
             "the invoice holds an invoiced object identifier without its value (BT-18)",
         ),
@@ -910,6 +922,8 @@ def test_refuses_what_cant_be_written_sensibly(invoice: Any, reason: str) -> Non
         "line-object-without-value",
         "item-classification-without-value",
         "empty-item-attribute",
+        "empty-logistics-charge",
+        "empty-delivery-note",
         "invoiced-object-without-value",
         "empty-payee",
         "empty-supporting-document",
@@ -949,7 +963,11 @@ def test_writes_the_parties_terms_and_reads_them_back() -> None:
         b"<ram:SellerTradeParty><ram:ID>A1</ram:ID>"
         b'<ram:GlobalID schemeID="0088">4000001000005</ram:GlobalID>' in document
     )
-    assert b'<ram:ID schemeID="FC">201/113/40209</ram:ID>' in document
+    vat_id, after = b'<ram:ID schemeID="VA">', b"</ram:SpecifiedTaxRegistration>"
+    registrations = document.partition(vat_id)[2].partition(after)[2]
+    assert registrations.startswith(
+        b'<ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">201/113/40209</ram:ID>'
+    )
     assert b"<ram:PersonName>Einkauf</ram:PersonName>" in document
     assert (
         b"<ram:LineOne>[Seller address line 1]</ram:LineOne><ram:LineTwo>Hinterhaus</ram:LineTwo>"
@@ -1627,17 +1645,25 @@ def test_writes_the_vat_point_date_and_reads_it_back(specification_id: str) -> N
 
 
 # REQ-004-D059
-def test_the_vat_point_date_is_in_the_first_of_two_vat_breakdowns() -> None:
+@pytest.mark.parametrize(
+    ("term", "element"),
+    [
+        ({"vat_point_date": date(2016, 4, 1)}, b"<ram:TaxPointDate>"),
+        ({"vat_point_date_code": "3"}, b"<ram:DueDateTypeCode>"),
+    ],
+    ids=["BT-7", "BT-8"],
+)
+def test_the_vat_point_date_is_in_the_first_of_two_vat_breakdowns(
+    term: dict[str, Any], element: bytes
+) -> None:
     zero = VatBreakdown(
         category_code="Z", rate=Decimal(0), taxable_amount=Decimal(0), tax_amount=Decimal(0)
     )
-    invoice = replace(
-        INVOICE, vat_breakdown=(*INVOICE.vat_breakdown, zero), vat_point_date=date(2016, 4, 1)
-    )
+    invoice = replace(INVOICE, vat_breakdown=(*INVOICE.vat_breakdown, zero), **term)
     _, _, settlement = written(invoice).partition(b"<ram:ApplicableHeaderTradeSettlement>")
     first, second = settlement.split(b"<ram:ApplicableTradeTax>")[1:]
-    assert b"<ram:TaxPointDate>" in first
-    assert b"<ram:TaxPointDate>" not in second
+    assert element in first
+    assert element not in second
 
 
 # REQ-004-D043
@@ -1977,7 +2003,7 @@ def test_numbers_up_to_the_limit_are_written(value: Decimal, text: str) -> None:
     assert f"<ram:TotalPrepaidAmount>{text}</ram:TotalPrepaidAmount>".encode() in document
 
 
-# REQ-004-D100, REQ-004-D101
+# REQ-004-D100
 def test_en16931_runs_ferds_rules_of_the_profile_too(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-004-PRS-F005: for EN 16931, FeRD's Factur-X rules besides CEN's; not for XRechnung."""
     calls: list[tuple[str, ...]] = []
@@ -1991,14 +2017,6 @@ def test_en16931_runs_ferds_rules_of_the_profile_too(monkeypatch: pytest.MonkeyP
     with contextlib.suppress(InvoiceWriteError):
         write_cii(replace(INVOICE, specification_id=XRECHNUNG))
     assert calls == [("Factur-X EN 16931",), ()]
-
-
-# REQ-004-D101
-def test_written_invoices_pass_ferds_rules() -> None:
-    from haflinger._validation import FACTUR_X_EN16931, check_rules
-
-    findings = check_rules(write_cii(INVOICE), FACTUR_X_EN16931)
-    assert [f for f in findings if f.flag in ("fatal", "error")] == []
 
 
 # REQ-004-PRS-F013: neither EN 16931 nor XRechnung has a Factur-X EXTENDED term

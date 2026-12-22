@@ -119,6 +119,7 @@ def test_embed_gives_up_after_its_timeout() -> None:
 
 # REQ-002-D177
 def test_the_variable_sets_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    validate(CII.read_bytes())
     monkeypatch.setenv(VARIABLE, "0.5")
     start = time.monotonic()
     with pytest.raises(TimeLimitError, match=r"took longer than 0\.5 s"):
@@ -502,7 +503,7 @@ BROKEN = """<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" ver
 
 LOOP = """<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">
   <xsl:template match="/"><xsl:message>before it died</xsl:message>
-    <xsl:value-of select="sum(for $i in 1 to 100000000 return $i mod 7)"/></xsl:template>
+    <xsl:value-of select="sum(for $i in 1 to 1000000000 return $i mod 7)"/></xsl:template>
 </xsl:stylesheet>"""
 
 
@@ -531,12 +532,16 @@ def test_a_worker_that_dies_is_refused_with_what_it_wrote(
 # REQ-002-D209
 def test_a_stylesheet_that_doesnt_compile_is_no_finding(artefacts: Path) -> None:
     (artefacts / "broken.xsl").write_text(BROKEN, encoding="utf-8")
+    _saxon.transform(b"<x/>", "message.xsl", timeout=10)
+    pid = _saxon.worker_pid()
+    assert pid is not None
     for stylesheet in ("broken.xsl", "missing.xsl"):
         with pytest.raises(_saxon.WorkerError, match="can't be compiled") as error:
             _saxon.transform(b"<x/>", stylesheet, timeout=10)
         assert not isinstance(error.value, _saxon.TransformError)
     (result,) = _saxon.transform(b"<x/>", "message.xsl", timeout=10)
     assert result.endswith(b"<r/>")
+    assert _saxon.worker_pid() == pid
 
 
 # REQ-004-D013
@@ -568,6 +573,7 @@ def test_a_call_past_its_deadline_before_sending_leaves_the_worker() -> None:
     pid = _saxon.worker_pid()
     with pytest.raises(TimeLimitError, match="took longer"):
         _saxon.transform(CII.read_bytes(), "x.xsl", timeout=0.5, started=time.monotonic() - 1)
+    validate(CII.read_bytes())  # only then has the helper thread dealt with the call before
     assert _saxon.worker_pid() == pid
 
 
@@ -600,10 +606,21 @@ def _copy_of_haflinger(tmp_path: Path) -> Path:
 
 
 # REQ-002-D202
-def test_the_worker_uses_the_callers_haflinger(tmp_path: Path) -> None:
-    """A copy of Haflinger found on the caller's own import path, as with PYTHONPATH: the worker
-    runs that copy, not the one installed in the environment."""
+def test_the_worker_uses_the_callers_haflinger_and_saxonche(tmp_path: Path) -> None:
+    """A copy of Haflinger, and a `saxonche`, found on the caller's own import path, as with
+    PYTHONPATH: the worker runs those, not the ones installed in the environment."""
     copy = _copy_of_haflinger(tmp_path)
+    (copy.parent / "saxonche.py").write_text(
+        f"""
+import sys
+print("saxonche from", __file__, file=sys.stderr)
+sys.path.remove({str(copy.parent)!r})
+del sys.modules["saxonche"]
+import saxonche  # the installed one, which does the work
+sys.path.insert(0, {str(copy.parent)!r})
+""",
+        encoding="utf-8",
+    )
     worker = copy / "_worker.py"
     text = worker.read_text(encoding="utf-8")
     marker = "def main() -> None:\n"
@@ -624,6 +641,7 @@ haflinger.validate(open({str(CII)!r}, "rb").read())
         [sys.executable, "-c", script], check=True, capture_output=True, text=True, timeout=60
     )
     assert f"worker from {copy / '_worker.py'}" in result.stderr
+    assert f"saxonche from {copy.parent / 'saxonche.py'}" in result.stderr
 
 
 def _validate_in(copy: Path, *flags: str) -> None:

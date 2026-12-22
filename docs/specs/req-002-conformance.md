@@ -3,7 +3,7 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.30 |
+| **Version** | 0.31 |
 | **Date** | 2026-12-21 |
 | **Next case key** | D214 |
 | **Author** | loxy (drafted with Claude) |
@@ -359,7 +359,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
   - for a Factur-X profile FeRD's XML Schema of the profile.
 - **Text**: The check SHALL read the text Saxon gets, decoded once by the byte order mark or the declared encoding, so that the schema, the rules and the reader see the same characters, and SHALL take a text longer than libxml2's default limit of 10 MB.
 - **Findings**: Each violation SHALL be a `HAFL-XSD` finding (REQ-002-PRS-F010), its text shortened where the schema check quotes a long value, such as an attached document's Base64.
-- **Rules**: For these calls, the rules SHALL run only on an invoice that passes the schema.
+- **Rules**: For `validate`, the rules SHALL run only on an invoice that passes the schema.
 - **Limits**: Saxon SHALL parse such an invoice, an invoice that passes the schema, as KoSIT's validator does, within the limits of the check. SaxonC parses with the JDK's strict limits, 100 levels (`jdk.xml.maxElementDepth`) and 200 attributes an element, namespace declarations counted (`jdk.xml.elementAttributeLimit`), which a UBL invoice can pass the schema beyond, since UBL's extensions (`ext:ExtensionContent`) take any foreign elements; KoSIT's validator has Java's defaults, no depth limit and 10,000 attributes. Haflinger's limits:
   - Haflinger SHALL set 2,048 levels, where the check itself stops: it runs with libxml2, which parses no deeper, so that a deeper invoice is a `HAFL-XSD` finding, where KoSIT's validator checks it.
   - It SHALL set 10,000 attributes, beyond which both reject the invoice, Haflinger with `HAFL-RULES`, KoSIT's validator with a processing error.
@@ -381,7 +381,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - D092 Findings: an attached document of 400,000 characters the schema refuses, in CII and in UBL: `HAFL-XSD` with a text under 1,000 characters that gives the value's start and how many characters it leaves out
 - D093 Limits: a copy of KoSIT case 01.01a nested 50,000 elements deep: `HAFL-XSD`, not a crash
 - D094 Limits: KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 100, 101 or 2,048: the rules' findings and no `HAFL-` finding
-- D095 Limits: KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 2,049: `HAFL-XSD` alone
+- D095 Limits: KoSIT's 01.01a UBL file with an extension whose deepest element lies at level 2,049: `HAFL-XSD` alone, and `HAFL-RULES` from the rules without the check
 - D096 Limits: KoSIT's 01.01a UBL file with an element of 201 or 10,000 attributes in its extension: valid, with no `HAFL-` finding
 - D097 Limits: KoSIT's 01.01a UBL file with an element of 10,001 attributes in its extension: `HAFL-RULES` alone, `fatal`, with the processor's message that names the limit
 - D098 Limits: KoSIT's validator on the copies at level 2,048 and of 10,000 attributes: the findings of `validate` (conformance test, where `HAFLINGER_KOSIT_VALIDATOR` names it)
@@ -538,7 +538,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - D152 Sources; Findings: a currency code of `QQQ`: `write_cii`'s refusal holds `BR-CL-04` naming BT-5
 - D153 Findings: an XML whose BT-112 is one cent off: the refusal of `embed` holds `BR-CO-15` naming BT-112, BT-109 and BT-110
 - D154 Findings: a written invoice too large to read again: its `HAFL-XSD` finding names none
-- D155 Time: 20,000 lines with a finding each: their terms in under 6 s
+- D155 Time: 20,000 lines with a finding each: their terms in under 6 s of computing time
 
 ## PRS — Non-Functional
 
@@ -625,7 +625,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 
 **Description**:
 
-- **Worker process**: The official rules SHALL run in a worker process that Haflinger starts as a new Python interpreter, which imports nothing of the caller's; the calling process SHALL NOT import `saxonche`.
+- **Worker process**: The official rules SHALL run in a worker process that Haflinger starts as a new Python interpreter, which imports nothing of the caller's but Haflinger and `saxonche` (**Import path**); the calling process SHALL NOT import `saxonche`.
 - **Exchange**: Between the worker process and the calling process SHALL pass only text, the invoice and the names of vendored stylesheets one way and their output or an error message the other, never pickled objects.
 - **Import path**: The worker SHALL import the same Haflinger and `saxonche` as the caller, found on the caller's import path.
 - **Bytecode cache**: The worker SHALL write Python's bytecode cache as the caller does: none where the caller writes none, and below the caller's cache prefix where it has one.
@@ -638,7 +638,7 @@ The personas are [REQ-001's](req-001-core.md#personas).
 - D184 Worker process: `validate`, `check_german_vat`, `write_cii` and `embed` in a fresh interpreter: `saxonche` isn't in `sys.modules` after them
 - D185 Worker process: importing Haflinger and reading an invoice in a fresh interpreter: neither `saxonche` loaded nor a worker started
 - D186 Exchange: no `pickle` crosses the boundary (inspection)
-- D202 Import path: a caller that finds Haflinger on an import path of its own: its worker runs that Haflinger
+- D202 Import path: a caller that finds Haflinger and `saxonche` on an import path of its own: its worker runs those
 - D203 Bytecode cache: a caller that writes no bytecode: its worker writes none
 - D204 Bytecode cache: a caller with a cache prefix: its worker's bytecode is below it
 - D210 Open files: validation with more than 1,024 files open: works
@@ -684,8 +684,8 @@ The personas are [REQ-001's](req-001-core.md#personas).
 **Definition of Done**:
 
 - D198 Early end: a signal handler's exception 1 s into a slow call: reaches the caller as it is, and the next call gets its own findings within 2 s; so does one made once the slow call's rules would have ended
-- D199 Early end: an exception at any step of a call, in the XML Schema check (REQ-002-PRS-F011) too: leaves the next call its own findings within its time limit
-- D200 Early end: an exception at any step of a process's first call, `threading`'s own code included: reaches the caller as it is, and leaves the next call its own findings and new threads able to start
+- D199 Early end: an exception at any step of a call within the XML Schema check (REQ-002-PRS-F011) or the exchange with the helper thread: leaves the next call its own findings within its time limit
+- D200 Early end: an exception at any step of a process's first call at which its helper thread starts, `threading`'s own code included: reaches the caller as it is, and leaves the next call its own findings and new threads able to start
 - D201 Early end: a call whose deadline has passed before it sends anything: leaves the worker running
 - D205 Failure: a worker killed during a call, or while it takes the request: refused, saying that it died, and the next call validates with a new one
 - D206 Failure: a worker that writes to stderr during a call and dies: the refusal holds what it wrote during that call

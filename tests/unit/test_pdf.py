@@ -1,6 +1,7 @@
 """ZUGFeRD PDFs: extracting, reading and embedding (REQ-003-PRS-F006, REQ-003-PRS-F007,
 REQ-003-PRS-NF001, REQ-003-PRS-NF003, REQ-004-PRS-F007)."""
 
+import builtins
 import contextlib
 import ctypes
 import io
@@ -132,7 +133,12 @@ def test_reads_ubl_embedded_as_xrechnung() -> None:
     assert result == read_invoice(UBL)
 
 
-# REQ-003-D192, REQ-003-D196
+def assert_no_proof_of_no_invoice(refusal: InvoiceReadError) -> None:
+    """A refusal that doesn't say the PDF holds no invoice, nor that time ran out."""
+    assert not isinstance(refusal, (NoInvoiceError, TimeLimitError)), refusal
+
+
+# REQ-003-D192, REQ-003-D223
 @pytest.mark.parametrize(
     ("data", "reason"),
     [
@@ -168,13 +174,14 @@ def test_extract_refusals(data: bytes, reason: str) -> None:
     assert not isinstance(refused.value, TimeLimitError)
 
 
-# REQ-003-D192
+# REQ-003-D223, REQ-003-D225
 # REQ-001-D091
 def test_extract_refuses_more_than_max_size() -> None:
     data = VALID[0].read_bytes()
     limit = rf"larger than max_size .*{len(data) - 1:,} bytes"
-    with pytest.raises(InputTooLargeError, match=limit):
+    with pytest.raises(InputTooLargeError, match=limit) as refused:
         extract_xml(data, max_size=len(data) - 1)
+    assert_no_proof_of_no_invoice(refused.value)
     with pytest.raises(InputTooLargeError, match="larger than max_size"):
         read_invoice(data, max_size=len(data) - 1)
 
@@ -231,7 +238,7 @@ else:
 # REQ-003-PRS-NF001
 
 
-# REQ-003-D214
+# REQ-003-D214, REQ-003-D223
 # REQ-001-D095
 def test_an_embedded_file_counts_against_max_size_as_it_is_inflated() -> None:
     """A PDF of a few kB whose embedded file inflates to 64 MiB is refused with max_size 1 MiB,
@@ -242,12 +249,13 @@ def test_an_embedded_file_counts_against_max_size_as_it_is_inflated() -> None:
     assert len(data) < 1024 * 1024
     tracemalloc.start()
     try:
-        with pytest.raises(InputTooLargeError, match="larger than max_size"):
+        with pytest.raises(InputTooLargeError, match="larger than max_size") as refused:
             extract_xml(data, max_size=1024 * 1024)
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
     assert peak < 8 * 1024 * 1024
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 # REQ-003-PRS-NF003
@@ -325,12 +333,13 @@ def name_tree_of_depth(depth: int) -> bytes:
     )
 
 
-# REQ-003-D192, REQ-003-D200
+# REQ-003-D200, REQ-003-D223
 def test_a_tree_of_embedded_files_32_levels_deep_is_read_and_33_refused() -> None:
     """The limit of REQ-003-PRS-F007 on its own, far below the limit on entries."""
     assert extract_xml(name_tree_of_depth(32)) == XML
-    with pytest.raises(InvoiceReadError, match="nested too deeply"):
+    with pytest.raises(InvoiceReadError, match="nested too deeply") as refused:
         extract_xml(name_tree_of_depth(33))
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 CATALOGUE = b"<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 3 0 R >> >>"
@@ -582,7 +591,7 @@ def test_embed_refuses_an_invalid_invoice_with_its_findings() -> None:
     assert refusal.value.document == xml
 
 
-# REQ-003-D192
+# REQ-003-D192, REQ-003-D223
 def test_two_embedded_files_of_one_name_are_two_invoices() -> None:
     writer = PdfWriter(clone_from=io.BytesIO(PDFA))
     writer.add_attachment("factur-x.xml", XML)
@@ -591,8 +600,9 @@ def test_two_embedded_files_of_one_name_are_two_invoices() -> None:
     writer.write(output)
     with pytest.raises(
         InvoiceReadError, match=re.escape("more than one invoice: factur-x.xml, factur-x.xml")
-    ):
+    ) as refused:
         extract_xml(output.getvalue())
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 # REQ-004-D139
@@ -683,11 +693,12 @@ def test_embed_refuses_arguments_that_arent_bytes(pdf: object, xml: object) -> N
         embed(pdf, xml)  # type: ignore[arg-type]
 
 
-# REQ-003-D192
+# REQ-003-D192, REQ-003-D223
 @pytest.mark.parametrize("data", [None, "%PDF-1.7", bytearray(b"%PDF-1.7")])
 def test_extract_refuses_arguments_that_arent_bytes(data: object) -> None:
-    with pytest.raises(InvoiceReadError, match="bytes"):
+    with pytest.raises(InvoiceReadError, match="bytes") as refused:
         extract_xml(data)  # type: ignore[arg-type]
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 # REQ-003-D201
@@ -843,9 +854,11 @@ def test_an_external_entity_inside_a_pdf_is_refused() -> None:
         read_invoice(attached("factur-x.xml", xml))
 
 
-# REQ-003-D192, REQ-003-D199
+# REQ-003-D199, REQ-003-D223
 # REQ-001-D081
-def test_a_file_specification_pointing_outside_isnt_opened(tmp_path: Path) -> None:
+def test_a_file_specification_pointing_outside_isnt_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A file specification naming a file outside the PDF, without an embedded stream."""
     outside = tmp_path / "factur-x.xml"
     outside.write_bytes(XML)
@@ -854,8 +867,24 @@ def test_a_file_specification_pointing_outside_isnt_opened(tmp_path: Path) -> No
         b"<< /Names [(factur-x.xml) 3 0 R] >>",
         b"<< /Type /Filespec /F (" + str(outside).encode() + b") /UF (factur-x.xml) >>",
     )
-    with pytest.raises(InvoiceReadError, match="no embedded file stream"):
+    opened: list[str] = []
+
+    def spy(real: Callable[..., Any]) -> Callable[..., Any]:
+        def call(path: Any, *args: Any, **kwargs: Any) -> Any:
+            opened.append(str(path))
+            return real(path, *args, **kwargs)
+
+        return call
+
+    for module, name in ((builtins, "open"), (io, "open"), (os, "open")):
+        monkeypatch.setattr(module, name, spy(getattr(module, name)))
+    outside.read_bytes()
+    assert opened.pop() == str(outside)  # the spies see what is opened
+    opened.clear()
+    with pytest.raises(InvoiceReadError, match="no embedded file stream") as refused:
         extract_xml(data)
+    assert str(outside) not in opened
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 # The third review of 2026-11-01
@@ -962,7 +991,7 @@ def test_extract_takes_flate_with_parameters_that_change_nothing(dictionary: byt
     assert extract_xml(data) == XML
 
 
-# REQ-003-D192
+# REQ-003-D223, REQ-003-D224
 @pytest.mark.parametrize(
     "parameters",
     [b"<< /Predictor 12 /Columns 5 >>", b"<< /Columns 4 >>", b"[<< /Predictor 2 >>]"],
@@ -977,6 +1006,7 @@ def test_extract_refuses_flate_with_other_parameters(parameters: bytes) -> None:
         extract_xml(data)
     assert "decode parameters" in str(refused.value)
     assert "which Haflinger doesn't decode" not in str(refused.value)
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 def embedded_relationship(pdf: bytes) -> object:
@@ -1442,14 +1472,14 @@ def test_an_invoice_outside_the_tree_of_embedded_files_isnt_looked_for() -> None
         extract_xml(data)
 
 
-# REQ-003-D206
+# REQ-003-D206, REQ-003-D223
 def test_an_object_stream_of_more_than_2_mb_is_refused() -> None:
     """Just under it, the PDF is read, and holds no invoice."""
     with pytest.raises(NoInvoiceError):
         extract_xml(object_stream_bomb(1, 1_990_000))
     with pytest.raises(InvoiceReadError) as refused:
         extract_xml(object_stream_bomb(1, 2_100_000))
-    assert not isinstance(refused.value, NoInvoiceError)
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 def tree_of_leaves(leaves: int, invoice: int) -> bytes:
@@ -1472,14 +1502,15 @@ def tree_of_leaves(leaves: int, invoice: int) -> bytes:
     )
 
 
-# REQ-003-D190
+# REQ-003-D190, REQ-003-D223
 @pytest.mark.parametrize("invoice", [0, 97], ids=["invoice-in-first-leaf", "invoice-in-last-leaf"])
 def test_a_tree_of_100_entries_is_read_and_101_refused(invoice: int) -> None:
     """REQ-003-PRS-F007: nodes count as entries; the invoice in the first leaf and in the last
     makes the 100th entry read the invoice in one case and a node in the other."""
     assert extract_xml(tree_of_leaves(98, invoice)) == XML
-    with pytest.raises(InvoiceReadError, match="more than 100 entries"):
+    with pytest.raises(InvoiceReadError, match="more than 100 entries") as refused:
         extract_xml(tree_of_leaves(99, invoice))
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 # REQ-004-D115
@@ -1602,7 +1633,7 @@ def test_embed_refuses_a_result_that_doesnt_carry_the_invoice_as_given(
 # ITEM-014: refusals a caller tells apart
 
 
-# REQ-003-D192, REQ-003-D198
+# REQ-003-D198
 # REQ-002-D017, REQ-002-D176
 # REQ-001-D036
 def test_the_refusals_a_caller_tells_apart_are_read_refusals() -> None:
@@ -1622,7 +1653,7 @@ def test_an_xml_under_another_name_is_no_invoice() -> None:
         extract_xml(attached("invoice.xml", XML))
 
 
-# REQ-003-D193
+# REQ-003-D193, REQ-003-D223
 @pytest.mark.parametrize(
     "data",
     [
@@ -1651,7 +1682,7 @@ def test_a_broken_tree_is_no_proof_of_no_invoice(data: bytes) -> None:
     broken."""
     with pytest.raises(InvoiceReadError, match="is broken") as refused:
         extract_xml(data)
-    assert not isinstance(refused.value, NoInvoiceError)
+    assert_no_proof_of_no_invoice(refused.value)
 
 
 # REQ-003-D194

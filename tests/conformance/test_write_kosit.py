@@ -10,6 +10,7 @@ import pytest
 
 from haflinger import Finding, Invoice, InvoiceWriteError, _kosit, read_invoice, write_cii
 from haflinger._cii import with_one_preceding_invoice
+from haflinger._validation import FACTUR_X_EN16931, check_rules
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "tests/data/kosit-testsuite/instances"
@@ -103,12 +104,15 @@ def test_every_listed_rule_still_fails() -> None:
     assert set(OTHER_PROFILE) - still == set()
 
 
-# REQ-004-D093
+# REQ-004-D093, REQ-004-D101
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
 def test_written_as_en16931_passes_both_schemas_and_reads_back(path: Path) -> None:
-    """REQ-004-PRS-F004: the EN 16931 target also passes Factur-X's XML Schema."""
+    """REQ-004-PRS-F004, REQ-004-PRS-F005: the EN 16931 target also passes Factur-X's XML Schema,
+    and what is handed out FeRD's rules of the profile, run here on their own."""
     invoice, document, findings = write(path, EN16931)
     assert "HAFL-XSD" not in {finding.rule for finding in findings}
+    if not findings:
+        assert failed(tuple(check_rules(document, FACTUR_X_EN16931))) == set()
     assert read_invoice(document).invoice == invoice
     expected, read = _kosit.comparable(invoice, _kosit.read_invoice(document).invoice)
     assert read == expected

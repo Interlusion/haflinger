@@ -3,9 +3,9 @@
 | Meta | Value |
 | :- | :- |
 | **Status** | Baselined |
-| **Version** | 0.39 |
+| **Version** | 0.40 |
 | **Date** | 2026-12-21 |
-| **Next case key** | D222 |
+| **Next case key** | D227 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Intended Use
@@ -202,13 +202,13 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D033 VAT totals: a CII `TaxTotalAmount` without `currencyID`
 - D034 VAT totals: a VAT total in a third currency, after the invoice currency's and before it, its finding naming the currencies
 - D035 VAT totals: an empty CII `TaxTotalAmount` before one holding a value
-- D036 VAT point date: a VAT point date (BT-7) in both syntaxes and in a UBL credit note, a CII one in the second VAT breakdown, a second one dropped, and one not written as `YYYYMMDD` with `format="102"` (missing, one `HAFL-VALUE`)
+- D036 VAT point date: a VAT point date (BT-7) in both syntaxes and in a UBL credit note, a CII one in the second VAT breakdown, a second one dropped, one not written as `YYYYMMDD` and one of another `format` than `102` (each missing, one `HAFL-VALUE`)
 - D037 VAT point date: each CII VAT point date code read as EN 16931's, EN 16931's own in CII and another one read as they are, and KoSIT's technical case 01.02 to the same code in both syntaxes
 - D038 VAT point date: a CII code repeated in a second VAT breakdown read without a finding, and a differing one dropped
 - D039 VAT point date: a UBL `cac:InvoicePeriod` holding only BT-8 read as BT-8, not as the invoicing period, and a second BT-8 dropped
 - D040 VAT totals: a UBL `cac:TaxTotal` without subtotals before the one of the VAT breakdown, which gives BT-110
 - D041 VAT totals: BT-110 and BT-111 of a UBL invoice without document totals (BG-22), and its VAT breakdown where the VAT accounting currency's total comes first and the invoice currency's holds no value
-- D042 Allowances and charges: allowances and charges in both syntaxes, with every term, and indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`) before them, and a UBL line's `cac:AllowanceCharge` not read as the invoice's
+- D042 Allowances and charges: allowances and charges in both syntaxes, with every term, and indicators `1`, `0` and one that is neither, `TRUE` included (left out, one `HAFL-DROPPED`) before them, and a UBL line's `cac:AllowanceCharge` not read as the invoice's
 - D043 VAT totals: a UBL `cac:TaxTotal` in the VAT accounting currency before the one in the invoice currency
 - D044 VAT totals: the subtotals of a UBL `cac:TaxTotal` other than the VAT breakdown's: left out with a `HAFL-DROPPED` finding
 - D045 VAT totals: BT-6 equal to BT-5, in both syntaxes: the first total in that currency read as BT-110, the second as BT-111, without a finding
@@ -456,7 +456,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D121 Line references: a line's additional document of another type code and one without a type code dropped, in both syntaxes, each finding naming BT-128, not an element, and a second one of the type code `130` dropped
 - D122 Line references: a description and location in BT-128's document ignored without a finding, in both syntaxes
 - D123 Line allowances and charges; Line details: a line with every term of BT-127 and BG-26 to BG-31 the model holds in both syntaxes, and a UBL credit note's item, price and line period
-- D124 Line allowances and charges; Line details: a line's allowances and charges with every term in both syntaxes, and a UBL credit note's line allowance, in document order, with indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`), a VAT category in one not read, and the allowance of a UBL line's price read as the price discount, not as a line allowance
+- D124 Line allowances and charges; Line details: a line's allowances and charges with every term in both syntaxes, and a UBL credit note's line allowance and charge, in document order, with indicators `1`, `0` and one that is neither (left out, one `HAFL-DROPPED`), a VAT category in one not read, and the allowance of a UBL line's price read as the price discount, not as a line allowance
 - D125 Line details: KoSIT case 01.01a's item classification in both syntaxes
 - D126 Line details: two item classifications, one with a scheme version and one without, and a country of origin, in both syntaxes
 - D127 Line details: a classification without a scheme read without one, and one holding only its scheme not read, in both syntaxes
@@ -508,7 +508,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
   - A term's further partial amount is left out with a `HAFL-DROPPED` finding, and penalty terms aren't read.
   - BT-9 and BT-20 stay the first that holds a value, as without a schedule, a malformed one too, and the further ones, which the schedule holds, are left out without a finding.
   - A single term without partial amount or discount terms gives no schedule: BT-9 and BT-20 hold it.
-  - The purchase and sales order dates (BT-X-147, BT-X-146) are the `ram:FormattedIssueDateTime/qdt:DateTimeString` of the `ram:BuyerOrderReferencedDocument` and `ram:SellerOrderReferencedDocument` BT-13 and BT-14 are read from.
+  - The purchase and sales order dates (BT-X-147, BT-X-146) are the `ram:FormattedIssueDateTime/qdt:DateTimeString` of the `ram:BuyerOrderReferencedDocument` and `ram:SellerOrderReferencedDocument` BT-13 and BT-14 are read from, or, where none of them holds a reference, of the first holding a date; the date of any other of these documents is left out with a `HAFL-DROPPED` finding.
   - A contact's fax number (BT-X-107, BT-X-115) is its `ram:FaxUniversalCommunication/ram:CompleteNumber`, which makes a `ram:DefinedTradeContact` the contact as its other terms do.
   - A line's delivery note (BG-X-83) is its `ram:SpecifiedLineTradeDelivery/ram:DeliveryNoteReferencedDocument`, with `ram:IssuerAssignedID` (BT-X-92), `ram:LineID` (BT-X-93) and `ram:FormattedIssueDateTime/qdt:DateTimeString` (BT-X-94).
   - Dates are read as CII's other dates are.
@@ -521,6 +521,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D147 Other Factur-X EXTENDED terms: an invoice with two payment terms (BT-9 and BT-20 the first's, a payment schedule of both, no finding; constructed, and FeRD's EXTENDED sample X07 where the maintainer's copy of the package is present)
 - D148 Other Factur-X EXTENDED terms: a payment term with a partial amount and discount terms, alone and with a second partial amount (`HAFL-DROPPED`)
 - D149 Other Factur-X EXTENDED terms: the order dates, a contact with a fax number alone, and a line's delivery note, in an EXTENDED and in an XRechnung invoice
+- D222 Other Factur-X EXTENDED terms: an order document holding only a date before or after the one that gives BT-13 or BT-14, which holds none: no order date, one `HAFL-DROPPED` naming BT-X-147 or BT-X-146; alone: its date, without a finding; two holding only a date: the first's, the second's left out with this finding
 - D150 Other Factur-X EXTENDED terms: a second term holding only a direct debit mandate (no schedule) and a first term's malformed due date (BT-9 missing, not the second's)
 - D151 Sub-lines and logistics service charges of Factur-X EXTENDED: copies of KoSIT case 01.01a with BT-24 of Factur-X EXTENDED:
   - one whose first line becomes a `DETAIL` line of a `GROUP` line before it, with a line of the subtype `INFORMATION`, an empty one and `DETAIL` with whitespace around it after it (the model's lines those of the case, a `HAFL-DROPPED` naming BG-25 for each line but the `DETAIL` one),
@@ -529,7 +530,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 - D152 Sub-lines and logistics service charges of Factur-X EXTENDED: the same copies with the case's own BT-24, which read every line and give no finding
 - D153 Sub-lines and logistics service charges of Factur-X EXTENDED: a line left out for its subtype, also one of `DETAIL` with whitespace around it: its finding names the subtype as written and BT-126
 - D154 Sub-lines and logistics service charges of Factur-X EXTENDED: a logistics service charge with another tax before its VAT one: the VAT one read, the other left out with a `HAFL-DROPPED` finding
-- D155 Sub-lines and logistics service charges of Factur-X EXTENDED: a BT-24 with whitespace around it: validation reports `HAFL-PROFILE`
+- D155 Sub-lines and logistics service charges of Factur-X EXTENDED: a CII BT-24 of EXTENDED with whitespace around it: read as EXTENDED, its sub-lines left out and its logistics service charge read, while validation reports `HAFL-PROFILE`
 - D156 Other Factur-X EXTENDED terms: several payment terms, and one with a partial amount and discount terms, in an XRechnung invoice: read as a payment schedule
 - D157 Sub-lines and logistics service charges of Factur-X EXTENDED: a logistics service charge's second tax of VAT: left out with a `HAFL-DROPPED` finding
 - D158 Other Factur-X EXTENDED terms: a single payment term without partial amount and discount terms: no payment schedule
@@ -547,6 +548,7 @@ The findings are those of [REQ-002-PRS-F010](req-002-conformance.md#req-002-prs-
 **Definition of Done**:
 
 - D163 FeRD's MINIMUM and BASIC WL samples read with no lines and without a finding, and their validation with the rules of their profile gives no `fatal` or `error` finding (from the maintainer's copy of FeRD's package, skipped where it isn't present, [ITEM-002](../backlog/item-002-official-test-material.md))
+- D226 a constructed MINIMUM and a constructed BASIC WL invoice, valid with the rules of their profile: read with every term they hold and no lines, without a finding
 - D164 a constructed EN 16931 invoice without lines reads, and its validation reports `BR-16`
 - D165 an invoice without its seller, buyer and document totals: each missing, no finding
 
@@ -608,7 +610,7 @@ The encoding an XML declaration names SHALL be read as Python's codecs read the 
 
 #### REQ-003-PRS-F007: ZUGFeRD PDFs
 
-**Description**: With the extra `pdf` installed, `read_invoice` SHALL read a PDF through its embedded invoice, and `haflinger.pdf.extract_xml(data: bytes, *, max_size: int = …) -> bytes` SHALL return the embedded invoice byte for byte, without parsing it. The embedded invoice is the embedded file whose file specification names it (`/UF`, else `/F`; else the key of the tree of embedded files) `factur-x.xml`, `zugferd-invoice.xml`, `xrechnung.xml` or, for ZUGFeRD 1.0, `ZUGFeRD-invoice.xml`; it is read whatever its syntax. A value on the way to it, in the tree of embedded files, the file specification or the stream, SHALL be read whether it is given directly or as a reference to an object, as the PDF format allows. `extract_xml` SHALL raise `haflinger.NoInvoiceError`, a subclass of `InvoiceReadError`, when the input is a readable PDF that holds none of these files (the reason names the embedded files it holds, or none), whatever else it holds, an XML under another name included; a PDF whose catalogue or tree of embedded files is broken, a value of it not of the type the PDF format gives it or a name without its file specification, isn't readable. A value `null`, or a reference to an object that isn't there, counts as if it weren't given, as the PDF format has it (ISO 32000-1, 7.3.9 and 7.3.10). An invoice that only the catalogue's `/AF` or an annotation names, outside the tree of embedded files where ZUGFeRD and Factur-X put it, isn't looked for: such a PDF gets `NoInvoiceError`, a limit, as none has been seen. It SHALL raise `InvoiceReadError` when the input isn't a readable PDF or holds more than one of these files (two files of the same name included), and `InputTooLargeError` when the PDF or the file exceeds `max_size` (REQ-001-PRS-NF003). It SHALL also raise `InvoiceReadError` when looking for the invoice would take more than these limits allow, which no ZUGFeRD PDF seen comes near: a tree of embedded files of more than 100 entries, its nodes and files; a stream on the way to the invoice (an object or cross-reference stream) that decodes to more than 2 MB; more than 3 s spent looking for the invoice, except while the calling thread has a profiler set (`sys.setprofile`, or a C profiler such as pyinstrument's), which `extract_xml` leaves as it is, with no time limit then. For the 3 s it SHALL raise `haflinger.TimeLimitError`, a subclass of `InvoiceReadError`, as for every time limit passed (REQ-002-PRS-NF004). A ZUGFeRD PDF takes milliseconds; no limit on sizes or counts bounds the time every malformed PDF keeps the parser busy. `extract_xml` SHALL also raise it for an embedded invoice stored with another filter than FlateDecode, or with decode parameters other than none or a `/Predictor` of 1, which changes nothing, as Haflinger inflates the invoice itself so that inflating stops at `max_size`, and for a tree of embedded files nested deeper than 32 levels. Importing `haflinger.pdf` without the extra SHALL raise `ImportError` naming the extra.
+**Description**: With the extra `pdf` installed, `read_invoice` SHALL read a PDF through its embedded invoice, and `haflinger.pdf.extract_xml(data: bytes, *, max_size: int = …) -> bytes` SHALL return the embedded invoice byte for byte, without parsing it. The embedded invoice is the embedded file whose file specification names it (`/UF`, else `/F`; else the key of the tree of embedded files) `factur-x.xml`, `zugferd-invoice.xml`, `xrechnung.xml` or, for ZUGFeRD 1.0, `ZUGFeRD-invoice.xml`; it is read whatever its syntax. A value on the way to it, in the tree of embedded files, the file specification or the stream, SHALL be read whether it is given directly or as a reference to an object, as the PDF format allows. `extract_xml` SHALL raise `haflinger.NoInvoiceError`, a subclass of `InvoiceReadError`, when the input is a readable PDF that holds none of these files (the reason names the embedded files it holds, or none), whatever else it holds, an XML under another name included, and for no other refusal; a PDF in which none is found and whose catalogue or tree of embedded files is broken, a value of it not of the type the PDF format gives it or a name without its file specification, isn't readable. A value `null`, or a reference to an object that isn't there, counts as if it weren't given, as the PDF format has it (ISO 32000-1, 7.3.9 and 7.3.10); so does a file name or an embedded file of another type in a file specification. An invoice that only the catalogue's `/AF` or an annotation names, outside the tree of embedded files where ZUGFeRD and Factur-X put it, isn't looked for: such a PDF gets `NoInvoiceError`, a limit, as none has been seen. It SHALL raise `InvoiceReadError` when the input isn't a readable PDF or holds more than one of these files (two files of the same name included), and `InputTooLargeError` when the PDF or the file exceeds `max_size` (REQ-001-PRS-NF003). It SHALL also raise `InvoiceReadError` when looking for the invoice would take more than these limits allow, which no ZUGFeRD PDF seen comes near: a tree of embedded files of more than 100 entries, its nodes and files; a stream on the way to the invoice (an object or cross-reference stream) that decodes to more than 2 MB; more than 3 s spent looking for the invoice, except while the calling thread has a profiler set (`sys.setprofile`, or a C profiler such as pyinstrument's), which `extract_xml` leaves as it is, with no time limit then. For the 3 s it SHALL raise `haflinger.TimeLimitError`, a subclass of `InvoiceReadError`, as for every time limit passed (REQ-002-PRS-NF004), and for no other refusal. A ZUGFeRD PDF takes milliseconds; no limit on sizes or counts bounds the time every malformed PDF keeps the parser busy. `extract_xml` SHALL also raise it for an embedded invoice stored with another filter than FlateDecode, or with decode parameters other than none or a `/Predictor` of 1, which changes nothing, as Haflinger inflates the invoice itself so that inflating stops at `max_size`, and for a tree of embedded files nested deeper than 32 levels. Importing `haflinger.pdf` without the extra SHALL raise `ImportError` naming the extra.
 
 **Related URS**: REQ-003-URS-F002 | **Rationale**: A PDF that holds no invoice, such as a scanned paper invoice, is no e-invoice, and a person handles it as paper; one that holds an invoice Haflinger doesn't take out is an e-invoice that failed, and the person needs the reason. A caller tells the two apart by the class, never by the reason's text, which is worded for people. A broken PDF isn't `NoInvoiceError`, as it may have held an invoice.
 
@@ -621,7 +623,7 @@ The encoding an XML declaration names SHALL be read as Python's codecs read the 
 - D189 a PDF whose invoice is among other embedded files, and one whose file specification names it by `/F` under another key, read
 - D190 trees of exactly 100 entries, the last read a node or the invoice, read, and a tree of 101 entries is refused
 - D191 a PDF without embedded files, one with a name tree but no embedded files and one with other embedded files are refused with `NoInvoiceError`, from `extract_xml` and from `read_invoice`, each reason naming the files
-- D192 an unreadable PDF, one with two invoices, one whose invoice is stored with another filter and one whose invoice is cut off are refused with their reason, with neither `NoInvoiceError` nor `TimeLimitError`
+- D192 input that isn't bytes, an unreadable PDF, one with two invoices, one whose invoice is stored with another filter and one whose invoice is cut off are refused with their reason, with neither `NoInvoiceError` nor `TimeLimitError`
 - D193 PDFs whose catalogue, tree of embedded files, a node of it, its `/Kids` or `/Names`, or a file specification in it is of another type, and one whose `/Names` holds a name without a file specification, are refused, not with `NoInvoiceError`
 - D194 PDFs giving these values as `null` or as references to missing objects get `NoInvoiceError`
 - D195 a PDF reads while a C profiler is set, which stays set
@@ -638,6 +640,9 @@ The encoding an XML declaration names SHALL be read as Python's codecs read the 
 - D206 an object stream just under 2 MB: read; one over it: refused, not with `NoInvoiceError`
 - D207 an embedded file that isn't XML: returned by `extract_xml` as it is
 - D221 a file name, an embedded file, a filter or a predictor given as `null`, as a reference to a missing object, or, for the first two, as a value of another type: the next value that names it counts, for a file specification without a name the tree's key
+- D223 every refusal of `extract_xml` other than those of D191, D194, D197, D205 and D221: not a `NoInvoiceError`; every one other than that of D196: not a `TimeLimitError`
+- D224 an invoice stored with FlateDecode and other decode parameters than D201's: refused, naming them
+- D225 a PDF larger than `max_size`: `InputTooLargeError` from `extract_xml` and from `read_invoice`
 
 #### REQ-003-PRS-F008: Findings on incoming invoices
 

@@ -75,12 +75,12 @@ def case_key(case: str) -> str:
 
 
 def cited_cases(*folders: str) -> set[str]:
-    """The case keys, `REQ-003-D042`, the Python files of these folders cite."""
+    """The case keys, `REQ-NNN-DNNN`, the Python files of these folders cite."""
     return {
         key
         for folder in folders
         for path in (ROOT / folder).rglob("*.py")
-        for key in re.findall(rf"\bREQ-\d{{3}}-{CASE_KEY}\b", path.read_text(encoding="utf-8"))
+        for key in re.findall(r"\bREQ-\d{3}-D\d+\b", path.read_text(encoding="utf-8"))
     }
 
 
@@ -92,6 +92,18 @@ def test_each_case_has_a_key_of_its_own_and_names_no_test() -> None:
         assert len(set(keys)) == len(keys), f"{spec}: a key given twice"
         assert max(int(key[1:]) for key in keys) < following, f"{spec}: Next case key"
         assert [case for case in cases if re.search(r"`test_\w+`", case)] == [], spec
+
+
+def test_each_product_requirement_has_a_case() -> None:
+    """On a line of its own below "Definition of Done", as `specs_cases` reads them."""
+    for spec in SPECS.glob("req-*.md"):
+        for part in re.split(r"^(?=#+ )", spec.read_text(encoding="utf-8"), flags=re.M):
+            if re.match(r"#### REQ-\d{3}-PRS-", part) and not spec.name.endswith(".history.md"):
+                title = part.splitlines()[0]
+                assert re.search(rf"^\*\*Definition of Done\*\*:\n\n- {CASE_KEY} ", part, re.M), (
+                    title
+                )
+                assert not re.search(r"^ +- D\d", part, re.M), f"{title}: an indented case"
 
 
 def test_tests_cite_every_case_and_only_cases_there_are() -> None:

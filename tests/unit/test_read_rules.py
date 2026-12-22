@@ -168,7 +168,8 @@ OTHER_LINE_DOCUMENT = (
                 UBL,
                 b"<cac:DocumentReference><cbc:DocumentTypeCode>916</cbc:DocumentTypeCode>"
                 b"<cbc:DocumentDescription>n</cbc:DocumentDescription><cac:Attachment>"
-                b"<cac:ExternalReference><cbc:URI>u</cbc:URI></cac:ExternalReference>"
+                b'<cbc:EmbeddedDocumentBinaryObject mimeCode="text/csv" filename="a.csv">QUI='
+                b"</cbc:EmbeddedDocumentBinaryObject><cac:ExternalReference><cbc:URI>u</cbc:URI></cac:ExternalReference>"
                 b"</cac:Attachment></cac:DocumentReference>",
                 before=b"<cac:Item>",
             ),

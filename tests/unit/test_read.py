@@ -34,6 +34,7 @@ from haflinger import (
     ItemClassification,
     LogisticsCharge,
     Note,
+    Party,
     Payee,
     PaymentCard,
     PaymentDiscount,
@@ -329,6 +330,68 @@ def test_findings_come_in_document_order() -> None:
 
 
 # REQ-003-PRS-F003: missing terms
+
+
+def without(data: bytes, *patterns: bytes) -> bytes:
+    """`data` without the first match of each of these patterns."""
+    for pattern in patterns:
+        data, count = re.subn(pattern, b"", data, count=1, flags=re.S)
+        assert count == 1, pattern
+    return data
+
+
+# REQ-003-D226
+def test_minimum_and_basic_wl_are_read_with_every_term_they_hold() -> None:
+    """KoSIT case 01.01a less what each profile doesn't use, which FeRD's rules confirm."""
+    full = read_invoice(CII).invoice
+    assert full.seller is not None
+    assert full.buyer is not None
+    assert full.totals is not None
+    line = rb"<ram:IncludedSupplyChainTradeLineItem>.*</ram:IncludedSupplyChainTradeLineItem>"
+    basic_wl = without(
+        edit(CII, XRECHNUNG_ID, b"urn:factur-x.eu:1p0:basicwl"),
+        line,
+        rb"<ram:DefinedTradeContact>.*?</ram:DefinedTradeContact>",
+        rb"(?<=</ram:Name>)\s*<ram:Description>.*?</ram:Description>",
+    )
+    seller = replace(full.seller, contact=None, additional_legal_information=None)
+    expected = replace(
+        full, specification_id="urn:factur-x.eu:1p0:basicwl", lines=(), seller=seller
+    )
+    minimum = without(
+        edit(basic_wl, b"1p0:basicwl", b"1p0:minimum"),
+        rb"<ram:IncludedNote>.*?</ram:IncludedNote>",
+        rb"<ram:TradingBusinessName>.*?</ram:TradingBusinessName>",
+        rb"<ram:PostcodeCode>.*?</ram:CityName>",
+        rb"<ram:URIUniversalCommunication>.*?</ram:URIUniversalCommunication>",
+        rb"(?<=<ram:BuyerTradeParty>)\s*<ram:ID>.*?</ram:ID>",
+        rb"(?<=\[Buyer name\]</ram:Name>)\s*<ram:PostalTradeAddress>.*?"
+        rb"</ram:URIUniversalCommunication>",
+        rb"<ram:SpecifiedTradeSettlementPaymentMeans>.*?</ram:SpecifiedTradePaymentTerms>",
+        rb"<ram:LineTotalAmount>.*?</ram:LineTotalAmount>",
+    )
+    least = Invoice(
+        specification_id="urn:factur-x.eu:1p0:minimum",
+        business_process=full.business_process,
+        number=full.number,
+        issue_date=full.issue_date,
+        type_code=full.type_code,
+        currency_code=full.currency_code,
+        buyer_reference=full.buyer_reference,
+        seller=Party(
+            name=full.seller.name,
+            legal_registration_id=full.seller.legal_registration_id,
+            vat_id=full.seller.vat_id,
+            country_code=full.seller.country_code,
+        ),
+        buyer=Party(name=full.buyer.name),
+        totals=replace(full.totals, line_net_total=None),
+    )
+    for data, invoice in ((basic_wl, expected), (minimum, least)):
+        result = read_invoice(data)
+        assert result.invoice == invoice
+        assert result.findings == ()
+        assert [f for f in validate(data) if f.flag in ("fatal", "error")] == []
 
 
 # REQ-003-D164
@@ -1180,6 +1243,19 @@ def test_an_extended_logistics_service_charge_is_read() -> None:
     assert [(f.rule, f.terms) for f in result.findings] == [("HAFL-DROPPED", ("BT-X-273-00",))]
 
 
+# REQ-003-D155
+def test_a_padded_bt_24_of_extended_is_read_as_extended() -> None:
+    """REQ-003-PRS-F015: the profile is the one of the BT-24 read; validation, which takes BT-24
+    as written, reports it."""
+    extended = edit(CII, XRECHNUNG_ID, EXTENDED_ID)
+    data = with_logistics_charge(with_sub_lines(extended))
+    padded = edit(data, EXTENDED_ID, b" " + EXTENDED_ID + b" ")
+    assert read_invoice(padded) == read_invoice(data)
+    assert len(read_invoice(padded).invoice.logistics_charges) == 1
+    assert "HAFL-PROFILE" in {finding.rule for finding in validate(padded)}
+    assert "HAFL-PROFILE" not in {finding.rule for finding in validate(data)}
+
+
 # REQ-003-D152
 def test_sub_lines_and_logistics_charges_of_another_profile_are_read_as_before() -> None:
     """REQ-003-PRS-F015: CEN's rules count every line and no logistics service charge."""
@@ -1685,8 +1761,13 @@ def test_a_cii_vat_point_date_in_the_second_vat_breakdown_and_a_second_one() -> 
 
 
 # REQ-003-D036
-def test_a_cii_vat_point_date_not_written_as_yyyymmdd_is_missing() -> None:
-    result = read_invoice(cii_tax_point(cii_tax_point_date(b"2016-04-01")))
+@pytest.mark.parametrize(
+    "tax_point",
+    [cii_tax_point_date(b"2016-04-01"), cii_tax_point_date(b"20160401").replace(b"102", b"203")],
+    ids=["another-form", "another-format"],
+)
+def test_a_cii_vat_point_date_not_written_as_yyyymmdd_is_missing(tax_point: bytes) -> None:
+    result = read_invoice(cii_tax_point(tax_point))
     assert result.invoice.vat_point_date is None
     assert [(f.rule, f.text.split()[0]) for f in result.findings] == [("HAFL-VALUE", "BT-7")]
 
@@ -2776,18 +2857,19 @@ def test_allowances_and_charges() -> None:
 
 
 # REQ-003-D042
-def test_the_charge_indicator_takes_the_values_of_xs_boolean() -> None:
-    """`1` is a charge, `0` an allowance; any other value makes neither, which is left out, and
-    the ones before and after it are read."""
+@pytest.mark.parametrize("neither", [b"yes", b"TRUE"])
+def test_the_charge_indicator_takes_the_values_of_xs_boolean(neither: bytes) -> None:
+    """`1` is a charge, `0` an allowance; any other value makes neither, `TRUE` too, which is left
+    out, and the ones before and after it are read."""
     cii, ubl = with_allowances_and_charges(
         [
             cii_allowance_charge(b"1", b"4.50"),
-            cii_allowance_charge(b"yes", b"2.00"),
+            cii_allowance_charge(neither, b"2.00"),
             cii_allowance_charge(b" 0 ", b"1.00"),
         ],
         [
             ubl_allowance_charge(b"1", b"4.50"),
-            ubl_allowance_charge(b"yes", b"2.00"),
+            ubl_allowance_charge(neither, b"2.00"),
             ubl_allowance_charge(b" 0 ", b"1.00"),
         ],
     )
@@ -3050,6 +3132,25 @@ def test_a_lines_note_price_and_item_details() -> None:
         assert result.findings == ()
 
 
+# REQ-003-D168
+def test_a_rounding_amount_of_zero_is_zero() -> None:
+    cii = edit(
+        CII,
+        b"<ram:GrandTotalAmount>",
+        b"<ram:RoundingAmount>0</ram:RoundingAmount><ram:GrandTotalAmount>",
+    )
+    ubl = edit(
+        UBL,
+        b"<cbc:PayableAmount ",
+        b'<cbc:PayableRoundingAmount currencyID="EUR">0</cbc:PayableRoundingAmount>'
+        b"<cbc:PayableAmount ",
+    )
+    for data in (cii, ubl):
+        totals = read_invoice(data).invoice.totals
+        assert totals is not None
+        assert totals.rounding_amount == Decimal(0)
+
+
 # REQ-003-D123, REQ-003-D129
 def test_a_credit_notes_item_details() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
@@ -3065,6 +3166,7 @@ def test_a_credit_notes_item_details() -> None:
     result = read_invoice(note)
     line = result.invoice.lines[0]
     assert (line.item_description, line.seller_item_id) == ("Exonération du versement du PP", "V55")
+    assert line.net_price == Decimal("100.11")
     assert (line.item_classifications, line.item_country_of_origin) == ((HS,), "FR")
     assert result.findings == ()
 
@@ -3534,15 +3636,17 @@ def test_a_cii_lines_allowances_vat_category_isnt_read() -> None:
 
 
 # REQ-003-D123, REQ-003-D124
-def test_a_credit_notes_line_allowance() -> None:
+def test_a_credit_notes_line_allowance_and_charge() -> None:
     note = (ROOT / "tests/data/cen-en16931/ubl/examples/ubl-tc434-creditnote1.xml").read_bytes()
     note = edit(
         note,
         b"<cac:Item>",
         ubl_line(b"false", b"1.00", b"<cbc:AllowanceChargeReason>Treue</cbc:AllowanceChargeReason>")
+        + ubl_line(b"true", b"2.50")
         + b"<cac:Item>",
     )
     result = read_invoice(note)
+    assert result.invoice.lines[0].charges == (AllowanceCharge(amount=Decimal("2.50")),)
     assert result.invoice.lines[0].allowances == (
         AllowanceCharge(amount=Decimal("1.00"), reason="Treue"),
     )
@@ -5284,6 +5388,44 @@ def test_order_dates_fax_numbers_and_a_line_delivery_note_are_read(
     )
     assert invoice.lines[1].delivery_note is None
     assert result.findings == ()
+
+
+# REQ-003-D222
+@pytest.mark.parametrize(
+    ("name", "term", "order"),
+    [(b"Buyer", "BT-X-147", "purchase_order"), (b"Seller", "BT-X-146", "sales_order")],
+    ids=["BT-13", "BT-14"],
+)
+def test_an_order_date_comes_from_the_order_document_read(
+    name: bytes, term: str, order: str
+) -> None:
+    """The date of another order document is left out with a finding."""
+    tag = b"ram:" + name + b"OrderReferencedDocument>"
+
+    def dated(day: bytes) -> bytes:
+        return (
+            b"<"
+            + tag
+            + b'<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">'
+            + day
+            + b"</qdt:DateTimeString></ram:FormattedIssueDateTime></"
+            + tag
+        )
+
+    referenced = b"<" + tag + b"<ram:IssuerAssignedID>O-1</ram:IssuerAssignedID></" + tag
+    first, second = dated(b"20260101"), dated(b"20260102")
+    end = b"</ram:BuyerTradeParty>"
+    for documents, expected, left_out in (
+        (first + referenced, ["O-1", None], ["20260101"]),
+        (referenced + first, ["O-1", None], ["20260101"]),
+        (first, [None, date(2026, 1, 1)], []),
+        (first + second, [None, date(2026, 1, 1)], ["20260102"]),
+    ):
+        result = read_invoice(edit(CII, end, end + documents))
+        read = [getattr(result.invoice, f"{order}_{field}") for field in ("reference", "date")]
+        assert read == expected
+        assert dropped(result) == [term] * len(left_out)
+        assert all(day in f.text for day, f in zip(left_out, result.findings, strict=True))
 
 
 # REQ-003-D162
