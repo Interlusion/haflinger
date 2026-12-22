@@ -1,9 +1,9 @@
-# ADR-008: Official artefacts and test files vendored, pinned and byte for byte
+# ADR-008: Vendoring official files
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-01 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

@@ -1,9 +1,9 @@
-# ADR-014: German VAT checks with KoSIT's German rules, on any invoice the caller names
+# ADR-014: German VAT checks
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-26 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

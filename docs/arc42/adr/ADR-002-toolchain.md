@@ -1,9 +1,9 @@
-# ADR-002: Toolchain and dependencies of a library that lives in its host's environment
+# ADR-002: Toolchain
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-26 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

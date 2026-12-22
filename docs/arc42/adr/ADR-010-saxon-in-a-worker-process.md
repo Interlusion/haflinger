@@ -1,9 +1,9 @@
-# ADR-010: Saxon runs in a worker process, never in the caller's
+# ADR-010: Saxon in a worker process
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-08 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

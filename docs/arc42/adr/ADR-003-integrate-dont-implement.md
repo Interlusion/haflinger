@@ -1,9 +1,9 @@
-# ADR-003: Integrate, don't implement; receive everything, send one format
+# ADR-003: Integrate, don't implement
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-08 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

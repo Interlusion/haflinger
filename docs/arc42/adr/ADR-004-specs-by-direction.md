@@ -1,9 +1,9 @@
-# ADR-004: Requirement specs by direction, with one core spec
+# ADR-004: Specs by direction
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

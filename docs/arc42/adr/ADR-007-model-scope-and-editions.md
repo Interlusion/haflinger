@@ -1,9 +1,9 @@
-# ADR-007: A model that grows towards all of EN 16931, edition-aware from the start
+# ADR-007: Model scope and editions
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-07 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

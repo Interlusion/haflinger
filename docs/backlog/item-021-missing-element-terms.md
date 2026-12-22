@@ -1,4 +1,4 @@
-# ITEM-021: Terms for Factur-X's findings of a missing element
+# ITEM-021: Missing element terms
 
 | Meta | Value |
 | :- | :- |

@@ -1,9 +1,9 @@
-# ADR-005: Our own mapping reads; KoSIT's reading stylesheet checks it
+# ADR-005: Own mapping, KoSIT as check
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-19 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

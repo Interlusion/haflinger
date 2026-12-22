@@ -1,9 +1,9 @@
-# ADR-006: Validation with the official rules, run unchanged with Saxon
+# ADR-006: Validation with official rules
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-27 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

@@ -1,9 +1,9 @@
-# ADR-009: Apache-2.0, the licences of what is vendored, and a name without ERPNext or Frappe
+# ADR-009: Licences and name
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

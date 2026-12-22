@@ -1,9 +1,9 @@
-# ADR-001: A standalone library on one EN 16931 model, and a slim ERPNext app in its own repository
+# ADR-001: Library and app
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

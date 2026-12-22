@@ -1,9 +1,9 @@
-# ADR-011: Attached documents in the model, as bytes, within the input's size limit
+# ADR-011: Attached documents
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

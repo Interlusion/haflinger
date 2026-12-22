@@ -1,9 +1,9 @@
-# ADR-012: Two public modules, the rest private, the API what their `__all__` lists
+# ADR-012: Public API
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-06 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context

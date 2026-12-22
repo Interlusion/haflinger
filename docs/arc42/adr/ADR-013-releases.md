@@ -1,9 +1,9 @@
-# ADR-013: Releases: SemVer, a changelog, and PyPI from a tag through Trusted Publishing
+# ADR-013: Releases
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
