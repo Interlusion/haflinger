@@ -1,9 +1,9 @@
-# ADR-003: Integrate, don't implement; receive everything, send one format
+# ADR-003: Integrate, don't implement
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-08 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -15,6 +15,8 @@ Haflinger is maintained mostly by agents with a person reviewing. Its own code h
 German law requires a business to accept every EN 16931 invoice, in CII, UBL or as ZUGFeRD; it lets the sender choose the format.
 
 ## Decision
+
+Haflinger uses what the standards bodies maintain unchanged and implements only what no one else maintains; it reads CII, UBL and ZUGFeRD PDFs, and writes CII only.
 
 ### Integrate what the standards bodies maintain
 

@@ -1,9 +1,9 @@
-# ADR-006: Validation with the official rules, run unchanged with Saxon
+# ADR-006: Validation with official rules
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-27 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -22,6 +22,8 @@ In Python, only Saxon runs XSLT 3: `saxonche`, the C build of Saxon's Home Editi
 Written invoices also need their XML Schema checked; the rules assume a schema-valid document.
 
 ## Decision
+
+Invoices are validated with the official Schematron rules, chosen per invoice and run unchanged with `saxonche`, after an XML Schema check with `lxml`.
 
 - **The official Schematron stylesheets run unchanged with `saxonche`**, at runtime, for incoming and outgoing invoices, in a worker process ([ADR-010](ADR-010-saxon-in-a-worker-process.md)). Haflinger reimplements no rule ([ADR-003](ADR-003-integrate-dont-implement.md)).
 - **The rule set is chosen per invoice**, like the scenarios of KoSIT's validator: by syntax from the root element, then by profile and version from BT-24; for ZUGFeRD MINIMUM, BASIC WL, BASIC and EXTENDED the Factur-X rules of the profile, while ZUGFeRD EN 16931, whose BT-24 is EN 16931's own, gets CEN's rules, as in KoSIT's scenarios; FeRD's rules of EN 16931 run on invoices Haflinger writes (below). The table of supported profiles and versions belongs to REQ-002. An invoice whose profile has no rule set of its own is checked with CEN's EN 16931 rules for its syntax and gets a Haflinger warning that says so (REQ-002); it is never silently checked with rules it doesn't claim. The German VAT check that [ADR-014](ADR-014-german-vat-checks.md) decides is apart from validation: the caller asks it what §14 UStG requires, and it runs some of KoSIT's German rules on any invoice.

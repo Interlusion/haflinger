@@ -1,9 +1,9 @@
-# ADR-013: Releases: SemVer, a changelog, and PyPI from a tag through Trusted Publishing
+# ADR-013: Releases
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -19,6 +19,8 @@ GitHub's "Watch → Releases" notifies people of GitHub Releases, not of tags, a
 The README's links are absolute and point at `main`, so that they work on PyPI; PyPI keeps each release's README, so a release's page would show the files as they are on `main` later, not as they were released ([backlog](../../backlog/backlog.md)). `uv_build`, the build backend ([ADR-002](ADR-002-toolchain.md)), reads a static version from `pyproject.toml`; it has no dynamic versions from Git tags.
 
 ## Decision
+
+Versions follow Semantic Versioning with a changelog, and a tag on `main` publishes a release to PyPI through Trusted Publishing.
 
 - **Versions follow Semantic Versioning, from 0.1.0**, raised by what changes for a caller, as the table below gives. The interface is ADR-012's: the names the two `__all__` list and the behaviour the specs describe. Haflinger promises the official verdict of the official files it ships, not a frozen one: a new release of them that fixes rules is a fix, whether or not Haflinger's code changes. While Haflinger is at 0.x, a minor version takes the place of a major one: 0.2.0 may break what 0.1.x offers. Versions have the form `X.Y.Z`, without leading zeros, the same in SemVer and in Python's versions (PEP 440).
 - **1.0.0** comes once the ERPNext app runs on Haflinger in production and the interface has gone a few minor versions without a breaking change. With it, ADRs and specs stop being edited in place: an ADR changes through a new one that supersedes it, a spec with an entry in its history ([ADR index](README.md), [specs index](../../specs/README.md#changes)).

@@ -1,9 +1,9 @@
-# ADR-004: Requirement specs by direction, with one core spec
+# ADR-004: Specs by direction
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -19,6 +19,8 @@ Haflinger's parts differ in exactly those ways:
 - **Conformance** (which official artefacts, editions, profiles and rule sets, which test files) changes with every release of KoSIT, CEN or FeRD, several times a year, independent of either direction. It is the maintainer's part.
 
 ## Decision
+
+The requirements are split by direction: REQ-001 Core is the base spec, with REQ-002 Conformance, REQ-003 Incoming invoices and REQ-004 Outgoing invoices beside it.
 
 - **REQ-001 Core** is the base spec. It holds the intended use and the shared personas, user stories and terms; the model of the EN 16931 business terms; and the rules every spec follows: exact values and their only exceptions, safety with outside input and its size limit, refusals and findings that name business terms and rules.
 - **REQ-002 Conformance** holds the official artefacts and test files Haflinger relies on, the editions, profiles and versions it supports, and how the rule set for an invoice is chosen.

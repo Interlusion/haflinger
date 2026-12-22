@@ -1,9 +1,9 @@
-# ADR-007: A model that grows towards all of EN 16931, edition-aware from the start
+# ADR-007: Model scope and editions
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-07 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -16,6 +16,8 @@ EN 16931-1:2017 defines 196 business terms and groups. Haflinger's first model h
 - **Beyond EN 16931**, ZUGFeRD EXTENDED and XRechnung's extension carry content no edition defines.
 
 ## Decision
+
+The model grows by need towards all of EN 16931, knows from the start which edition an invoice follows, and holds extensions beyond EN 16931 only by need, by their own IDs.
 
 - **The model grows towards the complete EN 16931-1, by need, in this order**: first what writing a valid XRechnung and ZUGFeRD EN 16931 invoice requires (the rules the writer's tests still list as missed, plus BT-32, BT-72 and BG-14, which the app needs for German VAT law); then what incoming invoices commonly carry; then the rest. Every term enters through REQ-001, then its tests, then the code.
 - **The model is edition-aware from the start.** It records the edition read from BT-24. Terms of the 2026 edition are added as optional fields once its bindings are published. An invoice of an edition Haflinger doesn't support is never read as another edition; REQ-002 says which editions are supported, and the others are refused.

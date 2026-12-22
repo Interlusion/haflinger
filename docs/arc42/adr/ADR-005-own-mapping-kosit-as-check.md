@@ -1,9 +1,9 @@
-# ADR-005: Our own mapping reads; KoSIT's reading stylesheet checks it
+# ADR-005: Own mapping, KoSIT as check
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-19 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -32,6 +32,8 @@ The writer spike showed what the second reader is worth: a mistake made the same
 [ADR-003](ADR-003-integrate-dont-implement.md) prefers official artefacts to own implementations. A binding, though, is a fixed table of paths published in EN 16931-3; the hard, moving parts are the business rules, which Haflinger doesn't reimplement.
 
 ## Decision
+
+Haflinger's own mapping reads CII and UBL into the model; KoSIT's reading stylesheet reads the same files independently in the tests and so checks it.
 
 - **Haflinger's own mapping is the reader.** `read_invoice` reads CII and UBL into the model through Haflinger's bindings, at every size, with no Saxon in the reading path.
 - **KoSIT's stylesheet is the independent check.** In the tests, every official test file that is a whole invoice Haflinger reads, and every written invoice, is read by both; the two models must be equal. CEN's unit tests are fragments, not whole invoices, and files `read_invoice` refuses have no model to compare (REQ-003-PRS-F005). A difference is a defect in Haflinger, or a limit of KoSIT's stylesheet recorded in the test with its reason.

@@ -1,9 +1,9 @@
-# ADR-009: Apache-2.0, the licences of what is vendored, and a name without ERPNext or Frappe
+# ADR-009: Licences and name
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -28,6 +28,8 @@ Haflinger also ships files it didn't write, each under its own licence:
 Frappe's trademark policy doesn't allow "ERPNext" or "Frappe" in the name of a third-party product; a description may say "for ERPNext".
 
 ## Decision
+
+The library is Apache-2.0, every vendored file keeps its own licence, and the name says nothing of ERPNext or Frappe.
 
 - **The library is Apache-2.0**: permissive, with a patent grant, usable by the app and by other software.
 - **The ERPNext app is GPL-3.0**, in its own repository, because it imports ERPNext. Code from GPL projects such as ALYF's goes only into the app, with attribution.

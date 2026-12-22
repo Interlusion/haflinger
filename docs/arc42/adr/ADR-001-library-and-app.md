@@ -1,9 +1,9 @@
-# ADR-001: A standalone library on one EN 16931 model, and a slim ERPNext app in its own repository
+# ADR-001: Library and app
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -13,6 +13,8 @@ ERPNext has no complete e-invoicing. ALYF's European e-Invoice app (`alyf-de/eu_
 Haflinger is to be maintained largely by agents. They need behaviour they can check quickly and on their own: against official test files, without a running ERPNext.
 
 ## Decision
+
+Haflinger is a standalone library on one model of the EN 16931 business terms, and a slim ERPNext app in its own repository maps ERPNext's documents to and from that model.
 
 - **A standalone Python library, `haflinger`.** It holds one model of the EN 16931 business terms. It reads CII, UBL and ZUGFeRD PDFs into the model, validates with the official rules ([ADR-006](ADR-006-validation-with-official-rules.md)) and writes CII and ZUGFeRD PDFs ([ADR-003](ADR-003-integrate-dont-implement.md)). It imports no Frappe or ERPNext code and is tested against the official test files.
 - **All syntax and format knowledge is in the library**: the elements of CII and UBL, and how XML is embedded in a ZUGFeRD PDF (PDF/A-3, XMP). PDF support is an optional extra, `haflinger[pdf]`, so that the plain library stays small.

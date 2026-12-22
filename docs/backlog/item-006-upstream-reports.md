@@ -1,4 +1,4 @@
-# ITEM-006: Report the differences found in the official files
+# ITEM-006: Upstream reports
 
 | Meta | Value |
 | :- | :- |

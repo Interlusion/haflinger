@@ -1,9 +1,9 @@
-# ADR-011: Attached documents in the model, as bytes, within the input's size limit
+# ADR-011: Attached documents
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-20 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -17,6 +17,8 @@ A supporting document (BG-24) may carry the document itself, embedded in the inv
 - **ZUGFeRD PDFs**: Factur-X lets the PDF carry further files beside the invoice XML. Those are files of the PDF, not EN 16931 terms; BT-125 is inside the XML.
 
 ## Decision
+
+An attached document's content is in the model as bytes, within the input's size limit, and Haflinger never opens it.
 
 - **The model holds an attachment as bytes**: `SupportingDocument.attachment`, an `Attachment` with `content` (BT-125, the decoded bytes), `mime_code` (BT-125-1) and `filename` (BT-125-2), each as written. Reading decodes the Base64 text with the standard library, after removing the whitespace `xs:base64Binary` allows; text that isn't Base64 as `xs:base64Binary` defines it is missing, with a `HAFL-VALUE` finding (REQ-003-PRS-F002), also where only its last characters carry bits beyond its bytes, which Python's decoder ignores. Writing encodes the bytes as Base64 without line breaks. The Base64 text is notation, like the digits a number is written with, and REQ-001-URS-NF001 gains that exception: the bytes stay exactly as they are, the text that carries them may change.
 - **No limit of its own**: an attachment counts against the input's `max_size`, as now; a caller that wants smaller attachments passes a smaller `max_size`. A model with an attachment is written as any other: the document written is refused after writing when validation can't take its size (REQ-004-PRS-F001).

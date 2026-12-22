@@ -1,9 +1,9 @@
-# ADR-014: German VAT checks with KoSIT's German rules, on any invoice the caller names
+# ADR-014: German VAT checks
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-26 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -35,6 +35,8 @@ A credit note (BT-3 `381`) corrects an invoice it refers to, and an invoice for 
 Which invoicing law governs an invoice doesn't follow from the invoice: the seller's country, a VAT identifier starting with `DE` and the rate of 19%, which other states have too, all mislead in the cases above. The caller knows, from the company and the tax template its invoice was booked with.
 
 ## Decision
+
+Where the caller names German invoicing law as governing an invoice, `check_german_vat` runs KoSIT's German rules on it and states what the check covers.
 
 - **A function of its own, `haflinger.check_german_vat(data, *, max_size, timeout)`**, which takes the XML of a CII invoice or a UBL invoice or credit note and returns findings, with the same limits, refusals and time limit as `validate`, in the same worker process ([ADR-010](ADR-010-saxon-in-a-worker-process.md)). It is not a mode or a profile: reading, writing and `validate` stay as they are. "German VAT" in its name means German VAT law, of which §14 UStG is part.
 - **The caller decides that German invoicing law, §14 UStG, governs the invoice** and calls the check only then; Haflinger doesn't guess from the seller's country, VAT identifier or rates. Outgoing, the caller checks the CII that `write_cii` wrote; incoming, the invoice it received, beside `validate`.

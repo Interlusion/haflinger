@@ -1,9 +1,9 @@
-# ADR-008: Official artefacts and test files vendored, pinned and byte for byte
+# ADR-008: Vendoring official files
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-11-01 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -17,6 +17,8 @@ What the spikes ran into:
 - The runtime artefacts are small (2.9 MB at first, 6 MB with the Factur-X rules and the UBL schemas); test corpora can be large (the ZUGFeRD corpus is 152 MB).
 
 ## Decision
+
+Official artefacts and test files are vendored in the repository, byte for byte, pinned to a release, with their provenance.
 
 - **Vendored in the repository**: runtime artefacts under `src/haflinger/artefacts/<source>/`, test files under `tests/data/<source>/`. Only the files used, not whole repositories; a folder a release ships as one piece (a schema with its modules, SchXslt's pipeline) stays whole, and its README marks what isn't used.
 - **Unchanged, byte for byte.** `.gitattributes` marks both directories `-text`. A file is never edited to make something work; a needed fix waits for the upstream release, or is carried as a separate, documented patch with a test.

@@ -1,9 +1,9 @@
-# ADR-010: Saxon runs in a worker process, never in the caller's
+# ADR-010: Saxon in a worker process
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-08 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -19,6 +19,8 @@ Measured on 2026-11-02 (Linux aarch64, Python 3.14, `saxonche` 13.1.1): starting
 Haflinger already passes Saxon nothing but text: `_saxon.transform` takes the decoded invoice and the names of vendored stylesheets, and returns each stylesheet's output, SVRL, as text that Haflinger parses with `defusedxml` ([ADR-006](ADR-006-validation-with-official-rules.md)).
 
 ## Decision
+
+Saxon runs only in a worker process that Haflinger starts, never in the caller's, with a time limit on every call.
 
 - **Saxon runs only in a worker process that Haflinger starts**; the calling process never imports `saxonche`. The boundary is `_saxon.transform`: the worker receives the invoice as text and the paths of stylesheets below `artefacts/`, and returns SVRL as text, or an error message. Everything else, reading, the XML Schema check with `lxml`, the choice of rule set, the parsing of SVRL into findings, stays in the caller's process.
 - **The worker is a fresh Python interpreter**, `sys.executable -E -P` (and `-s`, `-B` or `-X pycache_prefix` where the caller runs with them) with a few lines that set its import path and start `haflinger._worker`, started with `subprocess`, not with `multiprocessing`: `spawn` would import the caller's `__main__` into the worker, which in a Frappe bench is the host itself, and `fork` would copy it. The worker imports Haflinger and `saxonche` and nothing of the caller's. Its import path is the caller's `sys.path` without the empty entry for the working directory, so that it finds the same Haflinger and `saxonche` as the caller, also where they come from `PYTHONPATH`, a user installation or a layer; `-E` keeps the `PYTHON*` variables out, `-P` the working directory; the options passed on keep the caller's choices, such as a bytecode cache it writes nowhere or elsewhere (`PYTHONDONTWRITEBYTECODE`, `PYTHONPYCACHEPREFIX`), which `-E` would drop.

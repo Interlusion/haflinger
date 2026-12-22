@@ -1,9 +1,9 @@
-# ADR-012: Two public modules, the rest private, the API what their `__all__` lists
+# ADR-012: Public API
 
 | Meta | Value |
 | :- | :- |
 | **Status** | Accepted |
-| **Date** | 2026-12-06 |
+| **Date** | 2026-12-22 |
 | **Author** | loxy (drafted with Claude) |
 
 ## Context
@@ -19,6 +19,8 @@ None of the submodules has an `__all__`, so nothing tells their public names fro
 Before the first release, with the ERPNext app not yet written, what the first release exported was what the app and every other caller would build on. Python's style guide asks for internal modules to carry a leading underscore even where `__all__` is set (PEP 8, "Public and Internal Interfaces"). The security policy's scope was already the five entry points.
 
 ## Decision
+
+The API is what the two public modules, `haflinger` and `haflinger.pdf`, list in their `__all__`; every other module is private.
 
 - **Two public modules**: `haflinger` and `haflinger.pdf`. `haflinger.pdf` stays a module of its own, as it needs the extra `pdf` (`pypdf`, `factur-x`), which importing `haflinger` doesn't.
 - **Every other module is private**, its name starting with an underscore: `_model`, `_errors`, `_findings`, `_read`, `_cii`, `_ubl`, `_kosit`, `_validation` and `_write`, beside the private ones there already are. The tests and scripts of this repository import them; callers don't.
